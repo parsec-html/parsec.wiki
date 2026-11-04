@@ -30,6 +30,7 @@
 <summary>Reference</summary>
 
 - [Architecture](Architecture)
+- [Security](Security)
 - [Thread safety and memory safety](Thread-safety-and-memory-safety)
 - [Conformance](Conformance)
 - [Benchmarks](Benchmarks)
