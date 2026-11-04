@@ -1,5 +1,7 @@
 This page takes you from an empty project to a parsed, queried, edited and re-serialized page. Every example on it compiles and runs as written.
 
+On this page: [Add Parsec](#add-parsec) · [Parse a page](#parse-a-page) · [Find elements with selectors](#find-elements-with-selectors) · [Read text and attributes](#read-text-and-attributes) · [Walk the tree](#walk-the-tree) · [Change it](#change-it) · [Write it back out](#write-it-back-out) · [All of it together](#all-of-it-together)
+
 ## Add Parsec
 
 Parsec isn't on crates.io yet, so you take it from git. In your `Cargo.toml`:
@@ -9,7 +11,10 @@ Parsec isn't on crates.io yet, so you take it from git. In your `Cargo.toml`:
 parsec-html = { git = "https://github.com/parsec-html/parsec" }
 ```
 
-Want builds that don't move under you? Pin a commit, putting a real hash from the [commit list](https://github.com/parsec-html/parsec/commits) where `COMMIT` is:
+> [!TIP]
+> Want builds that don't move under you? Pin a commit.
+
+Put a real hash from the [commit list](https://github.com/parsec-html/parsec/commits) where `COMMIT` is:
 
 ```toml
 [dependencies]
@@ -169,7 +174,10 @@ assert_eq!(doc.text(p), "1 < 2");
 
 ## All of it together
 
-A small program that reads a product list, marks cheap items and prints the result:
+A small program that reads a product list, marks cheap items and prints the result.
+
+<details>
+<summary>The whole program, about 30 lines</summary>
 
 ```rust
 use parsec::css::SelectorList;
@@ -204,6 +212,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 ```
+
+</details>
 
 ## Where next
 

@@ -1,28 +1,47 @@
-**[Home](Home)**
+<p align="center">
+  <a href="Home"><img src="images/parsec-mark.svg" alt="Parsec home" width="72"></a>
+</p>
 
-**Start**
+<details open>
+<summary>Start here</summary>
+
+- [Home](Home)
 - [Getting started](Getting-started)
 - [FAQ](FAQ)
+- [Moving from Lexbor](Moving-from-Lexbor)
+- [Glossary](Glossary)
 
-**Reference**
+</details>
+
+<details open>
+<summary>Using Parsec</summary>
+
 - [Parsing](Parsing)
 - [The document tree](The-document-tree)
 - [Editing](Editing)
 - [Serialization](Serialization)
 - [Selectors](Selectors)
 - [Tokenizer](Tokenizer)
-
-**How it works**
-- [Architecture](Architecture)
 - [Limits and hostile input](Limits-and-hostile-input)
+
+</details>
+
+<details open>
+<summary>Reference</summary>
+
+- [Architecture](Architecture)
 - [Thread safety and memory safety](Thread-safety-and-memory-safety)
 - [Conformance](Conformance)
 - [Benchmarks](Benchmarks)
-
-**From Lexbor**
 - [Comparison with Lexbor](Comparison-with-Lexbor)
-- [Moving from Lexbor](Moving-from-Lexbor)
 
-**Project**
-- [Contributing](Contributing)
+</details>
+
+<details open>
+<summary>Project</summary>
+
 - [Roadmap](Roadmap)
+- [Changelog](Changelog)
+- [Contributing](Contributing)
+
+</details>

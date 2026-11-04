@@ -1,5 +1,7 @@
 The tokenizer is the first half of the parser: it turns text into doctypes, tags, comments, processing instructions and runs of characters, following section 13.2.5 of the HTML Standard. You can run it on its own, without building a tree, by giving it a `Sink` of your own. That's the fastest way through a page when you only need, say, every link's `href` and don't care about the tree.
 
+On this page: [A first sink](#a-first-sink) · [`preprocess`](#preprocess) · [`Tokenizer`](#tokenizer) · [`Sink`](#sink) · [`Tag`](#tag) · [`Attrs`](#attrs) · [`Doctype`](#doctype) · [`TextMode`](#textmode) · [Deadlines and positions](#deadlines-and-positions) · [How fast it reads](#how-fast-it-reads)
+
 Everything here is in `parsec::tokenizer` (`crates/parsec/src/tokenizer.rs`).
 
 ## A first sink
@@ -44,7 +46,7 @@ Names come lowercased and references decoded, as the spec says. What the tokeniz
 pub fn preprocess(input: &str) -> Cow<'_, str>
 ```
 
-The spec's input stream preprocessing: every `\r\n` and every lone `\r` becomes `\n`. Input with no `\r` comes back borrowed, untouched. Always run your input through it before `Tokenizer::new`: the tokenizer doesn't treat `\r` as whitespace, so a carriage return left in a tag would end up in an attribute name.
+The spec's input stream [preprocessing](Glossary#preprocessing): every `\r\n` and every lone `\r` becomes `\n`. Input with no `\r` comes back borrowed, untouched. Always run your input through it before `Tokenizer::new`: the tokenizer doesn't treat `\r` as whitespace, so a carriage return left in a tag would end up in an attribute name.
 
 ```rust
 use parsec::tokenizer::preprocess;
@@ -66,13 +68,16 @@ It reads the whole input at once, borrowing it for `'a`.
 |---|---|
 | `new(input: &'a str) -> Tokenizer<'a>` | A tokenizer at the start of `input`, in the data state. `input` should already have been through `preprocess`. |
 | `run<S: Sink>(&mut self, sink: &mut S)` | Tokenizes to the end, calling `sink` for each token, and calls `sink.eof()` last. If a deadline passes first, it returns early, without calling `eof`. |
-| `set_text_mode(&mut self, mode: TextMode)` | Starts in RCDATA, RAWTEXT, script data, PLAINTEXT or a CDATA section instead of the data state. Call it before `run`. |
+| `set_text_mode(&mut self, mode: TextMode)` | Starts in [RCDATA](Glossary#text-modes), [RAWTEXT](Glossary#text-modes), script data, PLAINTEXT or a [CDATA section](Glossary#cdata-section) instead of the data state. Call it before `run`. |
 | `set_last_start_tag(&mut self, name: &str)` | The tag name an end tag has to match to close RCDATA, RAWTEXT or script data, as when tokenizing the inside of a `<title>` you didn't see open. Give it lowercase. |
 | `set_deadline(&mut self, deadline: std::time::Instant)` | Makes `run` stop once `deadline` has passed. It looks at the clock once every 4,096 turns of its main loop. |
 | `timed_out(&self) -> bool` | Whether the last `run` stopped at the deadline. |
 | `position(&self) -> usize` | How many bytes of the input it has consumed. After a full run, the input's length; after a timeout, how far it got. |
 
-`run` is meant to be called once. Parse errors are handled as the spec says and not reported. Error reporting with names and positions is planned ([#7](https://github.com/parsec-html/parsec/issues/7)).
+`run` is meant to be called once. Parse errors are handled as the spec says and not reported.
+
+> [!NOTE]
+> Error reporting with names and positions is planned, not shipped ([#7](https://github.com/parsec-html/parsec/issues/7)).
 
 ## `Sink`
 
@@ -117,7 +122,7 @@ impl<'a> Tag<'a> {
 ```
 
 - `name` is lowercased.
-- `self_closing` is whether the tag ended in `/>`. In HTML that only matters for void elements and foreign content; `<div/>` is just `<div>`.
+- `self_closing` is whether the tag ended in `/>`. In HTML that only matters for [void elements](Glossary#void-elements) and [foreign content](Glossary#foreign-content); `<div/>` is just `<div>`.
 - `attrs()` gives the attributes in source order, as `(name, value)` pairs: names lowercased, values decoded, and repeated names dropped so that the first one wins. Each string is a slice of your input when nothing in it had to change, and points into the tokenizer's buffer otherwise.
 
 You can't build a `Tag` yourself; you only receive them.
@@ -241,3 +246,9 @@ fn main() {
 ## How fast it reads
 
 The tokenizer works on the whole input, so it can look ahead instead of keeping the spec's temporary buffer. It scans runs of text with `memchr`, and reads plain tags (lowercase names, values with no references or NULs) in a single pass. Text, tag names, attribute names and values are handed to your sink as slices of the input wherever nothing in them changed, so most of a page reaches you without a copy. `cargo run --release --example tokenize FILE` times it alone on a file.
+
+## See also
+
+- [Parsing](Parsing), when you want the tree after all.
+- [Architecture](Architecture#the-tokenizer), for how the tree builder drives it.
+- [Benchmarks](Benchmarks#timing-it-yourself), for timing it on your own pages.

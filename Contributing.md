@@ -1,6 +1,13 @@
 Pages Parsec parses differently from a browser, selectors it gets wrong, things Lexbor does that Parsec can't, fixes, faster loops: all welcome. This page covers how the code is organised for contributors, how to build and test, and how a change gets in. The rules themselves are in [CONTRIBUTING.md](https://github.com/parsec-html/parsec/blob/main/CONTRIBUTING.md); this is the longer explanation.
 
-Questions go to [Discussions](https://github.com/parsec-html/parsec/discussions), bugs to [Issues](https://github.com/parsec-html/parsec/issues), and security problems through [SECURITY.md](https://github.com/parsec-html/parsec/blob/main/SECURITY.md), never a public issue. For anything bigger than a small fix, open an issue first so we can agree on the shape. Issues labelled `good first issue` are small and self-contained, and you'll get help through them.
+On this page: [The sync with Netweir](#the-sync-with-netweir) · [Building and testing](#building-and-testing) · [Fuzzing](#fuzzing) · [Writing a change](#writing-a-change) · [The CLA](#the-cla) · [The wiki](#the-wiki) · [Being decent](#being-decent)
+
+Questions go to [Discussions](https://github.com/parsec-html/parsec/discussions) and bugs to [Issues](https://github.com/parsec-html/parsec/issues).
+
+> [!CAUTION]
+> Security problems go through [SECURITY.md](https://github.com/parsec-html/parsec/blob/main/SECURITY.md), never a public issue.
+
+For anything bigger than a small fix, open an issue first so we can agree on the shape. Issues labelled `good first issue` are small and self-contained, and you'll get help through them.
 
 ## The sync with Netweir
 
@@ -21,6 +28,18 @@ These paths in `crates/parsec` are copies of Netweir's `crates/netweir-html`:
 Everything else is Parsec's own and changes here directly: the manifests (`Cargo.toml` files), the test data (the html5lib-tests submodule and the pinned WPT files in `tests/tree-construction`), the CI workflows, the documents at the root, and every crate other than `crates/parsec`.
 
 ### How a parser change gets in
+
+> [!IMPORTANT]
+> Parser changes start in Netweir, never here. Edit a synced path in this repository alone and the [drift check](Glossary#drift-check) turns red.
+
+```mermaid
+flowchart LR
+    pr["Netweir PR<br/>crates/netweir-html, with its test"] -->|"merged"| sync["sync-from-netweir.sh<br/>run from a Netweir checkout"]
+    sync --> ppr["Parsec PR<br/>copied files and NETWEIR_COMMIT"]
+    ppr --> drift{"Drift check<br/>matches Netweir?"}
+    drift -->|"yes"| green["Drift check passes"]
+    drift -->|"no"| red["Red: crates/parsec<br/>differs from Netweir"]
+```
 
 1. Make it in Netweir, in `crates/netweir-html`, as a pull request there, with its test.
 2. Once it's merged, open a pull request here that runs the sync from a Netweir checkout:
@@ -107,3 +126,9 @@ This wiki is Parsec's documentation. Anyone with a GitHub account can suggest a 
 ## Being decent
 
 Everyone taking part agrees to the [Code of Conduct](https://github.com/parsec-html/parsec/blob/main/CODE_OF_CONDUCT.md).
+
+## See also
+
+- [Architecture](Architecture), for a tour of the code before you change it.
+- [Conformance](Conformance), for the test suites and how to chase a failing case.
+- [Roadmap](Roadmap), for what's planned and in what order.

@@ -1,6 +1,8 @@
 Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer tests and the tree-construction tests now kept in web-platform-tests. Both run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
 
-Every number on this page is what the test runners print, on the `foundations` branch.
+On this page: [The results](#the-results) · [Running them](#running-them) · [Other tests](#other-tests) · [What isn't run yet](#what-isnt-run-yet) · [Next to Lexbor](#next-to-lexbor)
+
+Every number on this page is what the test runners print, on `main`.
 
 ## The results
 
@@ -20,7 +22,7 @@ What those counts count is worth spelling out, because it differs between the tw
 
 ### Tokenizer: 7,045 runs
 
-The suite has 14 `.test` files holding 6,823 tests. A test can list several initial states (data, PLAINTEXT, RCDATA, RAWTEXT, script data, CDATA section), and the runner runs it once per state, which makes 7,049 runs. 7,045 pass. The other 4 are skipped: they're `doubleEscaped` tests whose input contains a lone surrogate, which a Rust `&str` can't hold, so there's no way to give them to Parsec.
+The suite has 14 `.test` files holding 6,823 tests. A test can list several initial states (data, PLAINTEXT, [RCDATA](Glossary#text-modes), [RAWTEXT](Glossary#text-modes), script data, [CDATA section](Glossary#cdata-section)), and the runner runs it once per state, which makes 7,049 runs. 7,045 pass. The other 4 are skipped: they're `doubleEscaped` tests whose input contains a lone surrogate, which a Rust `&str` can't hold, so there's no way to give them to Parsec.
 
 The runner (`crates/parsec/tests/tokenizer.rs`) preprocesses each input, sets the initial state and `lastStartTag` where the test gives them, collects tokens through a `Sink`, merges adjacent character tokens as the suite's README says, and compares with the expected output. It doesn't check the `errors` field: the tokenizer recovers from parse errors as the spec says but doesn't report them yet ([#7](https://github.com/parsec-html/parsec/issues/7)).
 
@@ -39,7 +41,7 @@ That's 3,898 runs, all passing. Put the other way: of 1,973 cases, the 1,967 a p
 
 The 6 skipped cases are in `scripted_adoption01.dat`, `scripted_ark.dat`, `scripted_foster01.dat` and `scripted_webkit01.dat`, and they run script during the parse (`document.write`, DOM calls), which needs a JavaScript engine. Parsec doesn't run scripts.
 
-The runner (`crates/parsec/tests/tree.rs`) parses each case with `parse` or, for fragment cases, `parse_fragment` with the given context (`svg x` and `math x` become `Ns::Svg` and `Ns::MathMl`). It writes the tree in the suite's `| <tag>` format, with attributes sorted, template contents under `content`, and namespaced attributes as `xlink href`, and compares that with `#document`. The `#errors` and `#new-errors` sections aren't checked, for the same reason as above.
+The runner (`crates/parsec/tests/tree.rs`) parses each case with `parse` or, for fragment cases, `parse_fragment` with the given context (`svg x` and `math x` become `Ns::Svg` and `Ns::MathMl`). It writes the tree in the suite's `| <tag>` format, with attributes sorted, [template contents](Glossary#template-contents) under `content`, and namespaced attributes as `xlink href`, and compares that with `#document`. The `#errors` and `#new-errors` sections aren't checked, for the same reason as above.
 
 ## Running them
 
@@ -103,3 +105,9 @@ Publishing these counts from CI as a JSON summary, so this page can be generated
 Lexbor's README says it "passes all tree construction tests" but doesn't publish a count ([README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#html-module)). Lexbor vendors 1,851 html5lib tree-construction cases in its own format ([test files](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/test/files/lexbor/html/html5_test)) and has an opt-in runner for the WPT files that skips the scripted ones ([test README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/test/README.md)). The independent JustHTML project measured selectolax, which uses Lexbor, passing 1,880 of 1,880 WPT cases without scripting fixtures, at WPT commit `4830edb` ([comparison](https://emilstenstrom.github.io/justhtml/comparison.html)).
 
 Those numbers aren't directly comparable with Parsec's: they're from a different WPT commit and count cases once rather than once per scripting mode. By those measures, both pass everything they run. Lexbor vendors the html5lib tokenizer tests too but doesn't publish a pass rate.
+
+## See also
+
+- [Contributing](Contributing#building-and-testing), for building and running everything CI runs.
+- [Benchmarks](Benchmarks), for the other half of milestone M1.
+- [Comparison with Lexbor](Comparison-with-Lexbor), for the module-by-module picture.

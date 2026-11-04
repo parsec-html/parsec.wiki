@@ -1,8 +1,30 @@
 If you have code on Lexbor's C API, this page shows the Parsec call for each thing you do, in Rust. It covers what bindings use most: parsing a document or a fragment, finding elements with selectors, reading text, serializing, getting and setting attributes, and inserting and removing nodes.
 
-Parsec doesn't have a C API yet. One is planned ([#20](https://github.com/parsec-html/parsec/issues/20)), with prebuilt libraries ([#21](https://github.com/parsec-html/parsec/issues/21)), and so is a fuller migration guide that covers it ([#22](https://github.com/parsec-html/parsec/issues/22)). Until then, moving means calling Parsec from Rust. If you're on selectolax, a Python package with a familiar API is planned too ([#23](https://github.com/parsec-html/parsec/issues/23)).
+On this page: [What changes in how you think about it](#what-changes-in-how-you-think-about-it) · [The calls side by side](#the-calls-side-by-side) · [Parsing a document](#parsing-a-document) · [Attributes](#attributes) · [Inserting and removing nodes](#inserting-and-removing-nodes) · [Setting text](#setting-text) · [Fragments](#fragments) · [Selectors that behave differently](#selectors-that-behave-differently) · [What isn't there yet](#what-isnt-there-yet)
+
+> [!NOTE]
+> Parsec doesn't have a C API yet, so for now moving means calling Parsec from Rust.
+
+A C API is planned ([#20](https://github.com/parsec-html/parsec/issues/20)), with prebuilt libraries ([#21](https://github.com/parsec-html/parsec/issues/21)), and so is a fuller migration guide that covers it ([#22](https://github.com/parsec-html/parsec/issues/22)). If you're on selectolax, a Python package with a familiar API is planned too ([#23](https://github.com/parsec-html/parsec/issues/23)).
 
 The Lexbor function names below are from its headers at commit [`145872a`](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor), and each links to its declaration file.
+
+Not sure where to start? Find what your code does in Lexbor today, and follow it to the page you need:
+
+```mermaid
+flowchart TD
+    start{"What does your code do with Lexbor?"}
+    start -->|"parses documents or fragments"| parsing["Parsing"]
+    start -->|"queries with CSS selectors"| selectors["Selectors"]
+    start -->|"reads text, attributes, children"| tree["The document tree"]
+    start -->|"inserts, removes, sets attributes"| editing["Editing"]
+    start -->|"serializes back to HTML"| ser["Serialization"]
+    start -->|"runs the tokenizer with a callback"| tok["Tokenizer"]
+    start -->|"shares documents across threads"| threads["Thread safety and memory safety"]
+    start -->|"is called from C, Python or JavaScript"| later["Not yet: #20, #23, #24"]
+```
+
+Each box is a page in the sidebar: [Parsing](Parsing), [Selectors](Selectors), [The document tree](The-document-tree), [Editing](Editing), [Serialization](Serialization), [Tokenizer](Tokenizer), [Thread safety and memory safety](Thread-safety-and-memory-safety). This page has the calls side by side for all of them.
 
 ## What changes in how you think about it
 
@@ -13,6 +35,9 @@ The Lexbor function names below are from its headers at commit [`145872a`](https
 - Input is text. Parsec takes UTF-8 as `&str` and doesn't sniff encodings yet ([#5](https://github.com/parsec-html/parsec/issues/5)).
 
 ## The calls side by side
+
+<details open>
+<summary>Every Lexbor call on this page, with its Parsec equivalent</summary>
 
 | You do this in Lexbor | In Parsec | Notes |
 |---|---|---|
@@ -43,6 +68,8 @@ The Lexbor function names below are from its headers at commit [`145872a`](https
 | `lxb_dom_node_insert_after(to, node)` | `doc.insert_before(parent_of_to, node, doc.next_sibling(to))` | |
 | `lxb_dom_node_remove(node)` | `doc.remove(node)` | |
 | `lxb_dom_node_destroy`, `lxb_dom_node_destroy_deep` | `doc.remove(node)` | Nothing to free; the memory goes with the document. |
+
+</details>
 
 ## Parsing a document
 
@@ -148,7 +175,7 @@ assert_eq!(doc.outer_html(p), "<p>new &amp; improved</p>");
 
 ## Fragments
 
-`lxb_html_document_parse_fragment` parses into the document you give it, under a context element you made. Parsec's `parse_fragment` takes the context's namespace and name and returns a document of its own, whose root is a `Fragment` node holding the result:
+`lxb_html_document_parse_fragment` parses into the document you give it, under a [context element](Glossary#context-element) you made. Parsec's `parse_fragment` takes the context's namespace and name and returns a document of its own, whose root is a `Fragment` node holding the result:
 
 ```rust
 use parsec::Ns;
@@ -158,7 +185,10 @@ let frag = parsec::parse_fragment("<tr><td>1<td>2", Ns::Html, "tbody", false);
 assert_eq!(frag.inner_html(frag.root()), "<tr><td>1</td><td>2</td></tr>");
 ```
 
-There's no function to move nodes from one document into another yet. If you need the equivalent of setting `innerHTML` on an element of an existing document, copy the fragment's nodes across. This helper does it for elements, text, comments and processing instructions, which is everything a fragment parse produces; it recurses once per level, so it's for fragments of ordinary depth:
+There's no function to move nodes from one document into another yet. If you need the equivalent of setting `innerHTML` on an element of an existing document, copy the fragment's nodes across. This helper does it for elements, text, comments and processing instructions, which is everything a fragment parse produces; it recurses once per level, so it's for fragments of ordinary depth.
+
+<details>
+<summary>The <code>import</code> and <code>set_inner_html</code> helpers, about 70 lines</summary>
 
 ```rust
 use parsec::css::SelectorList;
@@ -232,6 +262,8 @@ fn main() {
 }
 ```
 
+</details>
+
 ## Selectors that behave differently
 
 Most selectors match the same in both. The differences you're likely to meet, all listed on [Selectors](Selectors):
@@ -248,3 +280,9 @@ Most selectors match the same in both. The differences you're likely to meet, al
 Each has an issue: chunked parsing ([#6](https://github.com/parsec-html/parsec/issues/6)), encoding sniffing and decoding ([#5](https://github.com/parsec-html/parsec/issues/5), [#25](https://github.com/parsec-html/parsec/issues/25)), parse errors ([#7](https://github.com/parsec-html/parsec/issues/7)), pretty serialization ([#9](https://github.com/parsec-html/parsec/issues/9)), first-match queries ([#18](https://github.com/parsec-html/parsec/issues/18)), the CSS parser and CSSOM ([#28](https://github.com/parsec-html/parsec/issues/28)), URL parsing ([#26](https://github.com/parsec-html/parsec/issues/26)), and the C API itself ([#20](https://github.com/parsec-html/parsec/issues/20)). Not tracked by any issue today: cloning nodes, importing between documents, and DOM mutation callbacks.
 
 If something you rely on in Lexbor isn't on this page, tell us in [Discussions](https://github.com/parsec-html/parsec/discussions); that's how the guide in [#22](https://github.com/parsec-html/parsec/issues/22) gets its list.
+
+## See also
+
+- [Comparison with Lexbor](Comparison-with-Lexbor), for what each library has, module by module.
+- [Selectors](Selectors), for the full list of what matches.
+- [FAQ](FAQ), for the questions people ask first.

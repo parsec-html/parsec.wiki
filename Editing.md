@@ -1,5 +1,7 @@
 Every edit is a method on `Document` that takes `&mut self`. You create nodes, which start detached, then put them where you want them; you move and remove nodes; and you set, add, rename and remove attributes. The code is in `crates/parsec/src/edit.rs`.
 
+On this page: [Creating nodes](#creating-nodes) · [Moving nodes](#moving-nodes) · [Removing nodes](#removing-nodes) · [`adopt_template_contents`](#adopt_template_contents) · [Attributes](#attributes) · [`rename`](#rename) · [`EditError`](#editerror) · [The rules edits keep](#the-rules-edits-keep) · [The cost of editing](#the-cost-of-editing)
+
 Two things hold for everything on this page:
 
 - Every method that takes a `NodeId` panics on an id that's `doc.len()` or more.
@@ -7,14 +9,14 @@ Two things hold for everything on this page:
 
 ## Creating nodes
 
-Each of these adds a new node to the arena and returns its id. The node has no parent until you insert it.
+Each of these adds a new node to the [arena](Glossary#arena) and returns its id. The node has no parent until you insert it.
 
 | Method | Makes |
 |---|---|
 | `create_element(&mut self, ns: Ns, name: &str) -> NodeId` | An element with no attributes. See [Names and namespaces](#names-and-namespaces). |
 | `create_text(&mut self, text: &str) -> NodeId` | A text node. |
 | `create_comment(&mut self, text: &str) -> NodeId` | A comment. |
-| `create_cdata(&mut self, text: &str) -> NodeId` | A CDATA section. The HTML parser never makes these; they're for XML trees. |
+| `create_cdata(&mut self, text: &str) -> NodeId` | A [CDATA section](Glossary#cdata-section). The HTML parser never makes these; they're for XML trees. |
 | `create_processing_instruction(&mut self, target: &str, data: &str) -> NodeId` | A processing instruction, written `<?target data?>`. |
 
 Nothing is checked. A comment containing `-->` or a processing instruction containing `?>` is created as given, and serializes into markup that won't parse back the same way. The strings are copied into the document.
@@ -124,7 +126,10 @@ The DOM refuses more than Parsec does today. `insert_before` doesn't check what 
 - put a doctype inside an element;
 - move a `Document` or `Fragment` node, including a template's contents node, under an element, as long as that doesn't make a cycle. Even the root can be moved under a detached element.
 
-None of these breaks memory safety or panics, but the tree stops meaning what the HTML Standard says it means: `:root` stops matching once the root has a parent, for instance. Keep to elements, text, comments and processing instructions as children, and leave the root and contents nodes where the parser put them.
+None of these breaks memory safety or panics, but the tree stops meaning what the HTML Standard says it means: `:root` stops matching once the root has a parent, for instance.
+
+> [!WARNING]
+> Keep to elements, text, comments and processing instructions as children, and leave the root and contents nodes where the parser put them.
 
 ## Removing nodes
 
@@ -164,7 +169,7 @@ pub fn adopt_template_contents(&mut self)
 
 Moves every HTML `<template>`'s contents in under the template element itself, at the end of its children, and leaves each contents node empty. It covers every template in the arena, including templates nested inside other templates' contents and templates you've detached.
 
-The HTML Standard keeps template contents out of the tree (see [The document tree](The-document-tree#template-contents)). lxml and Beautiful Soup don't, and scrapers usually want them visible. After this call, `children`, `text` and selectors see what was in each template. Serialization doesn't change, because the serializer writes a template's contents and then its children.
+The HTML Standard keeps [template contents](Glossary#template-contents) out of the tree (see [The document tree](The-document-tree#template-contents)). lxml and Beautiful Soup don't, and scrapers usually want them visible. After this call, `children`, `text` and selectors see what was in each template. Serialization doesn't change, because the serializer writes a template's contents and then its children.
 
 ```rust
 use parsec::css::SelectorList;
@@ -318,3 +323,9 @@ Edits are cheap but not free, and none of them gives memory back:
 - Inserting, appending and removing relink a handful of indexes, except that `insert_before` walks up from `parent` to the root to check for a cycle, so it costs the depth of the tree.
 - Every attribute edit copies the element's whole attribute list to the end of the document's attribute vector, and stores the new strings separately. Setting many attributes one at a time on an element with many attributes costs more than one `set_attrs` call.
 - Removed nodes and replaced attribute lists stay allocated until the `Document` is dropped. A long-running process that edits one document heavily will see it grow; parse a fresh one, or serialize and reparse, when that matters.
+
+## See also
+
+- [The document tree](The-document-tree), for reading what you've changed.
+- [Serialization](Serialization), for writing it back out.
+- [Moving from Lexbor](Moving-from-Lexbor#inserting-and-removing-nodes), for Lexbor's insert calls next to these.

@@ -1,4 +1,7 @@
-Short version: there's no parser-only benchmark of Parsec against Lexbor yet. The one published number is Netweir's, it includes Python and the queries, and it should be read that way. This page says what it measures, what's planned, and how to time Parsec yourself.
+> [!IMPORTANT]
+> There's no parser-only benchmark of Parsec against Lexbor yet. The one published number is Netweir's, it includes Python and the queries, and it should be read that way.
+
+This page says what it measures, what's planned, and how to time Parsec yourself.
 
 ## What's planned
 
@@ -40,7 +43,7 @@ So it says that a scraper built on Parsec does this job in about half the time o
 |---|---|
 | `cargo run --release --example parse FILE` | `parse(&html, false)` on the file, 300 times; prints the best time and the node count. The file is read as UTF-8 and the program panics if it isn't. |
 | `cargo run --release --example tokenize FILE` | `preprocess` plus the tokenizer alone with a counting sink, 300 times; prints the best time and a count of tags, attributes and text bytes. Also UTF-8 only. |
-| `cargo run --release --example select DIR [ROUNDS]` | Parses every `.html` file in `DIR` (decoded lossily as UTF-8), moves template contents into the tree, then runs a battery of 32 selectors over every document; prints the best of `ROUNDS` rounds (5 by default) and the total number of matches. |
+| `cargo run --release --example select DIR [ROUNDS]` | Parses every `.html` file in `DIR` (decoded lossily as UTF-8), moves [template contents](Glossary#template-contents) into the tree, then runs a battery of 32 selectors over every document; prints the best of `ROUNDS` rounds (5 by default) and the total number of matches. |
 | `cargo run --release --example hostile` | The eight hostile inputs described in [Limits and hostile input](Limits-and-hostile-input); prints size, time and node count for each. |
 
 For example:
@@ -51,3 +54,9 @@ cargo run --release --example parse /tmp/spec.html
 ```
 
 The times exclude reading the file. They're best-of-N, which shows what the code can do on a warm cache rather than what a cold first parse costs. If you compare against another parser, give it the same bytes, the same number of runs, and the same machine, and include the cost of decoding if the other parser decodes for you.
+
+## See also
+
+- [Limits and hostile input](Limits-and-hostile-input), for the hostile inputs `hostile.rs` times.
+- [Roadmap](Roadmap#m1-proof), for milestone M1, where the real comparison lives.
+- [Comparison with Lexbor](Comparison-with-Lexbor), for everything other than speed.

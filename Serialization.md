@@ -1,5 +1,7 @@
 Four methods turn a node back into a string. Three of them write markup following the HTML fragment serialization algorithm, section 13.3 of the HTML Standard, which is what a browser's `innerHTML` and `outerHTML` getters run. The fourth gives the text. The code is in `crates/parsec/src/serialize.rs`.
 
+On this page: [`inner_html`](#inner_html) · [`outer_html`](#outer_html) · [Escaping](#escaping) · [`html_alone`](#html_alone) · [`text`](#text) · [What's not here yet](#whats-not-here-yet)
+
 | Method | Gives |
 |---|---|
 | `inner_html(&self, id: NodeId) -> String` | The markup for `id`'s children, as `innerHTML` returns it. |
@@ -15,7 +17,7 @@ Writes each child of `id` in order.
 
 - For a `Document` or `Fragment` node, that's the whole tree: `doc.inner_html(doc.root())` is how you write out a page.
 - For an HTML `<template>`, it writes the template's contents (and then any children it has, which it only has if you added them or called `adopt_template_contents`).
-- For a void HTML element (`area`, `base`, `basefont`, `bgsound`, `br`, `col`, `embed`, `frame`, `hr`, `img`, `input`, `keygen`, `link`, `meta`, `param`, `source`, `track`, `wbr`), it's always `""`, even if an edit gave it children.
+- For a [void HTML element](Glossary#void-elements) (`area`, `base`, `basefont`, `bgsound`, `br`, `col`, `embed`, `frame`, `hr`, `img`, `input`, `keygen`, `link`, `meta`, `param`, `source`, `track`, `wbr`), it's always `""`, even if an edit gave it children.
 - For text, comments, doctypes and processing instructions, it's `""`.
 
 ## `outer_html`
@@ -26,10 +28,10 @@ Writes the node itself, then its children, then its end tag:
 |---|---|
 | HTML element | `<name attr="value" ...>`, children, `</name>`. Void elements get no end tag and no children. |
 | SVG or MathML element | Start tag, children, end tag, always: an empty `<clipPath/>` comes out as `<clipPath></clipPath>`. |
-| Text | The text, escaped (see below), or as it is inside raw text elements. |
+| Text | The text, escaped (see below), or as it is inside [raw text elements](Glossary#raw-text-elements). |
 | Comment | `<!--text-->` |
 | Processing instruction | `<?target data?>` |
-| CDATA section | `<![CDATA[text]]>` |
+| [CDATA section](Glossary#cdata-section) | `<![CDATA[text]]>` |
 | Doctype | `<!DOCTYPE name>`. The public and system identifiers aren't written, as the spec says. |
 | `Document` or `Fragment` | Its children, the same as `inner_html`. |
 
@@ -70,7 +72,8 @@ assert_eq!(
 );
 ```
 
-A text node you created and put inside a `<script>` is written unescaped too. If you put `</script>` in it, the output won't parse back the same way; that's true in a browser as well.
+> [!WARNING]
+> A text node you created and put inside a `<script>` is written unescaped too. If you put `</script>` in it, the output won't parse back the same way; that's true in a browser as well.
 
 ## `html_alone`
 
@@ -94,7 +97,7 @@ Every text node at or under `id`, joined in tree order. Character references are
 Where it differs from the DOM's `textContent`:
 
 - Text inside `<script>` and `<style>` is included, as `textContent` includes it. If you want visible text only, skip those elements yourself.
-- Template contents aren't included, as in the DOM; they aren't under the template.
+- [Template contents](Glossary#template-contents) aren't included, as in the DOM; they aren't under the template.
 - CDATA sections aren't included. The HTML parser never makes them, so this only matters for trees you built.
 - On a comment or processing instruction it gives `""`, where `textContent` gives the comment's data.
 - On the document it gives the whole page's text, where `textContent` gives null.
@@ -109,3 +112,9 @@ assert_eq!(doc.text(doc.root()), "abcx=1");
 - Pretty-printed output, and the html5lib tree format the tree-construction tests use. Planned in [#9](https://github.com/parsec-html/parsec/issues/9), with the html5lib serializer tests.
 - Serializing straight to a `Write` or a `fmt::Formatter` without building a `String`.
 - XML serialization. An `Ns::Xml` tree is written with the HTML rules above.
+
+## See also
+
+- [The document tree](The-document-tree), for the nodes being written.
+- [Editing](Editing), for changing the tree first.
+- [Parsing](Parsing#what-scripting-changes), for why the [scripting flag](Glossary#scripting-flag) matters to `<noscript>`.

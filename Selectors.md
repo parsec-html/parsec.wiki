@@ -1,5 +1,7 @@
 Parsec's selector engine lives in `parsec::css` (`crates/parsec/src/css.rs`). It parses selectors from [Selectors Level 4](https://www.w3.org/TR/selectors-4/) once, into a `SelectorList`, and matches them right to left against a document.
 
+On this page: [The API](#the-api) · [Syntax](#syntax) · [Simple selectors](#simple-selectors) · [Attribute selectors](#attribute-selectors) · [Logical pseudo-classes](#logical-pseudo-classes) · [Tree-structural pseudo-classes](#tree-structural-pseudo-classes) · [Link, form and editing pseudo-classes](#link-form-and-editing-pseudo-classes) · [Parsed, but never match](#parsed-but-never-match) · [What's refused](#whats-refused) · [XML elements](#xml-elements) · [The nesting limit](#the-nesting-limit) · [Cost](#cost)
+
 The rule for what matches is simple to state: what a browser would match on the same page if nobody were looking at it. No pointer is hovering, nothing has focus, no link has been visited, and there's no URL. Everything a static page can decide from its markup should match; what it can't decide never matches. Where Parsec doesn't match something it could, that's a gap with an issue, listed below.
 
 This page lists every selector Parsec parses, from the parser and from `crates/parsec/tests/css.rs`, and puts Lexbor's behaviour beside it, read from Lexbor's [`selectors.c`](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1723-L1966) at commit `145872a`.
@@ -12,7 +14,10 @@ This page lists every selector Parsec parses, from the parser and from `crates/p
 pub fn parse(selector: &str) -> Result<SelectorList, SelectorError>
 ```
 
-Parses a comma-separated list of complex selectors. An element matches the list if it matches any of them. Errors are listed under [What's refused](#whats-refused). A `SelectorList` is `Debug` and `Clone`, holds no reference to any document, and can be kept and reused on as many documents as you like. Parsing is the expensive part, so parse once and keep it.
+Parses a comma-separated list of complex selectors. An element matches the list if it matches any of them. Errors are listed under [What's refused](#whats-refused). A `SelectorList` is `Debug` and `Clone`, holds no reference to any document, and can be kept and reused on as many documents as you like.
+
+> [!TIP]
+> Parsing is the expensive part, so parse once and keep it.
 
 ### `SelectorList::select`
 
@@ -26,7 +31,7 @@ Every element under `scope` that matches, in document order.
 - `scope` can be any node: the document, an element, a fragment root, or a template's contents node.
 - Combinators look past `scope`, as `querySelectorAll` does: `div li` run on a `<ul>` finds the `li`s inside it when a `div` is above the `<ul>`. To pin a selector to the scope, start it with `:scope`.
 - `:scope` is `scope` when it's an element. When it's a document or fragment node, `:scope` means the same as `:root`.
-- It doesn't look inside template contents, which aren't under their template. Run it on `template_contents(id)`, or call [`adopt_template_contents`](Editing#adopt_template_contents) first.
+- It doesn't look inside [template contents](Glossary#template-contents), which aren't under their template. Run it on `template_contents(id)`, or call [`adopt_template_contents`](Editing#adopt_template_contents) first.
 - It visits every node under `scope` and returns them all. There's no way to stop at the first match yet ([#18](https://github.com/parsec-html/parsec/issues/18)).
 
 ### `SelectorList::matches`
@@ -144,7 +149,14 @@ How names and values compare:
 
 - On HTML elements the name compares without case (`[HREF]` finds `href`). On SVG and MathML elements it compares with the case the spec gives the attribute, so `[viewBox]` matches and `[viewbox]` doesn't, as in a browser.
 - A plain name means an attribute in no namespace. SVG's `xlink:href` is in the XLink namespace, so `[href]` doesn't find it and `[*|href]` does.
-- Values compare with case, except on HTML elements for the 45 attributes the HTML Standard lists as case-insensitive in selectors: `accept`, `accept-charset`, `align`, `alink`, `axis`, `bgcolor`, `charset`, `checked`, `clear`, `codetype`, `color`, `compact`, `declare`, `defer`, `dir`, `direction`, `disabled`, `enctype`, `face`, `frame`, `hreflang`, `http-equiv`, `lang`, `language`, `link`, `media`, `method`, `multiple`, `nohref`, `noresize`, `noshade`, `nowrap`, `readonly`, `rel`, `rev`, `rules`, `scope`, `scrolling`, `selected`, `shape`, `target`, `text`, `type`, `valign`, `valuetype` and `vlink`. The `s` flag turns that off; `i` turns it on for any attribute.
+- Values compare with case, except on HTML elements for the 46 attributes the HTML Standard lists as case-insensitive in selectors, `type` and `lang` among them. The `s` flag turns that off; `i` turns it on for any attribute.
+
+<details>
+<summary>All 46 case-insensitive attributes</summary>
+
+`accept`, `accept-charset`, `align`, `alink`, `axis`, `bgcolor`, `charset`, `checked`, `clear`, `codetype`, `color`, `compact`, `declare`, `defer`, `dir`, `direction`, `disabled`, `enctype`, `face`, `frame`, `hreflang`, `http-equiv`, `lang`, `language`, `link`, `media`, `method`, `multiple`, `nohref`, `noresize`, `noshade`, `nowrap`, `readonly`, `rel`, `rev`, `rules`, `scope`, `scrolling`, `selected`, `shape`, `target`, `text`, `type`, `valign`, `valuetype` and `vlink`.
+
+</details>
 
 ```rust
 use parsec::css::SelectorList;
@@ -169,7 +181,7 @@ assert_eq!(n("[*|href]"), 3);             // plus use's xlink:href
 
 | Selector | Matches | Lexbor |
 |---|---|---|
-| `:not(list)` | Elements that match none of the selectors in the list. The list takes complex selectors and isn't forgiving: one bad entry makes the whole selector an error. | Matches |
+| `:not(list)` | Elements that match none of the selectors in the list. The list takes complex selectors and isn't [forgiving](Glossary#forgiving-selector-list): one bad entry makes the whole selector an error. | Matches |
 | `:is(list)` | Elements that match any of them. The list is forgiving, as the spec says: entries that don't parse are dropped, so `:is(h1, ::nonsense, )` is `:is(h1)`, and `:is()` is valid and matches nothing. | Matches |
 | `:where(list)` | The same as `:is()`. Parsec doesn't compute specificity yet ([#18](https://github.com/parsec-html/parsec/issues/18)), so the two don't differ. | Matches |
 | `:matches(list)` | An old name for `:is()`, accepted. | Not checked |
@@ -235,6 +247,9 @@ assert_eq!(texts(":root").len(), 1);
 
 These follow the HTML Standard's definitions, read from attributes, because the attributes are all a static page has. Only HTML elements can match them.
 
+<details open>
+<summary>The link, form and editing pseudo-classes, with the exact rules</summary>
+
 | Selector | Matches | Lexbor |
 |---|---|---|
 | `:any-link`, `:link` | `<a>` and `<area>` with an `href`. With nothing visited, every link is unvisited, so `:link` is the same as `:any-link`. | Matches |
@@ -246,6 +261,8 @@ These follow the HTML Standard's definitions, read from attributes, because the 
 | `:read-write` | An `input` whose type is text-like (`text`, `search`, `url`, `tel`, `email`, `password`, `date`, `month`, `week`, `time`, `datetime-local`, `number`, or missing) and that is neither `readonly` nor disabled; a `textarea` that is neither; any other element inside a `contenteditable` that isn't `"false"`. | Matches |
 | `:read-only` | Every element that isn't `:read-write`. | Matches |
 | `:placeholder-shown` | An `input` with `placeholder` and an empty or missing `value`; a `textarea` with `placeholder` and no text. | Matches |
+
+</details>
 
 ```rust
 use parsec::css::SelectorList;
@@ -285,6 +302,12 @@ These parse, so a stylesheet's selectors don't fail on them, and always give `fa
 
 Everything not listed above is an error from `SelectorList::parse`. Some of these Lexbor parses and never matches; Parsec refuses them for now, so a query can't silently find nothing.
 
+> [!NOTE]
+> The pseudo-classes marked planned below are refused today. They aren't shipped until they move up into the tables above.
+
+<details>
+<summary>Everything that's refused, and what Lexbor does with it</summary>
+
 | Selector | Status | Lexbor |
 |---|---|---|
 | Pseudo-elements: `::before`, `::text`, `::attr()`, `::slotted()` and every other `::x` | Refused; selectors find elements, not parts of them. | Parsed, never matches |
@@ -296,6 +319,8 @@ Everything not listed above is an error from `SelectorList::parse`. Some of thes
 | `:current`, `:past`, `:future`, `:fullscreen`, `:host`, `:open`, `:modal`, `:popover-open` and other pseudo-classes not on this page | Refused. | `:current`, `:past`, `:future`, `:fullscreen` parsed, never match |
 | `:lexbor-contains()` | Refused; it's Lexbor's own extension. Filter on [`text`](Serialization#text) instead. | Matches |
 | `[a!=b]`, an unknown attribute flag, an unquoted value that isn't an identifier | Refused. | Not checked |
+
+</details>
 
 Lexbor's column is from its matcher, [selectors.c](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1723-L1966); "Not checked" means we haven't looked. One open Lexbor matching bug is worth knowing if you're comparing results: `~` after `:is()` or `:where()` only looks at the next sibling ([lexbor#436](https://github.com/lexbor/lexbor/issues/436)).
 
@@ -342,3 +367,9 @@ Matching runs right to left: for each element, the rightmost compound first, the
 - An attribute selector reads every attribute of every element it's tested on.
 
 Netweir's own measurements found `[class]` and long descendant chains the slowest against Lexbor. A selector benchmark in this repository is planned ([#3](https://github.com/parsec-html/parsec/issues/3)); [Benchmarks](Benchmarks) has what's been measured so far.
+
+## See also
+
+- [The document tree](The-document-tree), for reading the nodes a query returns.
+- [Moving from Lexbor](Moving-from-Lexbor#selectors-that-behave-differently), for the differences in one list.
+- [Limits and hostile input](Limits-and-hostile-input), for the other limits Parsec keeps.

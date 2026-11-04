@@ -1,3 +1,35 @@
+Short answers to what people ask first about Parsec, each pointing at the page with the long one.
+
+<details>
+<summary>All 24 questions</summary>
+
+- [Can I use Parsec today?](#can-i-use-parsec-today)
+- [When is the first release?](#when-is-the-first-release)
+- [Is it a fork of Lexbor, or html5ever?](#is-it-a-fork-of-lexbor-or-html5ever)
+- [Is it faster than Lexbor?](#is-it-faster-than-lexbor)
+- [How correct is it?](#how-correct-is-it)
+- [Does it run JavaScript?](#does-it-run-javascript)
+- [Which `scripting` value should I use?](#which-scripting-value-should-i-use)
+- [Can I parse bytes, or pages in other encodings?](#can-i-parse-bytes-or-pages-in-other-encodings)
+- [Why did my page parse in quirks mode?](#why-did-my-page-parse-in-quirks-mode)
+- [Why doesn't `.Foo` match `class="foo"`?](#why-doesnt-foo-match-classfoo)
+- [Why doesn't `[href]` find SVG's `xlink:href`?](#why-doesnt-href-find-svgs-xlinkhref)
+- [Why can't my selector see what's inside a `<template>`?](#why-cant-my-selector-see-whats-inside-a-)
+- [Why is `:lang()` (or `:valid`, or `::before`) an error?](#why-is-lang-or-valid-or-before-an-error)
+- [How do I read one attribute?](#how-do-i-read-one-attribute)
+- [How do I set `innerHTML`?](#how-do-i-set-innerhtml)
+- [What happens to a node I remove?](#what-happens-to-a-node-i-remove)
+- [Can I share a `Document` between threads?](#can-i-share-a-document-between-threads)
+- [How do I protect a crawler from hostile pages?](#how-do-i-protect-a-crawler-from-hostile-pages)
+- [Can I get line and column numbers?](#can-i-get-line-and-column-numbers)
+- [Can I stream a page in as it downloads?](#can-i-stream-a-page-in-as-it-downloads)
+- [Is there XPath?](#is-there-xpath)
+- [Can I use it from C, Python or JavaScript?](#can-i-use-it-from-c-python-or-javascript)
+- [Why does it need a CLA if it's Apache-2.0?](#why-does-it-need-a-cla-if-its-apache-20)
+- [Where do I ask something that isn't here?](#where-do-i-ask-something-that-isnt-here)
+
+</details>
+
 ## Can I use Parsec today?
 
 Yes, from git; it isn't released. Add `parsec-html = { git = "https://github.com/parsec-html/parsec" }` to your dependencies and `use parsec`. The API can still change before 0.1.0, so pin a commit if that matters to you. [Getting started](Getting-started) has the details.
@@ -32,11 +64,11 @@ Not yet. Parsec takes a `&str`, so decode first. Encoding sniffing is [#5](https
 
 ## Why did my page parse in quirks mode?
 
-Either it has no doctype, or it has an old one, or it starts with a byte order mark before the doctype. A browser drops the BOM while decoding; Parsec sees it as text, so strip a leading `\u{FEFF}` yourself. [Parsing](Parsing#input) shows how.
+Either it has no doctype, or it has an old one, or it starts with a [byte order mark](Glossary#byte-order-mark) before the doctype. A browser drops the BOM while decoding; Parsec sees it as text, so strip a leading `\u{FEFF}` yourself. [Parsing](Parsing#input) shows how.
 
 ## Why doesn't `.Foo` match `class="foo"`?
 
-Class names and ids compare exactly, as in a browser, except in quirks-mode documents. A page with no doctype is in quirks mode, so there `.foo` would match. See [Selectors](Selectors#simple-selectors).
+Class names and ids compare exactly, as in a browser, except in [quirks-mode](Glossary#quirks-mode) documents. A page with no doctype is in quirks mode, so there `.foo` would match. See [Selectors](Selectors#simple-selectors).
 
 ## Why doesn't `[href]` find SVG's `xlink:href`?
 
@@ -44,7 +76,7 @@ Because `xlink:href` is in the XLink namespace and `[href]` means no namespace, 
 
 ## Why can't my selector see what's inside a `<template>`?
 
-The HTML Standard keeps template contents out of the tree, and Parsec follows it. Run the selector on `doc.template_contents(id)`, or call `doc.adopt_template_contents()` once to move all contents into the tree, as lxml and Beautiful Soup show them. See [The document tree](The-document-tree#template-contents).
+The HTML Standard keeps [template contents](Glossary#template-contents) out of the tree, and Parsec follows it. Run the selector on `doc.template_contents(id)`, or call `doc.adopt_template_contents()` once to move all contents into the tree, as lxml and Beautiful Soup show them. See [The document tree](The-document-tree#template-contents).
 
 ## Why is `:lang()` (or `:valid`, or `::before`) an error?
 
@@ -100,3 +132,9 @@ Because the parser is shared with Netweir, which is AGPL-3.0 and also sold under
 ## Where do I ask something that isn't here?
 
 [Discussions](https://github.com/parsec-html/parsec/discussions). Bugs go to [Issues](https://github.com/parsec-html/parsec/issues), and security problems to the private form in [SECURITY.md](https://github.com/parsec-html/parsec/blob/main/SECURITY.md).
+
+## See also
+
+- [Getting started](Getting-started), for a first program.
+- [Glossary](Glossary), for the terms these answers use.
+- [Roadmap](Roadmap), for anything that says "not yet".

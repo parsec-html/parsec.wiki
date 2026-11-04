@@ -1,12 +1,19 @@
+<p align="center">
+  <img src="images/parsec-header.svg" alt="Parsec: a line-drawn rocket leaving HTML tags in its exhaust" width="100%">
+</p>
+
 Parsec is an HTML parser written in Rust. It reads a page the way a browser does, following the WHATWG HTML Standard, gives you a tree you can walk and change, finds what you're after with CSS selectors from Selectors Level 4, and writes the tree back out as HTML.
 
 It's being built for the people who use [Lexbor](https://github.com/lexbor/lexbor) today, directly or through selectolax, PHP's `Dom\HTMLDocument`, nokolexbor or lazy_html. Lexbor is fast and follows the spec. What Parsec adds, or plans to, is the list Lexbor's users keep asking for: positions on nodes, a worst case that doesn't blow up, documents you can share across threads, XPath, selectors that match everything a static page can decide, and memory safety.
 
-This wiki is Parsec's only documentation. There's no website and no rustdoc site yet, so the reference pages here list every public item, taken from the source on the `foundations` branch.
+This wiki is Parsec's only documentation. There's no website and no rustdoc site yet, so the reference pages here list every public item, taken from the source on `main`.
 
 ## Where things stand
 
-Parsec isn't released. You depend on it from git:
+> [!NOTE]
+> Parsec isn't released. There's nothing on crates.io yet, and the API can still change before 0.1.0.
+
+You depend on it from git:
 
 ```toml
 [dependencies]
@@ -23,27 +30,44 @@ let hits = SelectorList::parse("li.hit").unwrap().select(&doc, doc.root());
 assert_eq!(doc.text(hits[0]), "one");
 ```
 
-## What works today
+## What works today, and what's next
 
-Everything in this list ships on the `foundations` branch, and `cargo test` checks it.
+Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has an issue and a milestone, and [Roadmap](Roadmap) has the order.
 
-- Parsing a whole document with the HTML Standard's tokenizer and tree builder, scripting on or off. It passes the html5lib tokenizer suite and every web-platform-tests tree-construction case that doesn't need JavaScript. [Conformance](Conformance) has the counts.
-- Fragments, parsed in the context of any element as `innerHTML` does, SVG and MathML included. See [Parsing](Parsing).
-- A tree you can walk: nodes in one arena, addressed by `NodeId`, with parent, child and sibling links. See [The document tree](The-document-tree).
-- Editing: create, insert, move and remove nodes; set, add, rename and remove attributes; rename elements. See [Editing](Editing).
-- Serialization as `innerHTML`, `outerHTML`, a start tag alone, or text. See [Serialization](Serialization).
-- CSS selectors from Level 4: `:has()`, `:is()`, `:where()`, `:not()` with lists, `:nth-child(An+B of S)`, `:scope`, attribute case flags and the form states. See [Selectors](Selectors).
-- The tokenizer on its own, feeding a `Sink` you write. See [Tokenizer](Tokenizer).
-- Limits you choose: a time budget per parse, and a fixed cap on input size. See [Limits and hostile input](Limits-and-hostile-input).
-- One dependency (`memchr`) and one `unsafe` block. See [Thread safety and memory safety](Thread-safety-and-memory-safety).
+| | Area | Where it stands |
+|---|---|---|
+| ✅ | Whole documents | The HTML Standard's tokenizer and tree builder, scripting on or off. Passes the html5lib tokenizer suite and every web-platform-tests tree-construction case that doesn't need JavaScript; [Conformance](Conformance) has the counts. |
+| ✅ | Fragments | Parsed in the context of any element as `innerHTML` does, SVG and MathML included. See [Parsing](Parsing). |
+| ✅ | A tree you can walk | Nodes in one [arena](Glossary#arena), addressed by `NodeId`, with parent, child and sibling links. See [The document tree](The-document-tree). |
+| ✅ | Editing | Create, insert, move and remove nodes; set, add, rename and remove attributes; rename elements. See [Editing](Editing). |
+| ✅ | Serialization | `innerHTML`, `outerHTML`, a start tag alone, or text. See [Serialization](Serialization). |
+| ✅ | CSS selectors from Level 4 | `:has()`, `:is()`, `:where()`, `:not()` with lists, `:nth-child(An+B of S)`, `:scope`, attribute case flags and the form states. See [Selectors](Selectors). |
+| ✅ | The tokenizer on its own | Feeding a `Sink` you write. See [Tokenizer](Tokenizer). |
+| ✅ | Limits you choose | A time budget per parse, and a fixed cap on input size. See [Limits and hostile input](Limits-and-hostile-input). |
+| 📋 | Bytes in, encoding sniffed | [#5](https://github.com/parsec-html/parsec/issues/5), with the decoders in [#25](https://github.com/parsec-html/parsec/issues/25) |
+| 📋 | Chunked input | [#6](https://github.com/parsec-html/parsec/issues/6) |
+| 📋 | Parse errors | [#7](https://github.com/parsec-html/parsec/issues/7) |
+| 📋 | Source positions | [#8](https://github.com/parsec-html/parsec/issues/8) |
+| 📋 | A C API | [#20](https://github.com/parsec-html/parsec/issues/20) |
+| 📋 | Python and WebAssembly packages | [#23](https://github.com/parsec-html/parsec/issues/23), [#24](https://github.com/parsec-html/parsec/issues/24) |
+| 📋 | XPath | [#31](https://github.com/parsec-html/parsec/issues/31) |
+| 📋 | A CSS parser | [#28](https://github.com/parsec-html/parsec/issues/28) |
+| 📋 | URL parsing | [#26](https://github.com/parsec-html/parsec/issues/26) |
 
-What isn't there yet matters just as much: byte input with encoding sniffing, chunked input, parse errors, source positions, a C API, Python and WebAssembly packages, XPath, a CSS parser, URL parsing. Each one has an issue and a milestone. [Comparison with Lexbor](Comparison-with-Lexbor) lays it out module by module, and [Roadmap](Roadmap) has the order.
+The marks mean the same on every page of this wiki:
+
+- ✅ shipped, and `cargo test` checks it;
+- 🚧 in progress;
+- 📋 planned, with an issue.
+
+Parsec has one dependency (`memchr`) and one `unsafe` block. That's a fact about the code rather than something a test checks, so it gets no mark; [Thread safety and memory safety](Thread-safety-and-memory-safety) explains both. [Comparison with Lexbor](Comparison-with-Lexbor) lays the whole picture out module by module.
 
 ## Page map
 
 Start here
 - [Getting started](Getting-started): add Parsec, parse, select, read, edit, write out.
 - [FAQ](FAQ)
+- [Glossary](Glossary): the HTML Standard's terms, and Parsec's own, in a sentence or two each.
 
 Reference
 - [Parsing](Parsing): `parse`, `parse_with`, `Options`, `ParseError`, `MAX_INPUT`, `parse_fragment`, quirks, scripting, input.
@@ -54,7 +78,7 @@ Reference
 - [Tokenizer](Tokenizer): `Tokenizer`, `Sink`, `TextMode`, `Tag`, `Attrs`, `Doctype`, `preprocess`.
 
 How it works
-- [Architecture](Architecture): the arena, spans into the source, the tokenizer and tree builder, the adoption agency, foreign content.
+- [Architecture](Architecture): the arena, [spans](Glossary#span) into the source, the tokenizer and tree builder, the [adoption agency](Glossary#adoption-agency), [foreign content](Glossary#foreign-content).
 - [Limits and hostile input](Limits-and-hostile-input): the budget, the size cap, and which inputs stay linear.
 - [Thread safety and memory safety](Thread-safety-and-memory-safety)
 - [Conformance](Conformance): the suites, the counts, what's skipped and why.
@@ -67,3 +91,10 @@ Coming from Lexbor
 The project
 - [Contributing](Contributing): the Netweir sync, building, testing, fuzzing, the CLA.
 - [Roadmap](Roadmap)
+- [Changelog](Changelog): what's on main, and every release once there is one.
+
+## See also
+
+- [Getting started](Getting-started), to go from an empty project to a parsed page.
+- [Glossary](Glossary), for the HTML Standard's vocabulary.
+- [Changelog](Changelog), for what has landed so far.

@@ -1,10 +1,45 @@
 Parsec has one aim: to be the parser you'd pick over Lexbor on every count that matters to you. Faster on the same pages, measured in one process against Lexbor's own C; at least as conformant on every public suite; memory-safe; and pleasant to use from Rust, C, Python and the browser.
 
-This page follows [ROADMAP.md](https://github.com/parsec-html/parsec/blob/main/ROADMAP.md) and the [milestones](https://github.com/parsec-html/parsec/milestones) on GitHub, adding the issues in each. Nothing moves from planned to done until it ships with its tests, and when it does, the page that documents it here changes too.
+This page follows [ROADMAP.md](https://github.com/parsec-html/parsec/blob/main/ROADMAP.md) and the [milestones](https://github.com/parsec-html/parsec/milestones) on GitHub, adding the issues in each.
+
+> [!NOTE]
+> Nothing moves from planned to done until it ships with its tests, and when it does, the page that documents it here changes too.
+
+## At a glance
+
+The marks are the ones used across this wiki: ✅ shipped and checked by `cargo test`, 🚧 in progress, 📋 planned ([Home](Home#what-works-today-and-whats-next) has the key).
+
+| | Milestone | What it brings |
+|---|---|---|
+| ✅ | [M0. Foundations](#m0-foundations) | The parser core, CI, fuzzing, this wiki. Merged in [#1](https://github.com/parsec-html/parsec/pull/1). |
+| 📋 | [M1. Proof](#m1-proof) | Benchmarks against Lexbor, conformance counts from CI |
+| 📋 | [M2. HTML, past Lexbor](#m2-html-past-lexbor) | Bytes, chunks, parse errors, positions, a depth limit |
+| 📋 | [M3. Selectors](#m3-selectors-that-match-what-a-page-can-decide) | The pseudo-classes a static page can decide |
+| 📋 | [M4. Every way in](#m4-every-way-in) | C, Python and WebAssembly |
+| 📋 | [M5. Encoding](#m5-encoding) | The WHATWG Encoding Standard |
+| 📋 | [M6. URL](#m6-url) | WHATWG URL |
+| 📋 | [M7. CSS](#m7-css) | A CSS parser and computed values |
+| 📋 | [M8. XPath](#m8-xpath) | XPath 1.0 |
+| 📋 | [0.1.0](#010) | The first release |
+
+The milestones run in order, and the release doesn't wait for all of them:
+
+```mermaid
+flowchart LR
+    m0["M0<br/>Foundations"] --> m1["M1<br/>Proof"]
+    m1 --> m2["M2<br/>HTML"]
+    m2 --> m3["M3<br/>Selectors"]
+    m3 --> m4["M4<br/>Every way in"]
+    m4 --> m5["M5<br/>Encoding"]
+    m5 --> m6["M6<br/>URL"]
+    m6 --> m7["M7<br/>CSS"]
+    m7 --> m8["M8<br/>XPath"]
+    m4 ==>|"M1 to M4 done, and ahead<br/>on every page in the corpus"| rel(["0.1.0"])
+```
 
 ## M0. Foundations
 
-[Milestone](https://github.com/parsec-html/parsec/milestone/1). The repository, CI on Linux, macOS and Windows, the shared parser core and the check that keeps it in step with Netweir, fuzzing, this wiki, and the roadmap. That's what the `foundations` branch holds.
+[Milestone](https://github.com/parsec-html/parsec/milestone/1). The repository, CI on Linux, macOS and Windows, the shared parser core and the check that keeps it in step with Netweir, fuzzing, this wiki, and the roadmap. It all merged in [#1](https://github.com/parsec-html/parsec/pull/1).
 
 ## M1. Proof
 
@@ -89,3 +124,9 @@ The results replace the borrowed numbers on [Benchmarks](Benchmarks) and in the 
 Proof comes first because nothing else should be claimed without it. HTML and selectors come next because they're what almost every Lexbor binding uses: parse, select, read text, serialize, edit a little. The ways in (C, Python, WebAssembly) follow, since that's how most of Lexbor's users would actually switch. Encoding comes before URL, and URL before CSS: parsing real pages from bytes needs the encodings, and the bindings need that before the larger modules.
 
 Want something sooner, or something that isn't here? Say so in [Discussions](https://github.com/parsec-html/parsec/discussions). The order is set by what people need.
+
+## See also
+
+- [Changelog](Changelog), for what has already landed.
+- [Comparison with Lexbor](Comparison-with-Lexbor), for why each milestone matters to Lexbor's users.
+- [Contributing](Contributing), if you'd like to help with one.

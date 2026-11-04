@@ -1,5 +1,11 @@
 Two questions come up first from anyone moving off a C parser: can I share a document between threads, and can a bad page make it touch memory it shouldn't? Here's what's true today, what isn't promised yet, and what's planned.
 
+On this page:
+
+- [Threads](#threads): [What's true today](#whats-true-today), [What isn't promised yet](#what-isnt-promised-yet)
+- [Memory](#memory): [Node handles can't dangle](#node-handles-cant-dangle), [The one `unsafe` block](#the-one-unsafe-block), [Dependencies](#dependencies), [Panics](#panics), [Memory use](#memory-use)
+- [Reporting a problem](#reporting-a-problem)
+
 ## Threads
 
 ### What's true today
@@ -15,7 +21,7 @@ assert_send_sync::<parsec::css::SelectorError>();
 assert_send_sync::<parsec::ParseError>();
 ```
 
-That compiles on the `foundations` branch. What it means in practice:
+That compiles on `main`. What it means in practice:
 
 - Parse on as many threads as you like. Each parse builds its own document and shares nothing. There's no global parser state to lock.
 - Read one document from many threads. All the read methods (`kind`, `attrs`, `children`, `text`, `inner_html`, selector matching...) take `&self`, so you can share a `&Document` through scoped threads or an `Arc<Document>`.
@@ -58,7 +64,10 @@ There's one piece of state shared by all documents: the table the parser uses to
 
 ### What isn't promised yet
 
-The auto-traits above hold because of how `Document` happens to be written, not because the crate promises them. No test in the crate checks them yet, so a future change could, in principle, take them away without anyone noticing. Making `Send + Sync` a guarantee, with a compile-time test, a write-up of the model (many readers, one writer), and a benchmark that parses on every core at once, is [#11](https://github.com/parsec-html/parsec/issues/11).
+> [!WARNING]
+> The auto-traits above hold because of how `Document` happens to be written, not because the crate promises them. No test in the crate checks them yet, so a future change could, in principle, take them away without anyone noticing.
+
+Making `Send + Sync` a guarantee, with a compile-time test, a write-up of the model (many readers, one writer), and a benchmark that parses on every core at once, is [#11](https://github.com/parsec-html/parsec/issues/11).
 
 For comparison, Lexbor has no thread-safety story: an old answer that it was thread-safe was followed by a user pointing out that mutations aren't atomic ([lexbor#105](https://github.com/lexbor/lexbor/issues/105)), and selectolax documents its Lexbor parsers as not thread-safe ([selectolax docs](https://selectolax.readthedocs.io/en/latest/lexbor.html)).
 
@@ -98,7 +107,7 @@ Why it's sound:
 - Nothing writes to `src` or replaces it after this function, for the rest of the parse. The tree builder only reads it, to check whether a string is a slice of it.
 - The reference is used only by the tokenizer inside `run` in `tree.rs`, and the tokenizer doesn't outlive that function. The document is handed back to you after the tokenizer's last use.
 
-Everything else (the arena, the spans, the tokenizer's slices of the input) is index arithmetic on vectors and strings, checked by the compiler and, where indexes are computed, bounds-checked at run time.
+Everything else (the [arena](Glossary#arena), the [spans](Glossary#span), the tokenizer's slices of the input) is index arithmetic on vectors and strings, checked by the compiler and, where indexes are computed, bounds-checked at run time.
 
 ### Dependencies
 
@@ -120,3 +129,9 @@ A document's memory is proportional to its input, reserved up front from the inp
 ## Reporting a problem
 
 If you find input that crashes Parsec, hangs it, or makes it touch memory it shouldn't, please report it privately, as [SECURITY.md](https://github.com/parsec-html/parsec/blob/main/SECURITY.md) explains, not in a public issue.
+
+## See also
+
+- [Limits and hostile input](Limits-and-hostile-input), for time and size limits on untrusted pages.
+- [Architecture](Architecture#the-documents-layout), for the layout that makes ids safe.
+- [Editing](Editing#what-removal-means), for what happens to a removed node.

@@ -1,35 +1,46 @@
 Parsec's aim is to be the parser Lexbor's users would pick instead. That only works if we're straight about where things stand, so this page goes through Lexbor module by module: what Lexbor has, what Parsec has today, and what's planned, with the issue for each.
 
-Everything said about Lexbor here links to its source at commit [`145872a`](https://github.com/lexbor/lexbor/commit/145872a2e5d6c22d923afcd3c386a21e59f9a0e2) (2026-10-26), its issue tracker, or its documentation. If something has changed since, please [open an issue](https://github.com/parsec-html/parsec/issues) and we'll fix the page.
+On this page:
+
+- [The short version](#the-short-version)
+- [Module by module](#module-by-module): [html](#html), [dom](#dom), [selectors](#selectors), [css and style](#css-and-style), [encoding](#encoding), [url, punycode, unicode](#url-punycode-unicode), [ns and tag](#ns-and-tag), [core, ports, engine, utils](#core-ports-engine-utils), [Builds, bindings and tooling](#builds-bindings-and-tooling), [What neither has: XPath](#what-neither-has-xpath)
+- [Safety](#safety)
+- [Speed](#speed)
+- [Sources](#sources)
+
+> [!NOTE]
+> Everything said about Lexbor here links to its source at commit [`145872a`](https://github.com/lexbor/lexbor/commit/145872a2e5d6c22d923afcd3c386a21e59f9a0e2) (2026-10-26), its issue tracker, or its documentation. In the module sections, small numbers do the linking so the sentences stay readable; [Sources](#sources) lists them all. If something has changed since, please [open an issue](https://github.com/parsec-html/parsec/issues) and we'll fix the page.
 
 ## The short version
 
 Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selectors, encodings, URL and Unicode modules, used inside PHP 8.4's `Dom\HTMLDocument`, selectolax, nokolexbor and more, and tested against 200 million pages under AddressSanitizer by its own account ([README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#html-module)). Parsec is unreleased, and today it covers one of those areas: HTML parsing, the tree, selectors and serialization. Within that area it already does some things Lexbor doesn't. Everything else is planned.
 
-| | Lexbor | Parsec today | Parsec planned |
-|---|---|---|---|
-| Released, packaged | Yes: 3.0.0, in vcpkg, Homebrew, Debian and others | No; from git | 0.1.0 on crates.io, PyPI and npm ([#32](https://github.com/parsec-html/parsec/issues/32)) |
-| HTML parsing, fragments | Yes | Yes | |
-| Bytes in, encoding sniffed | Yes | No, `&str` only | [#5](https://github.com/parsec-html/parsec/issues/5) |
-| Chunked input | Yes | No | [#6](https://github.com/parsec-html/parsec/issues/6) |
-| Parse errors | With spec ids, as pointers | No | With names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)) |
-| Source positions on nodes | No | No | [#8](https://github.com/parsec-html/parsec/issues/8) |
-| Limits on hostile input | None ([lexbor#340](https://github.com/lexbor/lexbor/issues/340)) | Time budget, size cap | Depth limit ([#10](https://github.com/parsec-html/parsec/issues/10)) |
-| Thread-safe documents | No ([lexbor#105](https://github.com/lexbor/lexbor/issues/105)) | `Send` and `Sync` today, not yet promised | Promised and checked at compile time ([#11](https://github.com/parsec-html/parsec/issues/11)) |
-| Node lifetime | Raw pointers ([lexbor#132](https://github.com/lexbor/lexbor/issues/132)) | Indexes that can't dangle | Indexes that know when their node was removed ([#12](https://github.com/parsec-html/parsec/issues/12)) |
-| CSS selectors | Level 4; many pseudo-classes parse and never match | Level 4, including `:scope` | The rest a static page can decide ([M3](https://github.com/parsec-html/parsec/milestone/4)) |
-| XPath | No | No | [#31](https://github.com/parsec-html/parsec/issues/31) |
-| Encodings | 40 | None | [#25](https://github.com/parsec-html/parsec/issues/25) |
-| URL | Yes | No | [#26](https://github.com/parsec-html/parsec/issues/26) |
-| CSS parser, CSSOM | Yes | No | [#28](https://github.com/parsec-html/parsec/issues/28), [#29](https://github.com/parsec-html/parsec/issues/29), [#30](https://github.com/parsec-html/parsec/issues/30) |
-| C API | Yes, it's C | No | [#20](https://github.com/parsec-html/parsec/issues/20), [#21](https://github.com/parsec-html/parsec/issues/21) |
-| Python, WebAssembly | Through others' bindings; WASM build | No | Built here ([#23](https://github.com/parsec-html/parsec/issues/23), [#24](https://github.com/parsec-html/parsec/issues/24)) |
+| | Lexbor | Parsec today | Parsec planned | Parsec |
+|---|---|---|---|---|
+| Released, packaged | Yes: 3.0.0, in vcpkg, Homebrew, Debian and others | No; from git | 0.1.0 on crates.io, PyPI and npm ([#32](https://github.com/parsec-html/parsec/issues/32)) | 📋 |
+| HTML parsing, fragments | Yes | Yes | | ✅ |
+| Bytes in, encoding sniffed | Yes | No, `&str` only | [#5](https://github.com/parsec-html/parsec/issues/5) | 📋 |
+| Chunked input | Yes | No | [#6](https://github.com/parsec-html/parsec/issues/6) | 📋 |
+| Parse errors | With spec ids, as pointers | No | With names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)) | 📋 |
+| Source positions on nodes | No | No | [#8](https://github.com/parsec-html/parsec/issues/8) | 📋 |
+| Limits on hostile input | None ([lexbor#340](https://github.com/lexbor/lexbor/issues/340)) | Time budget, size cap | Depth limit ([#10](https://github.com/parsec-html/parsec/issues/10)) | ✅ 📋 |
+| Thread-safe documents | No ([lexbor#105](https://github.com/lexbor/lexbor/issues/105)) | `Send` and `Sync` today, not yet promised | Promised and checked at compile time ([#11](https://github.com/parsec-html/parsec/issues/11)) | 📋 |
+| Node lifetime | Raw pointers ([lexbor#132](https://github.com/lexbor/lexbor/issues/132)) | Indexes that can't dangle | Indexes that know when their node was removed ([#12](https://github.com/parsec-html/parsec/issues/12)) | 📋 |
+| CSS selectors | Level 4; many pseudo-classes parse and never match | Level 4, including `:scope` | The rest a static page can decide ([M3](https://github.com/parsec-html/parsec/milestone/4)) | ✅ 📋 |
+| XPath | No | No | [#31](https://github.com/parsec-html/parsec/issues/31) | 📋 |
+| Encodings | 40 | None | [#25](https://github.com/parsec-html/parsec/issues/25) | 📋 |
+| URL | Yes | No | [#26](https://github.com/parsec-html/parsec/issues/26) | 📋 |
+| CSS parser, CSSOM | Yes | No | [#28](https://github.com/parsec-html/parsec/issues/28), [#29](https://github.com/parsec-html/parsec/issues/29), [#30](https://github.com/parsec-html/parsec/issues/30) | 📋 |
+| C API | Yes, it's C | No | [#20](https://github.com/parsec-html/parsec/issues/20), [#21](https://github.com/parsec-html/parsec/issues/21) | 📋 |
+| Python, WebAssembly | Through others' bindings; WASM build | No | Built here ([#23](https://github.com/parsec-html/parsec/issues/23), [#24](https://github.com/parsec-html/parsec/issues/24)) | 📋 |
+
+The last column uses the marks from [Home](Home#what-works-today-and-whats-next): ✅ shipped and checked by `cargo test`, 🚧 in progress, 📋 planned. A row with both has a part of each. Thread-safe documents and node lifetime get no ✅ yet: what Parsec does today there is true of the code, but no test checks it.
 
 ## Module by module
 
 ### html
 
-Lexbor's [html module](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html) has the WHATWG tokenizer and tree builder; whole-document, fragment and chunked parsing ([document.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/interfaces/document.h), [parser.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/parser.h)); a scripting flag; the tokenizer on its own with a per-token callback; encoding sniffing with the `<meta>` prescan ([encoding.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/encoding.h)); two serializers, one with pretty-printing and the html5lib test format ([serialize.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/serialize.h), [serialize_ext.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/serialize_ext.h)); parse errors with spec ids, located by pointers into the input rather than line and column ([tokenizer/error.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/tokenizer/error.h)); and per-element interfaces, with `<select>` selectedness and `<selectedcontent>` added in 3.0.0 ([CHANGELOG](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/CHANGELOG.md)).
+Lexbor's [html module](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html) has the WHATWG tokenizer and tree builder; whole-document, fragment and chunked parsing<sup>[1](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/interfaces/document.h),[2](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/parser.h)</sup>; a [scripting flag](Glossary#scripting-flag); the tokenizer on its own with a per-token callback; encoding sniffing with the `<meta>` prescan<sup>[3](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/encoding.h)</sup>; two serializers, one with pretty-printing and the html5lib test format<sup>[4](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/serialize.h),[5](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/serialize_ext.h)</sup>; parse errors with spec ids, located by pointers into the input rather than line and column<sup>[6](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/tokenizer/error.h)</sup>; and per-element interfaces, with `<select>` selectedness and `<selectedcontent>` added in 3.0.0<sup>[7](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/CHANGELOG.md)</sup>.
 
 Parsec today:
 - The tokenizer and tree builder, passing the html5lib tokenizer suite and every WPT tree-construction case that doesn't need JavaScript ([Conformance](Conformance)).
@@ -45,9 +56,9 @@ On hostile input: Lexbor's own issue [#340](https://github.com/lexbor/lexbor/iss
 
 ### dom
 
-Lexbor's [dom module](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/dom/interfaces) has the WHATWG DOM node types, including `ShadowRoot`; insertion and removal both unchecked and spec-checked; cloning and importing; lookups by id, tag, class and attribute; `textContent` get and set; attribute get, set, remove and iterate; and mutation callbacks ([node.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/dom/interfaces/node.h), [element.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/dom/interfaces/element.h), [document.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/dom/interfaces/document.h)). Lexbor's roadmap marks DOM interfaces as in progress and DOM events as not started ([roadmap](https://lexbor.com/roadmap/)). Nodes are raw pointers with no reference counting, an open issue since 2021 ([lexbor#132](https://github.com/lexbor/lexbor/issues/132)).
+Lexbor's [dom module](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/dom/interfaces) has the WHATWG DOM node types, including `ShadowRoot`; insertion and removal both unchecked and spec-checked; cloning and importing; lookups by id, tag, class and attribute; `textContent` get and set; attribute get, set, remove and iterate; and mutation callbacks<sup>[8](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/dom/interfaces/node.h),[9](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/dom/interfaces/element.h),[10](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/dom/interfaces/document.h)</sup>. Lexbor's roadmap marks DOM interfaces as in progress and DOM events as not started<sup>[11](https://lexbor.com/roadmap/)</sup>. Nodes are raw pointers with no reference counting, an open issue since 2021<sup>[12](https://github.com/lexbor/lexbor/issues/132)</sup>.
 
-Parsec today: an arena of nodes addressed by `NodeId`; parent, child and sibling links; create, insert, move and remove; set, add, rename and remove attributes; rename elements; template contents as the spec has them, or moved into the tree on request ([The document tree](The-document-tree), [Editing](Editing)). There's no `textContent` setter, no cloning or importing between documents, no lookups other than selectors, no shadow roots, no mutation callbacks, and no events. Insertion checks for cycles but not every rule the DOM has.
+Parsec today: an [arena](Glossary#arena) of nodes addressed by `NodeId`; parent, child and sibling links; create, insert, move and remove; set, add, rename and remove attributes; rename elements; [template contents](Glossary#template-contents) as the spec has them, or moved into the tree on request ([The document tree](The-document-tree), [Editing](Editing)). There's no `textContent` setter, no cloning or importing between documents, no lookups other than selectors, no shadow roots, no mutation callbacks, and no events. Insertion checks for cycles but not every rule the DOM has.
 
 Planned: documents that are `Send` and `Sync`, checked at compile time ([#11](https://github.com/parsec-html/parsec/issues/11)); ids that can tell when their node was removed ([#12](https://github.com/parsec-html/parsec/issues/12)).
 
@@ -61,7 +72,7 @@ Planned, in milestone [M3](https://github.com/parsec-html/parsec/milestone/4): `
 
 ### css and style
 
-Lexbor's [css module](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/css) has a CSS Syntax tokenizer and parser, stylesheets and declarations, and 105 typed properties ([property/const.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/css/property/const.h)), with three typed at-rules ([at_rule/const.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/css/at_rule/const.h)). Its [style module](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/style/style.h) attaches stylesheets and `style=""` to elements. Custom properties and `var()` ([lexbor#232](https://github.com/lexbor/lexbor/issues/232)), media queries ([roadmap](https://lexbor.com/roadmap/)) and computed, inherited values ([discussion #265](https://github.com/lexbor/lexbor/discussions/265)) aren't there.
+Lexbor's [css module](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/css) has a CSS Syntax tokenizer and parser, stylesheets and declarations, and 105 typed properties<sup>[13](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/css/property/const.h)</sup>, with three typed at-rules<sup>[14](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/css/at_rule/const.h)</sup>. Its [style module](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/style/style.h) attaches stylesheets and `style=""` to elements. Custom properties and `var()`<sup>[15](https://github.com/lexbor/lexbor/issues/232)</sup>, media queries<sup>[16](https://lexbor.com/roadmap/)</sup> and computed, inherited values<sup>[17](https://github.com/lexbor/lexbor/discussions/265)</sup> aren't there.
 
 Parsec today: a selector parser, and nothing else of CSS.
 
@@ -97,7 +108,7 @@ Parsec uses Rust's standard library and allocator, and runs its CI on Linux, mac
 
 ### Builds, bindings and tooling
 
-Lexbor builds with CMake, as shared or static libraries per module, with pkg-config files and a single-header amalgamation; it has a WebAssembly build through Emscripten and fuzzers for each module ([CMakeLists.txt](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/CMakeLists.txt#L54-L72), [wasm](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/wasm), [fuzzers](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/test/fuzzers/lexbor)). Its CI runs on Ubuntu only ([cmake.yml](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/.github/workflows/cmake.yml)), and its official binary packages are x86-64 only ([README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#binary-packages)). The bindings people use, selectolax, nokolexbor, lazy_html and PHP's, are maintained by others.
+Lexbor builds with CMake, as shared or static libraries per module, with pkg-config files and a single-header amalgamation; it has a WebAssembly build through Emscripten and fuzzers for each module<sup>[18](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/CMakeLists.txt#L54-L72),[19](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/wasm),[20](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/test/fuzzers/lexbor)</sup>. Its CI runs on Ubuntu only<sup>[21](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/.github/workflows/cmake.yml)</sup>, and its official binary packages are x86-64 only<sup>[22](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#binary-packages)</sup>. The bindings people use, selectolax, nokolexbor, lazy_html and PHP's, are maintained by others.
 
 Parsec today: a Rust crate, a fuzz target run nightly, and CI on three operating systems.
 
@@ -116,3 +127,36 @@ Parsec is Rust with one `unsafe` block, and its nodes are indexes, so a stale ha
 ## Speed
 
 Not measured parser against parser yet. [Benchmarks](Benchmarks) has the one published number, which includes Python, and the plan for an in-process comparison with Lexbor's C ([#2](https://github.com/parsec-html/parsec/issues/2)).
+
+## Sources
+
+Each numbered note in the module sections links straight to its source. Here they are in one list. Files are at Lexbor commit `145872a`; the rest are issues, discussions and pages as they stood when this was written.
+
+1. html: [document.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/interfaces/document.h)
+2. html: [parser.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/parser.h)
+3. html: [encoding.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/encoding.h)
+4. html: [serialize.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/serialize.h)
+5. html: [serialize_ext.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/serialize_ext.h)
+6. html: [tokenizer/error.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/html/tokenizer/error.h)
+7. html: [CHANGELOG](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/CHANGELOG.md)
+8. dom: [node.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/dom/interfaces/node.h)
+9. dom: [element.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/dom/interfaces/element.h)
+10. dom: [document.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/dom/interfaces/document.h)
+11. dom: [Lexbor's roadmap](https://lexbor.com/roadmap/)
+12. dom: [lexbor#132](https://github.com/lexbor/lexbor/issues/132)
+13. css and style: [property/const.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/css/property/const.h)
+14. css and style: [at_rule/const.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/css/at_rule/const.h)
+15. css and style: [lexbor#232](https://github.com/lexbor/lexbor/issues/232)
+16. css and style: [Lexbor's roadmap](https://lexbor.com/roadmap/)
+17. css and style: [discussion #265](https://github.com/lexbor/lexbor/discussions/265)
+18. Builds, bindings and tooling: [CMakeLists.txt](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/CMakeLists.txt#L54-L72)
+19. Builds, bindings and tooling: [wasm](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/wasm)
+20. Builds, bindings and tooling: [fuzzers](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/test/fuzzers/lexbor)
+21. Builds, bindings and tooling: [cmake.yml](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/.github/workflows/cmake.yml)
+22. Builds, bindings and tooling: [README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#binary-packages)
+
+## See also
+
+- [Moving from Lexbor](Moving-from-Lexbor), for the calls side by side.
+- [Roadmap](Roadmap), for when each planned row arrives.
+- [Conformance](Conformance#next-to-lexbor), for the test counts next to Lexbor's.

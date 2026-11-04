@@ -1,5 +1,7 @@
 A parsed page is a `Document`: every node in one vector, linked by index. You hold `NodeId`s, which are those indexes, and ask the document about them. This page covers every way to read the tree. Changing it is on [Editing](Editing), and writing it out on [Serialization](Serialization).
 
+On this page: [`NodeId`](#nodeid) · [`Document`](#document) · [Navigation](#navigation) · [`kind` and `Kind`](#kind-and-kind) · [`Ns`](#ns) · [Attributes](#attributes) · [`AttrNs`](#attrns) · [`Quirks`](#quirks) · [Names and tag numbers](#names-and-tag-numbers)
+
 The types are defined in `crates/parsec/src/dom.rs` and re-exported at the crate root: `parsec::{Document, NodeId, Kind, Ns, AttrNs, Quirks}`.
 
 ## `NodeId`
@@ -11,7 +13,7 @@ pub type NodeId = u32;
 A node's index in its document. It's `Copy`, cheap, and only means something together with the document it came from.
 
 - The document node (or fragment node) is always `0`, which `Document::root()` returns.
-- Ids are never reused. A removed node keeps its id and stays in the arena (see [Editing](Editing#what-removal-means)).
+- Ids are never reused. A removed node keeps its id and stays in the [arena](Glossary#arena) (see [Editing](Editing#what-removal-means)).
 - Every method that takes a `NodeId` panics with an index-out-of-bounds error if the id is `doc.len()` or more. An id from a different document doesn't panic as long as it's in range; it just names some other node. Planned: handles that can tell when their node was removed ([#12](https://github.com/parsec-html/parsec/issues/12)).
 
 ## `Document`
@@ -46,7 +48,7 @@ assert_eq!(doc.inner_html(0), "<p></p>");
 |---|---|
 | `root(&self) -> NodeId` | Always `0`: the `Document` node for a parsed page, the `Fragment` node for a fragment. |
 | `quirks(&self) -> Quirks` | The mode the doctype put the document in. Always `Quirks::No` for fragments and `Document::empty()`. See [Parsing](Parsing#quirks-mode). |
-| `len(&self) -> usize` | How many nodes are in the arena. That includes the root, nodes you removed, nodes you created and never inserted, each template's contents node, and for fragments the context element and internal `<html>` element. It's the bound for valid ids, not a count of what's in the tree. |
+| `len(&self) -> usize` | How many nodes are in the arena. That includes the root, nodes you removed, nodes you created and never inserted, each template's contents node, and for fragments the [context element](Glossary#context-element) and internal `<html>` element. It's the bound for valid ids, not a count of what's in the tree. |
 | `is_empty(&self) -> bool` | `true` when the arena holds only the root (`len() <= 1`). A parsed document is never empty, because the parser always adds `<html>`, `<head>` and `<body>`. |
 
 ## Navigation
@@ -103,7 +105,7 @@ assert!(SelectorList::parse("p").unwrap().select(&doc, doc.root()).is_empty());
 assert_eq!(SelectorList::parse("p").unwrap().select(&doc, contents).len(), 1);
 ```
 
-If you'd rather treat template contents as ordinary children, as lxml and Beautiful Soup do, call [`adopt_template_contents`](Editing#adopt_template_contents) once after parsing.
+If you'd rather treat [template contents](Glossary#template-contents) as ordinary children, as lxml and Beautiful Soup do, call [`adopt_template_contents`](Editing#adopt_template_contents) once after parsing.
 
 ## `kind` and `Kind`
 
@@ -131,10 +133,10 @@ What a node is, with its strings borrowed from the document.
 | `Fragment` | The root of a fragment parse, or a template's contents. |
 | `Doctype` | A doctype. The tokenizer lowercases the name. A missing public or system identifier reads as `""`, so you can't tell a missing one from an empty one. |
 | `Element` | An element. `name` is the name as it serializes: lowercase for HTML, with SVG's case put back for the 37 names the spec lists (`clipPath`, `foreignObject`, `linearGradient`...), lowercase for MathML. Elements you create keep the case you gave unless they're HTML. |
-| `Text` | A text node, references decoded. The parser adds text to the node before it where the spec says to, so a run of text is usually one node, but moves such as the adoption agency's can leave two side by side. If you want an element's whole text, use [`text`](Serialization#text). |
+| `Text` | A text node, references decoded. The parser adds text to the node before it where the spec says to, so a run of text is usually one node, but moves such as the [adoption agency](Glossary#adoption-agency)'s can leave two side by side. If you want an element's whole text, use [`text`](Serialization#text). |
 | `Comment` | A comment's text, without `<!--` and `-->`. |
 | `ProcessingInstruction` | `<?target data?>`. The current HTML Standard parses these in HTML; `<?xml ...?>` and `<?xml-stylesheet ...?>` are still bogus comments. `data` keeps trailing spaces. |
-| `Cdata` | A CDATA section. The HTML parser never makes one (CDATA in SVG or MathML becomes text); only [`create_cdata`](Editing) does. |
+| `Cdata` | A [CDATA section](Glossary#cdata-section). The HTML parser never makes one (CDATA in SVG or MathML becomes text); only [`create_cdata`](Editing) does. |
 
 `Kind` isn't `Clone`; match on it where you get it.
 
@@ -264,7 +266,7 @@ pub fn tag_number(name: &str) -> Option<u8>
 
 `known_tag` gives the parser's number for the element's tag: the same number for every element with that lowercase name, which is what `tag_number` returns for the name. It's `None` for non-elements, for `Ns::Xml` elements, and for names the parser has no number for.
 
-- The 124 known names are the ones the tree builder has rules for: the HTML tags it treats specially (`a`, `table`, `template`, `p` and so on, plus obsolete ones such as `image`, `keygen` and `xmp`), the root and integration points of SVG (`svg`, `foreignobject`, `desc`, `title`), and MathML's `math`, `mi`, `mo`, `mn`, `ms`, `mtext`, `mglyph`, `malignmark` and `annotation-xml`. Plenty of real tags aren't there: `label`, `abbr` and `blink` all give `None`.
+- The 124 known names are the ones the tree builder has rules for: the HTML tags it treats specially (`a`, `table`, `template`, `p` and so on, plus obsolete ones such as `image`, `keygen` and `xmp`), the root and [integration points](Glossary#integration-points) of SVG (`svg`, `foreignobject`, `desc`, `title`), and MathML's `math`, `mi`, `mo`, `mn`, `ms`, `mtext`, `mglyph`, `malignmark` and `annotation-xml`. Plenty of real tags aren't there: `label`, `abbr` and `blink` all give `None`.
 - The number depends on the name, not the namespace. SVG's `<a>` and `<title>` get the same numbers as HTML's.
 - `tag_number` wants the lowercase name. `tag_number("DIV")` is `None`.
 - The numbers come from the order of a table in the source. Use them within one build; don't store them.
@@ -302,7 +304,7 @@ assert!(!parsec::is_html_element("rss"));
 pub fn named_reference(name: &str) -> Option<&'static str>
 ```
 
-What one of HTML's named character references stands for. Give the name without the `&`, and with or without the `;` exactly as the spec's table has it: most names need the `;`, and the legacy ones that browsers accept without it are in the table both ways.
+What one of HTML's [named character references](Glossary#named-character-references) stands for. Give the name without the `&`, and with or without the `;` exactly as the spec's table has it: most names need the `;`, and the legacy ones that browsers accept without it are in the table both ways.
 
 ```rust
 assert_eq!(parsec::named_reference("nbsp;"), Some("\u{a0}"));
@@ -311,3 +313,9 @@ assert_eq!(parsec::named_reference("NotEqualTilde;"), Some("\u{2242}\u{338}"));
 assert_eq!(parsec::named_reference("&amp;"), None);
 assert_eq!(parsec::named_reference("nope;"), None);
 ```
+
+## See also
+
+- [Editing](Editing), for changing the tree.
+- [Selectors](Selectors), for finding nodes without walking.
+- [Serialization](Serialization), for writing a node back out.

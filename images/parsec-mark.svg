@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-labelledby="title">
+  <title id="title">Parsec</title>
+  <style>
+    .line { fill: none; stroke: #f4f4f6; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+    .hull { fill: #0b0d17; stroke: #f4f4f6; stroke-width: 6; stroke-linejoin: round; }
+  </style>
+
+  <rect width="240" height="240" rx="44" fill="#0b0d17"/>
+
+  <!-- The banner's rocket, standing still, pointing up and to the right. -->
+  <g transform="translate(140 100) rotate(45) scale(0.8)">
+    <path class="hull" d="M-21 76 Q-36 124 -15 172 Q-3 128 -4 76 Z"/>
+    <path class="hull" d="M4 76 Q3 128 15 172 Q36 124 21 76 Z"/>
+    <path class="hull" d="M-40 6 L-74 46 Q-78 66 -62 70 L-30 50 Z"/>
+    <path class="hull" d="M40 6 L74 46 Q78 66 62 70 L30 50 Z"/>
+    <path class="hull" d="M0 -116 C34 -100 50 -54 46 -12 L32 62 L-32 62 L-46 -12 C-50 -54 -34 -100 0 -116 Z"/>
+    <rect class="hull" x="-24" y="62" width="48" height="14" rx="3"/>
+    <circle class="line" cx="0" cy="-42" r="17"/>
+  </g>
+</svg>

@@ -1,20 +1,37 @@
 This page is for anyone who wants to know how Parsec is put together, whether to contribute or to judge whether it'll hold up. It follows a parse from the call to the finished tree, then covers the layout of a document, and says which file each piece lives in.
 
+On this page: [The files](#the-files) · [From a string to a tree](#from-a-string-to-a-tree) · [The document's layout](#the-documents-layout) · [Selectors](#selectors) · [Serialization](#serialization)
+
 ## The files
 
-Everything is in one crate, `crates/parsec`, whose library is called `parsec`.
+Everything is in one crate, `crates/parsec`, whose library is called `parsec`. Here's how the pieces fit together, with the file each one lives in:
+
+```mermaid
+flowchart TD
+    bytes["Your bytes"] -->|"you decode them"| str["Text, as a str"]
+    str --> pre["Preprocessing<br/>tokenizer.rs"]
+    pre --> tok["Tokenizer<br/>tokenizer.rs"]
+    tok -->|"one call per token"| tb["Tree builder<br/>tree.rs"]
+    tb -.->|"switch text mode"| tok
+    tb -->|"builds"| doc["Document arena<br/>dom.rs"]
+    edit["Edits<br/>edit.rs"] -->|"change"| doc
+    doc --> sel["Selectors<br/>css.rs"]
+    doc --> ser["Serializer<br/>serialize.rs"]
+```
+
+Parsec doesn't decode bytes yet, so the first arrow is yours to draw: [Parsing](Parsing#input) says how, and [#5](https://github.com/parsec-html/parsec/issues/5) is the plan to take it over.
 
 | File | Holds |
 |---|---|
 | `src/lib.rs` | The public re-exports, and `named_reference`, `tag_number` and `is_html_element`. |
 | `src/tokenizer.rs` | The tokenizer (13.2.5 of the HTML Standard): 63 states, `Sink`, `Tag`, `Attrs`, `Doctype`, `TextMode`, `preprocess`. |
-| `src/tree.rs` | The tree builder (13.2.6): 21 insertion modes, the stack of open elements, the list of active formatting elements, the adoption agency, foster parenting, foreign content, `<select>` and `<selectedcontent>`, plus `parse`, `parse_with`, `parse_fragment`, `Options` and `ParseError`. |
+| `src/tree.rs` | The tree builder (13.2.6): 21 [insertion modes](Glossary#insertion-mode), the [stack of open elements](Glossary#stack-of-open-elements), the list of [active formatting elements](Glossary#active-formatting-elements), the [adoption agency](Glossary#adoption-agency), [foster parenting](Glossary#foster-parenting), [foreign content](Glossary#foreign-content), `<select>` and `<selectedcontent>`, plus `parse`, `parse_with`, `parse_fragment`, `Options` and `ParseError`. |
 | `src/dom.rs` | `Document` and its storage, `Kind`, `Ns`, `AttrNs`, `Quirks`, `MAX_INPUT`, and every read-only method. |
 | `src/edit.rs` | Every method that changes a document, and `EditError`. |
 | `src/serialize.rs` | The fragment serialization algorithm (13.3) and `text`. |
 | `src/css.rs` | The selector parser and matcher. |
 | `src/tags.rs` | The 124 tag names the tree builder treats specially, as a `u8` enum, with a hash table to look names up. |
-| `src/entities.rs` | The 2,231 named character references, generated from the spec's `entities.json` by `scripts/gen-entities.py`, sorted for binary search. |
+| `src/entities.rs` | The 2,231 [named character references](Glossary#named-character-references), generated from the spec's `entities.json` by `scripts/gen-entities.py`, sorted for binary search. |
 
 ## From a string to a tree
 
@@ -22,12 +39,30 @@ Here's what `parse_with(html, options)` does, in `tree.rs`'s `run`:
 
 1. Size check. Over `MAX_INPUT` bytes, it returns `ParseError::TooLarge` before doing anything else.
 2. A builder sized to the input. `TreeBuilder::new` makes an empty `Document` whose vectors are reserved in proportion to the input's length: about one node per 24 bytes, one attribute per 32, and a string buffer an eighth of the input. Most pages then parse without the vectors ever growing.
-3. Preprocessing into the document. `tokenizer::preprocess` turns `\r\n` and `\r` into `\n`, and the result is stored in the document as a `Box<str>`. This is the document's copy of its source.
+3. [Preprocessing](Glossary#preprocessing) into the document. `tokenizer::preprocess` turns `\r\n` and `\r` into `\n`, and the result is stored in the document as a `Box<str>`. This is the document's copy of its source.
 4. The one `unsafe` block. The tokenizer needs to read that source while the builder, which owns the document, is borrowed mutably as the tokenizer's sink. `source()` hands the tokenizer a reference to the boxed string that the borrow checker can't see is safe. It is safe because the box's contents never move or change while the parse runs, and the reference doesn't outlive `run`. [Thread safety and memory safety](Thread-safety-and-memory-safety) has the reasoning in full.
-5. Fragment setup, for `parse_fragment`: a context element, an `<html>` root on the stack, the insertion mode reset from the context, and the tokenizer's starting state picked from the context's name.
+5. Fragment setup, for `parse_fragment`: a [context element](Glossary#context-element), an `<html>` root on the stack, the insertion mode reset from the context, and the tokenizer's starting state picked from the context's name.
 6. The deadline, if there's a budget.
-7. Tokenizing. `Tokenizer::run` drives the whole parse. `TreeBuilder` implements `Sink`, so every token goes straight into tree construction as it's read; there's no token queue. When an insertion mode decides the tokenizer should switch to RCDATA, RAWTEXT, script data or PLAINTEXT (after `<title>`, `<style>`, `<script>`, `<plaintext>`), it returns that mode from `start_tag`. When the tokenizer meets `<![CDATA[`, it asks `cdata_allowed`, and the builder answers from the adjusted current node's namespace.
+7. Tokenizing. `Tokenizer::run` drives the whole parse. `TreeBuilder` implements `Sink`, so every token goes straight into tree construction as it's read; there's no token queue. When an insertion mode decides the tokenizer should switch to [RCDATA](Glossary#text-modes), [RAWTEXT](Glossary#text-modes), script data or PLAINTEXT (after `<title>`, `<style>`, `<script>`, `<plaintext>`), it returns that mode from `start_tag`. When the tokenizer meets `<![CDATA[`, it asks `cdata_allowed`, and the builder answers from the adjusted current node's namespace.
 8. Finishing. A timeout drops the document and returns `ParseError::Timeout`. A fragment parse moves the `<html>` element's children up to the root and turns the root into a `Fragment` node. Then the document is returned.
+
+Step 7 is where the two halves meet, and it's easier to see than to describe. Take `<p>Hi<title>a<b></title>`:
+
+```mermaid
+sequenceDiagram
+    participant T as Tokenizer
+    participant B as TreeBuilder, the Sink
+    T->>B: start_tag(p)
+    B-->>T: None, so keep reading markup
+    T->>B: text(Hi), a slice of the input
+    T->>B: start_tag(title)
+    B-->>T: Some(Rcdata), so tags are text now
+    T->>B: text(a), then the b tag as plain text
+    T->>B: end_tag(title), which ends RCDATA
+    T->>B: eof()
+```
+
+There's no queue in between: each call returns before the tokenizer reads another byte, so the builder's answer to `start_tag` decides how the very next character is read.
 
 ### The tokenizer
 
@@ -58,7 +93,7 @@ A clone made here (or when formatting is reconstructed) shares its original's at
 
 SVG and MathML follow the spec's "rules for parsing tokens in foreign content" (`TreeBuilder::foreign`):
 
-- Breaking out. A start tag from the spec's list (`b`, `div`, `p`, `table`, `ul`, `font` with `color`, `face` or `size`, and the rest), or an end tag `</br>` or `</p>`, pops elements until the current node is HTML, a MathML text integration point or an HTML integration point (`break_out`), then is reprocessed as HTML.
+- Breaking out. A start tag from the spec's list (`b`, `div`, `p`, `table`, `ul`, `font` with `color`, `face` or `size`, and the rest), or an end tag `</br>` or `</p>`, pops elements until the current node is HTML, a MathML text [integration point](Glossary#integration-points) or an HTML integration point (`break_out`), then is reprocessed as HTML.
 - Integration points. SVG `foreignObject`, `desc` and `title` are HTML integration points. MathML `mi`, `mo`, `mn`, `ms` and `mtext` are text integration points. A MathML `annotation-xml` is an HTML integration point when its `encoding` is `text/html` or `application/xhtml+xml`, in any case; the element records that when it's created, so the dispatcher can check it without rereading attributes.
 - Names. SVG element names get their case back from a table of 37 (`clipPath`, `foreignObject`...), and SVG attribute names from a table of 58 (`viewBox`, `gradientUnits`...). Element names are fixed when the element is made. Attribute names are stored lowercase and their case is put back when they're read through `attrs_written` or serialized. The 11 namespaced attributes (`xlink:href`, `xml:lang`, `xmlns:xlink`...) get their `AttrNs`.
 - Everything else. A self-closing start tag is popped at once; NUL characters become U+FFFD; and an end tag walks down the stack comparing names without ASCII case until it reaches an HTML element.
@@ -76,7 +111,7 @@ SVG and MathML follow the spec's "rules for parsing tokens in foreign content" (
 | `attrs: Vec<Attr>` | Every attribute of every element. An element holds a range into it. |
 | `quirks`, `scripting` | The mode, and whether the parse had scripting on (which the serializer needs for `<noscript>`). |
 
-An element stores its namespace, its tag number, its name (one of: the known tag's own name, an index into the SVG case table, or a string), its attribute range, its template contents node if it's a template, and the annotation-xml flag.
+An element stores its namespace, its tag number, its name (one of: the known tag's own name, an index into the SVG case table, or a string), its attribute range, its [template contents](Glossary#template-contents) node if it's a template, and the annotation-xml flag.
 
 So a document is built with a handful of allocations rather than one per node, and dropping it frees a handful of blocks. Walking it is index arithmetic on a vector, which is friendly to the cache.
 
@@ -90,7 +125,7 @@ Every string in a node is a `Span { start: u32, end: u32 }`, and two high bits s
 
 When the tree builder stores a string, it checks whether the string is a slice of `src` by comparing pointers. If it is (most text, most attribute values, most names on a typical page), the span points straight into the source and nothing is copied. That's also why offsets have to fit in 30 bits, and why [`MAX_INPUT`](Parsing#max_input) is 2²⁹ bytes, leaving headroom for `buf`.
 
-These spans are also the start of source positions: a text node that came straight from the input already knows its byte range. Exposing positions for every node and attribute is planned in [#8](https://github.com/parsec-html/parsec/issues/8).
+These [spans](Glossary#span) are also the start of source positions: a text node that came straight from the input already knows its byte range. Exposing positions for every node and attribute is planned in [#8](https://github.com/parsec-html/parsec/issues/8).
 
 ## Selectors
 
@@ -99,3 +134,9 @@ These spans are also the start of source positions: a text node that came straig
 ## Serialization
 
 `serialize.rs` writes with an explicit stack of `(node, is_end_tag)` pairs instead of recursion, so the depth of the tree never touches the thread's stack. `text` and `select` walk without recursion too.
+
+## See also
+
+- [Limits and hostile input](Limits-and-hostile-input), for the extra state that keeps worst cases linear.
+- [Thread safety and memory safety](Thread-safety-and-memory-safety), for the one `unsafe` block in full.
+- [Glossary](Glossary), for the spec's terms used here.

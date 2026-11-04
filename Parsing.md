@@ -1,6 +1,11 @@
 Parsing turns a string of HTML into a [`Document`](The-document-tree). Parsec has three entry points: `parse` for a whole page, `parse_with` for a whole page with a time budget and errors instead of panics, and `parse_fragment` for markup that belongs inside an element, as `innerHTML` does. All three live at the crate root and are defined in `crates/parsec/src/tree.rs`.
 
-None of them reports parse errors. The tokenizer and tree builder recover from every mistake the way the HTML Standard says to, silently. Reporting errors with their spec names, line and column is planned ([#7](https://github.com/parsec-html/parsec/issues/7)).
+On this page: [`parse`](#parse) · [`parse_with` and `Options`](#parse_with-and-options) · [`ParseError`](#parseerror) · [`MAX_INPUT`](#max_input) · [`parse_fragment`](#parse_fragment) · [Quirks mode](#quirks-mode) · [What `scripting` changes](#what-scripting-changes) · [Input](#input) · [How long a document lives](#how-long-a-document-lives)
+
+None of them reports parse errors. The tokenizer and tree builder recover from every mistake the way the HTML Standard says to, silently.
+
+> [!NOTE]
+> Reporting errors with their spec names, line and column is planned, not shipped ([#7](https://github.com/parsec-html/parsec/issues/7)).
 
 ## `parse`
 
@@ -13,8 +18,11 @@ Parses a whole document.
 - `html`: the page, already decoded to UTF-8. See [Input](#input) below.
 - `scripting`: `true` parses as a browser with JavaScript on, `false` as one with it off. See [What `scripting` changes](#what-scripting-changes).
 - Returns the document. Its root, node 0, is a `Kind::Document` node.
-- Panics if `html.len()` is over [`MAX_INPUT`](#max_input) bytes, with the message `{len} bytes of HTML is over the 536870912 byte limit`. Use `parse_with` if your input comes from somewhere you don't control.
+- Panics if `html.len()` is over [`MAX_INPUT`](#max_input) bytes, with the message `{len} bytes of HTML is over the 536870912 byte limit`.
 - Has no time budget.
+
+> [!WARNING]
+> `parse` panics on oversize input. If your input comes from somewhere you don't control, use `parse_with`, which returns an error instead.
 
 ```rust
 let doc = parsec::parse("<p>one<p>two", false);
@@ -37,6 +45,20 @@ pub struct Options {
 
 - `Options::scripting` is the same flag `parse` takes. Default: `false`.
 - `Options::budget` is how long the parse may take. Default: `None`, no limit. A budget so large that adding it to the start time overflows the clock (`Duration::MAX`, say) also means no limit.
+
+Here's every way a call can end:
+
+```mermaid
+flowchart TD
+    call["parse_with(html, options)"] --> size{"html.len() over MAX_INPUT?"}
+    size -->|"yes"| large["Err(ParseError::TooLarge)"]
+    size -->|"no"| clock["Start the clock, if options.budget is set"]
+    clock --> run["Tokenize and build the tree"]
+    run --> check{"Deadline passed?<br/>checked every 4,096 steps"}
+    check -->|"no, more input"| run
+    check -->|"yes"| timeout["Err(ParseError::Timeout)<br/>the partial tree is dropped"]
+    check -->|"no, input finished"| ok["Ok(Document)"]
+```
 
 `Options` derives `Default`, so you can set just the field you care about:
 
@@ -81,7 +103,7 @@ Why `parse_with` returned no document. It implements `std::error::Error` and `Di
 | `TooLarge { len }` | `html.len()` is over `MAX_INPUT`. `len` is the input's length in bytes. | `{len} bytes of HTML is over the 536870912 byte limit` |
 | `Timeout { budget, parsed }` | The budget ran out. `budget` is the one you set; `parsed` is how many bytes the tokenizer had read. | `parsing took longer than {budget:?} (gave up after {parsed} bytes)` |
 
-`parsed` counts bytes of the input after preprocessing (see [Input](#input)). If your input had `\r\n` line endings, each one counts as one byte there, so `parsed` can be smaller than the matching offset in your original string.
+`parsed` counts bytes of the input after [preprocessing](Glossary#preprocessing) (see [Input](#input)). If your input had `\r\n` line endings, each one counts as one byte there, so `parsed` can be smaller than the matching offset in your original string.
 
 ```rust
 use parsec::{Options, ParseError, parse_with};
@@ -125,7 +147,7 @@ pub fn parse_fragment(html: &str, ns: Ns, context: &str, scripting: bool) -> Doc
 Parses `html` as the contents of an element named `context` in namespace `ns`, the HTML Standard's fragment parsing algorithm, which is what setting `innerHTML` runs.
 
 - `html`: the markup.
-- `ns`: the context element's namespace, `Ns::Html`, `Ns::Svg` or `Ns::MathMl`. `Ns::Xml` is accepted but means nothing to the HTML parser; don't use it.
+- `ns`: the [context element](Glossary#context-element)'s namespace, `Ns::Html`, `Ns::Svg` or `Ns::MathMl`. `Ns::Xml` is accepted but means nothing to the HTML parser; don't use it.
 - `context`: the context element's name, such as `"div"`, `"tr"`, `"textarea"`, `"svg"` or `"foreignObject"`. Known HTML tags are recognised in any case: `"TR"` and `"tr"` behave the same.
 - `scripting`: as for `parse`.
 - Returns a document whose root, node 0, is a `Kind::Fragment` node. The parsed nodes are the root's children.
@@ -149,11 +171,11 @@ assert_eq!(doc.inner_html(doc.root()), "ab");
 
 The context element sets things up exactly as the spec's fragment case does:
 
-- The tokenizer's starting state. For an HTML context, `title` and `textarea` start in RCDATA, so tags are text and references are decoded; `style`, `xmp`, `iframe`, `noembed` and `noframes` start in RAWTEXT; `script` in script data; `plaintext` in PLAINTEXT; and `noscript` in RAWTEXT when scripting is on. Any other context starts in the data state.
-- The insertion mode, through the spec's "reset the insertion mode appropriately": a `tr` context parses as in a row, `table` as in a table, `select` as in a select, `html` as before the head, and so on.
-- A `template` context parses as template contents.
+- The tokenizer's starting state. For an HTML context, `title` and `textarea` start in [RCDATA](Glossary#text-modes), so tags are text and references are decoded; `style`, `xmp`, `iframe`, `noembed` and `noframes` start in [RAWTEXT](Glossary#text-modes); `script` in script data; `plaintext` in PLAINTEXT; and `noscript` in RAWTEXT when scripting is on. Any other context starts in the data state.
+- The [insertion mode](Glossary#insertion-mode), through the spec's "reset the insertion mode appropriately": a `tr` context parses as in a row, `table` as in a table, `select` as in a select, `html` as before the head, and so on.
+- A `template` context parses as [template contents](Glossary#template-contents).
 - A `form` context sets the form element pointer, so a nested `<form>` is ignored.
-- An SVG or MathML context parses in foreign content.
+- An SVG or MathML context parses in [foreign content](Glossary#foreign-content).
 
 ```rust
 use parsec::{Ns, parse_fragment};
@@ -174,7 +196,7 @@ assert_eq!(doc.inner_html(doc.root()), "<head></head><body><p>x</p></body>");
 ### Things to know about fragment documents
 
 - `quirks()` is always `Quirks::No`. A fragment never sees a doctype, and Parsec has no outer document whose mode it could borrow, so `<p><table>` and selector case rules behave as in a no-quirks page.
-- The context element and the `<html>` element the algorithm uses internally stay in the document's arena, detached. `doc.len()` counts them, so an empty fragment has `len() == 3`. They aren't reachable from the root.
+- The context element and the `<html>` element the algorithm uses internally stay in the document's [arena](Glossary#arena), detached. `doc.len()` counts them, so an empty fragment has `len() == 3`. They aren't reachable from the root.
 - `:root` never matches in a fragment, because no element's parent is a `Document` node. See [Selectors](Selectors).
 
 ## Quirks mode
@@ -185,7 +207,7 @@ A whole-document parse decides the document's mode from its doctype, as the spec
 - `Quirks::Limited` for the XHTML 1.0 Frameset and Transitional public identifiers, and for HTML 4.01 Frameset and Transitional when a system identifier is present.
 - `Quirks::No` otherwise, including `<!DOCTYPE html>`.
 
-The mode changes the tree in the places the spec says (in quirks mode a `<table>` doesn't close an open `<p>`), and it changes selector matching: in `Quirks::Quirks` documents, ids and class names compare without ASCII case. `Quirks::Limited` doesn't change either.
+The mode changes the tree in the places the spec says (in [quirks mode](Glossary#quirks-mode) a `<table>` doesn't close an open `<p>`), and it changes selector matching: in `Quirks::Quirks` documents, ids and class names compare without ASCII case. `Quirks::Limited` doesn't change either.
 
 ```rust
 use parsec::{Quirks, parse};
@@ -239,10 +261,13 @@ If you're extracting content, `false` is usually what you want: `<noscript>` fal
 Parsec takes text, not bytes. Here's what that means in practice.
 
 - Decode first. `html` is a `&str`, so it's valid UTF-8 by construction. Parsec doesn't detect encodings from a BOM or `<meta charset>`; that's [#5](https://github.com/parsec-html/parsec/issues/5), with the decoders in [#25](https://github.com/parsec-html/parsec/issues/25). For now, decode with whatever you have: `String::from_utf8_lossy` for UTF-8, or a crate such as `encoding_rs` for the rest.
-- Strip a byte order mark. A browser drops a leading U+FEFF while decoding. Parsec sees it as text, so a page that starts with a BOM before its doctype parses in quirks mode with a stray character in the body. Remove it yourself: `html.strip_prefix('\u{FEFF}').unwrap_or(html)`.
+- Strip a [byte order mark](Glossary#byte-order-mark), as the warning below explains.
 - Line endings. The spec's input preprocessing turns every `\r\n` and every lone `\r` into `\n`, and Parsec does that before tokenizing. Text you read back has `\n` only. An input with no `\r` at all skips the rewrite.
 - NUL characters follow the spec: dropped from text in the body, turned into U+FFFD in foreign content, attribute values and comments.
 - Whole input only. There's no streaming or chunked API yet ([#6](https://github.com/parsec-html/parsec/issues/6)); the whole page has to be in memory.
+
+> [!IMPORTANT]
+> A browser drops a leading U+FEFF, the byte order mark, while decoding. Parsec sees it as text, so a page that starts with a BOM before its doctype parses in quirks mode with a stray character in the body. Remove it yourself: `html.strip_prefix('\u{FEFF}').unwrap_or(html)`.
 
 ```rust
 use parsec::{Quirks, parse};
