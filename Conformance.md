@@ -1,0 +1,105 @@
+Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer tests and the tree-construction tests now kept in web-platform-tests. Both run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
+
+Every number on this page is what the test runners print, on the `foundations` branch.
+
+## The results
+
+| Suite | Data | Passed | Failed | Skipped |
+|---|---|---|---|---|
+| html5lib tokenizer | `crates/parsec/tests/html5lib-tests/tokenizer`, html5lib-tests at commit [`c777c40`](https://github.com/html5lib/html5lib-tests/commit/c777c408b61078ea2eb4acefc2535f54dbc8b28a) | 7,045 | 0 | 4 |
+| WPT tree construction | `crates/parsec/tests/tree-construction`, web-platform-tests at commit [`c119765`](https://github.com/web-platform-tests/wpt/tree/c1197659b972f88d77bbf77acdb0a65d6f38c83f/html/syntax/parsing/resources) | 3,898 | 0 | 6 |
+
+The runners print exactly this:
+
+```text
+tokenizer: 7045 passed, 0 failed, 4 skipped (lone surrogates)
+tree construction: 3898 passed, 0 failed, 6 skipped (need JavaScript)
+```
+
+What those counts count is worth spelling out, because it differs between the two.
+
+### Tokenizer: 7,045 runs
+
+The suite has 14 `.test` files holding 6,823 tests. A test can list several initial states (data, PLAINTEXT, RCDATA, RAWTEXT, script data, CDATA section), and the runner runs it once per state, which makes 7,049 runs. 7,045 pass. The other 4 are skipped: they're `doubleEscaped` tests whose input contains a lone surrogate, which a Rust `&str` can't hold, so there's no way to give them to Parsec.
+
+The runner (`crates/parsec/tests/tokenizer.rs`) preprocesses each input, sets the initial state and `lastStartTag` where the test gives them, collects tokens through a `Sink`, merges adjacent character tokens as the suite's README says, and compares with the expected output. It doesn't check the `errors` field: the tokenizer recovers from parse errors as the spec says but doesn't report them yet ([#7](https://github.com/parsec-html/parsec/issues/7)).
+
+### Tree construction: 3,898 runs of 1,967 cases
+
+The tree-construction tests moved from html5lib-tests to web-platform-tests in 2026. The pinned copy has 62 `.dat` files and 1,973 test cases, 206 of them fragment cases. Each case can say it's for scripting on (`#script-on`), off (`#script-off`), or say neither:
+
+| Cases | Run with | Runs |
+|---|---|---|
+| 1,931 that say neither | scripting off, and again with it on | 3,862 |
+| 28 marked `#script-off` | scripting off | 28 |
+| 8 marked `#script-on` | scripting on | 8 |
+| 6 marked `#script-on` in `scripted_*` files | skipped | 0 |
+
+That's 3,898 runs, all passing. Put the other way: of 1,973 cases, the 1,967 a parser without JavaScript can run all pass, in every mode they apply to.
+
+The 6 skipped cases are in `scripted_adoption01.dat`, `scripted_ark.dat`, `scripted_foster01.dat` and `scripted_webkit01.dat`, and they run script during the parse (`document.write`, DOM calls), which needs a JavaScript engine. Parsec doesn't run scripts.
+
+The runner (`crates/parsec/tests/tree.rs`) parses each case with `parse` or, for fragment cases, `parse_fragment` with the given context (`svg x` and `math x` become `Ns::Svg` and `Ns::MathMl`). It writes the tree in the suite's `| <tag>` format, with attributes sorted, template contents under `content`, and namespaced attributes as `xlink href`, and compares that with `#document`. The `#errors` and `#new-errors` sections aren't checked, for the same reason as above.
+
+## Running them
+
+```sh
+git clone --recurse-submodules https://github.com/parsec-html/parsec
+cd parsec
+cargo test
+```
+
+The tokenizer tests read html5lib-tests, which is a git submodule. If you cloned without `--recurse-submodules`, fetch it first:
+
+```sh
+git submodule update --init
+```
+
+To see the counts, which the runners print to stderr, run one suite with output on:
+
+```sh
+cargo test --test tokenizer -- --nocapture
+cargo test --test tree -- --nocapture
+```
+
+Two environment variables help when a tree-construction case fails:
+
+- `TREE_TEST=adoption` runs only the files whose names contain `adoption`.
+- `TREE_BRIEF=1` prints one line per failure (file, scripting, fragment context and input) before the full report of the first 15.
+
+```sh
+TREE_TEST=template TREE_BRIEF=1 cargo test --test tree -- --nocapture
+```
+
+### Moving to newer tests
+
+The WPT files aren't a submodule; they're copied into `crates/parsec/tests/tree-construction` with the commit in `COMMIT` beside them. To move them, from `crates/parsec`, with `gh` and `curl` installed:
+
+```sh
+scripts/fetch-tree-tests.sh WPT_COMMIT
+```
+
+It replaces the directory with that commit's `html/syntax/parsing/resources/*.dat` files and the WPT licence. Note that `crates/parsec/scripts` is synced from Netweir, so a change to the script itself starts there (see [Contributing](Contributing)).
+
+## Other tests
+
+- `crates/parsec/tests/css.rs`: 12 tests for the selector engine, covering every feature in [Selectors](Selectors), the selectors that must be refused, and the nesting limit.
+- 27 unit tests inside `crates/parsec/src`: the budget, linear memory on a known hostile input, serialization on a small stack, edits that keep strings in place, the tokenizer's fast path against its state machine, and more.
+
+## What isn't run yet
+
+| Suite | Why not | Issue |
+|---|---|---|
+| html5lib `encoding/` | Parsec takes `&str`, so there's no sniffing to test yet. | [#5](https://github.com/parsec-html/parsec/issues/5) |
+| html5lib `serializer/` | Needs the serializer options those tests use. | [#9](https://github.com/parsec-html/parsec/issues/9) |
+| Parse errors in both suites | Errors aren't reported yet. | [#7](https://github.com/parsec-html/parsec/issues/7) |
+| WPT `css/selectors` | No runner yet. | [#19](https://github.com/parsec-html/parsec/issues/19) |
+| WPT encoding, URL; `css-parsing-tests` | Those modules don't exist yet. | [#25](https://github.com/parsec-html/parsec/issues/25), [#26](https://github.com/parsec-html/parsec/issues/26), [#28](https://github.com/parsec-html/parsec/issues/28) |
+
+Publishing these counts from CI as a JSON summary, so this page can be generated rather than written, is planned in [#4](https://github.com/parsec-html/parsec/issues/4).
+
+## Next to Lexbor
+
+Lexbor's README says it "passes all tree construction tests" but doesn't publish a count ([README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#html-module)). Lexbor vendors 1,851 html5lib tree-construction cases in its own format ([test files](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/test/files/lexbor/html/html5_test)) and has an opt-in runner for the WPT files that skips the scripted ones ([test README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/test/README.md)). The independent JustHTML project measured selectolax, which uses Lexbor, passing 1,880 of 1,880 WPT cases without scripting fixtures, at WPT commit `4830edb` ([comparison](https://emilstenstrom.github.io/justhtml/comparison.html)).
+
+Those numbers aren't directly comparable with Parsec's: they're from a different WPT commit and count cases once rather than once per scripting mode. By those measures, both pass everything they run. Lexbor vendors the html5lib tokenizer tests too but doesn't publish a pass rate.

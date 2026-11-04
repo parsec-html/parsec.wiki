@@ -1,0 +1,1 @@
+Parsec is Apache-2.0 and not yet released; these pages describe the `foundations` branch. Found something wrong here? [Open an issue](https://github.com/parsec-html/parsec/issues) or ask in [Discussions](https://github.com/parsec-html/parsec/discussions).
