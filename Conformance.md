@@ -1,6 +1,6 @@
 Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer tests and the tree-construction tests now kept in web-platform-tests. Both run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
 
-On this page: [The results](#the-results) · [Running them](#running-them) · [Other tests](#other-tests) · [What isn't run yet](#what-isnt-run-yet) · [Next to Lexbor](#next-to-lexbor)
+On this page: [The results](#the-results) · [Running them](#running-them) · [Other tests](#other-tests) · [Coverage](#coverage) · [What isn't run yet](#what-isnt-run-yet) · [Next to Lexbor](#next-to-lexbor)
 
 Every number on this page is what the test runners print, on `main`.
 
@@ -87,6 +87,27 @@ It replaces the directory with that commit's `html/syntax/parsing/resources/*.da
 
 - `crates/parsec/tests/css.rs`: 12 tests for the selector engine, covering every feature in [Selectors](Selectors), the selectors that must be refused, and the nesting limit.
 - 27 unit tests inside `crates/parsec/src`: the budget, linear memory on a known hostile input, serialization on a small stack, edits that keep strings in place, the tokenizer's fast path against its state machine, and more.
+
+## Coverage
+
+How much of the code those tests run, from the [first coverage run on `main`](https://github.com/parsec-html/parsec/actions/runs/41963170798), at commit [`adc2dcc`](https://github.com/parsec-html/parsec/commit/adc2dcc):
+
+| | Covered | Total | Missed |
+|---|---|---|---|
+| Lines | 94.31% | 5,062 | 288 |
+| Regions | 93.78% | 6,177 | 384 |
+| Functions | 94.36% | 532 | 30 |
+| Branches | 85.30% | 1,476 | 217 |
+
+The `coverage` workflow runs `cargo llvm-cov --workspace --branch` on nightly (branch coverage needs it) on every push to `main`. It fails if lines drop under 90% or branches under 80%, the OpenSSF Best Practices gold thresholds, so a slide shows up on the change that caused it. The full report and an `lcov` file are kept as the run's `coverage` artifact.
+
+To get the same table locally, with `cargo-llvm-cov` installed:
+
+```sh
+cargo +nightly llvm-cov --workspace --branch --summary-only
+```
+
+Coverage in CI was added by [@foothillsdigital](https://github.com/foothillsdigital) in [#61](https://github.com/parsec-html/parsec/pull/61).
 
 ## What isn't run yet
 
