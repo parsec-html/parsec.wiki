@@ -1,8 +1,8 @@
-Two questions come up first from anyone moving off a C parser: can I share a document between threads, and can a bad page make it touch memory it shouldn't? Here's what's true today, what isn't promised yet, and what's planned.
+Two questions come up first from anyone moving off a C parser: can I share a document between threads, and can a bad page make it touch memory it shouldn't? Here's what's true, what the build guarantees, and what's planned.
 
 On this page:
 
-- [Threads](#threads): [What's true today](#whats-true-today), [What isn't promised yet](#what-isnt-promised-yet)
+- [Threads](#threads): [What's true today](#whats-true-today), [What the build guarantees](#what-the-build-guarantees), [On every core](#on-every-core)
 - [Memory](#memory): [Node handles can't dangle](#node-handles-cant-dangle), [The one `unsafe` block](#the-one-unsafe-block), [Dependencies](#dependencies), [Panics](#panics), [Memory use](#memory-use)
 - [Reporting a problem](#reporting-a-problem)
 
@@ -62,12 +62,40 @@ fn main() {
 
 There's one piece of state shared by all documents: the table the parser uses to look up tag names, built on first use inside a `std::sync::OnceLock` (`tags.rs`). `OnceLock` makes that first use safe from any number of threads.
 
-### What isn't promised yet
+### What the build guarantees
 
-> [!WARNING]
-> The auto-traits above hold because of how `Document` happens to be written, not because the crate promises them. No test in the crate checks them yet, so a future change could, in principle, take them away without anyone noticing.
+None of this is luck any more. `lib.rs` asserts it at compile time:
 
-Making `Send + Sync` a guarantee, with a compile-time test, a write-up of the model (many readers, one writer), and a benchmark that parses on every core at once, is [#11](https://github.com/parsec-html/parsec/issues/11).
+```rust
+const _: () = {
+    const fn shareable<T: Send + Sync>() {}
+    shareable::<Document>();
+    shareable::<css::SelectorList>();
+};
+```
+
+If a change ever slips an `Rc` or a `Cell` into either type, the crate stops building, so you can lean on `Send + Sync` the way you lean on any other part of the API. `tests/threads.rs` goes a step further. It parses one document, then runs the same selector on it from eight threads at once and checks that every thread gets the same 500 matches a single thread does.
+
+The model in one line: many readers, or one writer, never both. Reads take `&Document`, so any number of threads can read at once with no locking. Edits take `&mut Document`, so the borrow checker lets one thread write and nobody read while it does. Need both from different threads? Wrap the document in an `RwLock`.
+
+A `SelectorList` is shareable too. Parse a selector once and use it from every thread.
+
+### On every core
+
+Separate pages parse without touching each other, so throughput grows with cores. `examples/parallel.rs` measures it: it parses a file on every core at once and compares the rate with one thread.
+
+```sh
+cargo run --release --example parallel page.html
+```
+
+On a machine with 16 logical cores, for a 200 KB page, it printed this, in [the pull request that added it](https://github.com/netweir/netweir/pull/290):
+
+```text
+1 thread: 3316 pages/s
+16 threads: 29212 pages/s (8.8x)
+```
+
+Logical cores share physical ones, so don't expect 16 threads to give 16x. Your numbers will differ, so run it on your own pages.
 
 For comparison, Lexbor has no thread-safety story: an old answer that it was thread-safe was followed by a user pointing out that mutations aren't atomic ([lexbor#105](https://github.com/lexbor/lexbor/issues/105)), and selectolax documents its Lexbor parsers as not thread-safe ([selectolax docs](https://selectolax.readthedocs.io/en/latest/lexbor.html)).
 
@@ -111,13 +139,13 @@ Everything else (the [arena](Glossary#arena), the [spans](Glossary#span), the to
 
 ### Dependencies
 
-Parsec has one dependency, `memchr`, for fast byte searches. `memchr` uses `unsafe` internally for its SIMD code, so "one `unsafe` block" describes Parsec's own code, not everything it links. The test-only dependency, `serde_json`, reads the html5lib test files and isn't part of the library. CI runs `cargo deny` on licences, bans, sources and advisories.
+Parsec has two dependencies: `memchr`, for fast byte searches, and `url`, which `:valid` and `:invalid` use to check an `<input type=url>`. `memchr` uses `unsafe` internally for its SIMD code, so "one `unsafe` block" describes Parsec's own code, not everything it links. The test-only dependency, `serde_json`, reads the html5lib test files and isn't part of the library. CI runs `cargo deny` on licences, bans, sources and advisories.
 
 ### Panics
 
 The parser isn't meant to panic on any input under the size cap, and the fuzz target checks that nightly on inputs of up to 4,096 bytes (see [Limits and hostile input](Limits-and-hostile-input#fuzzing)). The panics you can cause are documented on the functions:
 
-- `parse` and `parse_fragment` panic on input over `MAX_INPUT` bytes. `parse_with` returns an error instead.
+- `parse` and `parse_fragment` panic on input over `MAX_INPUT` bytes. `parse_with` and `parse_fragment_with` return an error instead.
 - Every method that takes a `NodeId` panics on an id that's `doc.len()` or more.
 
 Serialization, `text` and `select` don't recurse on the depth of the tree, and selector nesting is capped at 32, so neither a deep page nor a deep selector exhausts the stack in those paths.
