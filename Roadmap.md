@@ -61,7 +61,7 @@ The parser results have replaced the borrowed numbers on [Benchmarks](Benchmarks
 - [#8](https://github.com/parsec-html/parsec/issues/8) Source positions on every node and attribute
 - [#9](https://github.com/parsec-html/parsec/issues/9) Pretty-printed and html5lib-format serialization
 - ✅ [#10](https://github.com/parsec-html/parsec/issues/10) A depth limit alongside the time budget: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
-- [#11](https://github.com/parsec-html/parsec/issues/11) Documents that are Send and Sync, checked at compile time
+- ✅ [#11](https://github.com/parsec-html/parsec/issues/11) Documents that are Send and Sync, checked at compile time: merged in Netweir and synced in [#65](https://github.com/parsec-html/parsec/pull/65)
 - [#12](https://github.com/parsec-html/parsec/issues/12) Node handles that know when their node was removed
 - ✅ [#36](https://github.com/parsec-html/parsec/issues/36) Editing: attributes, kinds and templates edge cases: merged in Netweir and synced in [#70](https://github.com/parsec-html/parsec/pull/70)
 - ✅ [#38](https://github.com/parsec-html/parsec/issues/38) Small API gaps: BOM, `html_alone(root)`, a budget for fragments: merged in Netweir and synced in [#70](https://github.com/parsec-html/parsec/pull/70)
