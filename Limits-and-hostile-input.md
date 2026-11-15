@@ -52,11 +52,11 @@ fn main() {
 }
 ```
 
-`parse` and `parse_fragment` have no budget. There's no budgeted fragment parse yet.
+`parse` and `parse_fragment` have no budget. For a fragment, use `parse_fragment_with`, which takes the same `Options` ([Parsing](Parsing#parse_fragment_with)).
 
 ### A size cap
 
-`MAX_INPUT` is 536,870,912 bytes (512 MiB). Over that, `parse_with` returns `ParseError::TooLarge` and `parse` and `parse_fragment` panic. It exists because strings are stored as 32-bit offsets with flag bits on top ([Architecture](Architecture#spans-into-the-source)), not as a memory policy. If you want a smaller cap, check `html.len()` yourself before parsing.
+`MAX_INPUT` is 536,870,912 bytes (512 MiB). Over that, `parse_with` and `parse_fragment_with` return `ParseError::TooLarge`, and `parse` and `parse_fragment` panic. It exists because strings are stored as 32-bit offsets with flag bits on top ([Architecture](Architecture#spans-into-the-source)), not as a memory policy. If you want a smaller cap, check `html.len()` yourself before parsing.
 
 There's no memory limit. Memory grows with the input: the document reserves space in proportion to the input's length up front (about one node per 24 bytes, plus buffers), then grows as needed.
 

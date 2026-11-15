@@ -6,7 +6,7 @@ On this page: [`inner_html`](#inner_html) · [`outer_html`](#outer_html) · [Esc
 |---|---|
 | `inner_html(&self, id: NodeId) -> String` | The markup for `id`'s children, as `innerHTML` returns it. |
 | `outer_html(&self, id: NodeId) -> String` | The markup for `id` and its children, as `outerHTML` returns it. |
-| `html_alone(&self, id: NodeId) -> String` | For an element, its start tag alone. For anything else, the same as `outer_html`. |
+| `html_alone(&self, id: NodeId) -> String` | The node without its children: an element's start tag alone, or a text node, comment or doctype as `outer_html` writes it. A document or fragment gives an empty string. |
 | `text(&self, id: NodeId) -> String` | The text of `id` and everything under it, in tree order, close to `textContent`. |
 
 All four panic on an id that's `doc.len()` or more, and all four allocate a new `String` each call. None of them recurses, so a tree tens of thousands of levels deep serializes on a small thread stack.
@@ -77,7 +77,7 @@ assert_eq!(
 
 ## `html_alone`
 
-For an element, the start tag and nothing else: name and attributes, escaped as above. For any other node it's the same as `outer_html`, so for the root it writes the whole document.
+The node without its children. For an element, that's the start tag and nothing else: name and attributes, escaped as above. A text node, comment, doctype or processing instruction comes out as `outer_html` writes it. A document or fragment node, the root or a template's contents, is nothing but its children, so it gives an empty string.
 
 ```rust
 use parsec::css::SelectorList;
@@ -88,6 +88,7 @@ assert_eq!(doc.html_alone(p), r#"<p title="a&amp;b">"#);
 assert_eq!(doc.outer_html(p), r#"<p title="a&amp;b">x &amp; y</p>"#);
 let text = doc.first_child(p).unwrap();
 assert_eq!(doc.html_alone(text), "x &amp; y");
+assert_eq!(doc.html_alone(doc.root()), "");
 ```
 
 ## `text`

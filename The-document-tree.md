@@ -255,7 +255,7 @@ pub fn lower_name(&self, id: NodeId) -> Option<&str>
 
 An element's name in lowercase, without allocating: SVG's `foreignObject` gives `foreignobject`. `None` for anything that isn't an element. For an `Ns::Xml` element, the name as written.
 
-One exception: for SVG and MathML elements you created yourself with mixed case, it gives the name as you wrote it, not lowercased. Parsed elements are always lowercase here.
+That holds for elements you create too: `create_element(Ns::Svg, "linearGradient")` gives `lineargradient`. One exception: an SVG or MathML element you create under a name in some other case, such as `LINEARGRADIENT` or `fooBar`, gives the name as you wrote it, because the DOM treats it as a different element. Parsed elements are always lowercase here.
 
 ### `known_tag` and `tag_number`
 

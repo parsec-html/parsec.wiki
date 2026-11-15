@@ -82,8 +82,9 @@ Moves `child` into `parent`, just before `before`, or at the end when `before` i
 It checks, in this order, and changes nothing if a check fails:
 
 1. `parent` is an element, a document or a fragment. Otherwise `Err(EditError::NotAParent)`.
-2. `before`, if given, is a child of `parent`. Otherwise `Err(EditError::NotAChild)`.
-3. `child` isn't `parent` or one of its ancestors. Otherwise `Err(EditError::Cycle)`.
+2. `child` isn't a document or a fragment: not the root, and not a template's contents node. Otherwise `Err(EditError::NotInsertable)`. Move their children instead.
+3. `before`, if given, is a child of `parent`. Otherwise `Err(EditError::NotAChild)`.
+4. `child` isn't `parent` or one of its ancestors. Otherwise `Err(EditError::Cycle)`.
 
 If `before` is `child` itself, there's nothing to do and it returns `Ok(())`.
 
@@ -112,21 +113,21 @@ assert_eq!(doc.inner_html(0), "<ol><li>a</li><li>b</li></ol>");
 doc.insert_before(ol, b, doc.first_child(ol)).unwrap();
 assert_eq!(doc.inner_html(0), "<ol><li>b</li><li>a</li></ol>");
 
-// The three refusals.
+// The four refusals.
 assert_eq!(doc.append(b, ol), Err(EditError::Cycle));
 assert_eq!(doc.append(text, b), Err(EditError::NotAParent));
 assert_eq!(doc.insert_before(b, a, Some(ol)), Err(EditError::NotAChild));
+assert_eq!(doc.append(a, 0), Err(EditError::NotInsertable));
 ```
 
 ### What isn't checked
 
-The DOM refuses more than Parsec does today. `insert_before` doesn't check what kind of node `child` is, so it will let you:
+The DOM refuses more than Parsec does today. Apart from refusing document and fragment nodes, `insert_before` doesn't check what kind of node `child` is, so it will let you:
 
 - put a second element, or text, directly under a `Document` node;
-- put a doctype inside an element;
-- move a `Document` or `Fragment` node, including a template's contents node, under an element, as long as that doesn't make a cycle. Even the root can be moved under a detached element.
+- put a doctype inside an element.
 
-None of these breaks memory safety or panics, but the tree stops meaning what the HTML Standard says it means: `:root` stops matching once the root has a parent, for instance.
+Neither breaks memory safety or panics, but the tree stops meaning what the HTML Standard says it means.
 
 > [!WARNING]
 > Keep to elements, text, comments and processing instructions as children, and leave the root and contents nodes where the parser put them.
@@ -192,10 +193,10 @@ assert_eq!(doc.inner_html(0), "<template><b>x</b></template>");
 pub fn set_attr(&mut self, id: NodeId, name: &str, value: &str)
 ```
 
-Sets an attribute, as `setAttribute` does: if the element already has a no-namespace attribute with that name, its value is replaced; otherwise the attribute is added at the end.
+Sets an attribute, as `setAttribute` does: if the element already has an attribute with that name, its value is replaced; otherwise the attribute is added at the end, with no namespace.
 
-- The name is ASCII-lowercased, unless the element is `Ns::Xml`. That's how the parser stores names too, and the serializer puts SVG's and MathML's case back for the names in the spec's table, so `set_attr(svg, "viewBox", ..)` writes `viewBox`. A mixed-case SVG name that isn't in the table (`fooBar`) is written lowercase; use [`add_attr`](#add_attr) if you need it kept.
-- Only attributes with `AttrNs::None` are looked at. On an SVG `<use>` with `xlink:href`, `set_attr(id, "xlink:href", ..)` adds a second, no-namespace attribute rather than changing the namespaced one, and the element then serializes with both. To change a namespaced attribute, rebuild the list with [`set_attrs`](#set_attrs).
+- On an HTML element, the name is ASCII-lowercased, as the DOM does. On SVG, MathML and `Ns::Xml` elements it keeps the case you give: `set_attr(svg, "viewBox", ..)` and `set_attr(el, "fooBar", ..)` write `viewBox` and `fooBar`.
+- The name is matched in any namespace, by the name as written, so on an SVG `<use>` with `xlink:href`, `set_attr(id, "xlink:href", ..)` changes that attribute and it keeps its XLink namespace. On SVG and MathML elements a parsed `viewBox` is found as `viewBox`, so no element ends up with two attributes written alike.
 - Does nothing if `id` isn't an element.
 
 ### `remove_attr`
@@ -204,7 +205,7 @@ Sets an attribute, as `setAttribute` does: if the element already has a no-names
 pub fn remove_attr(&mut self, id: NodeId, name: &str) -> bool
 ```
 
-Removes the attribute called `name` and returns `true`, or returns `false` if there wasn't one or `id` isn't an element. The name is lowercased as for `set_attr`. It compares with the stored name in any namespace, and a namespaced attribute's stored name has its prefix (`xlink:href`), so `remove_attr(id, "xlink:href")` removes the XLink one while `remove_attr(id, "href")` doesn't.
+Removes the attribute called `name` and returns `true`, or returns `false` if there wasn't one or `id` isn't an element. The name is treated as for `set_attr`. It compares with the stored name in any namespace, and a namespaced attribute's stored name has its prefix (`xlink:href`), so `remove_attr(id, "xlink:href")` removes the XLink one while `remove_attr(id, "href")` doesn't.
 
 ```rust
 use parsec::Ns;
@@ -281,7 +282,7 @@ pub fn rename(&mut self, id: NodeId, name: &str)
 
 Renames an element, keeping its namespace, attributes and children. The name is lowercased for `Ns::Html` and kept as given for the rest, as in `create_element`, and the element's tag number follows the new name. Does nothing if `id` isn't an element.
 
-Renaming doesn't add or remove template contents. A `div` renamed to `template` has no contents node; a `template` renamed to `div` keeps its contents node (which `template_contents` still reports) but no longer writes it out.
+Renaming to or from `template` keeps [template contents](Glossary#template-contents) right. An element renamed to `template` gets an empty contents node, as a new one does. A `template` renamed to anything else gives its contents up as ordinary children, ahead of any children it has, so its markup is the same before and after and nothing in the contents is lost.
 
 ```rust
 use parsec::Ns;
@@ -291,13 +292,19 @@ let b = doc.first_child(0).unwrap();
 doc.rename(b, "STRONG");
 assert_eq!(doc.inner_html(0), r#"<strong class="x">bold</strong>"#);
 assert_eq!(doc.known_tag(b), parsec::tag_number("strong"));
+
+let mut doc = parsec::parse_fragment("<template><i>x</i></template>", Ns::Html, "div", false);
+let t = doc.first_child(0).unwrap();
+doc.rename(t, "section");
+assert_eq!(doc.inner_html(0), "<section><i>x</i></section>");
+assert_eq!(doc.template_contents(t), None);
 ```
 
 ## `EditError`
 
 ```text
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EditError { Cycle, NotAParent, NotAChild }
+pub enum EditError { Cycle, NotAParent, NotAChild, NotInsertable }
 ```
 
 Why `insert_before` or `append` refused. It implements `std::error::Error` and `Display`:
@@ -307,10 +314,12 @@ Why `insert_before` or `append` refused. It implements `std::error::Error` and `
 | `Cycle` | `a node can't be inserted into itself or its descendants` |
 | `NotAParent` | `only an element, a document or a fragment can have children` |
 | `NotAChild` | `the node to insert before isn't a child of the parent` |
+| `NotInsertable` | `a document or a fragment can't be inserted, only its children` |
 
 ## The rules edits keep
 
 - No cycles. `insert_before` and `append` never make a node its own ancestor.
+- The root stays the root. A document or fragment node, including a template's contents, is never inserted anywhere.
 - Template contents stay separate, unless you call `adopt_template_contents` or move nodes in yourself. A template's contents node has no parent.
 - Shared attributes stay shared only until you change them. When the parser rebuilds formatting elements (the `<b>` in `<p><b>a</p>t` is opened again around `t`), the copies share their original's attribute list. Every attribute edit writes a fresh copy of the list for the one element you changed, so the others are left alone.
 - Strings don't move. A string an edit adds gets its own allocation, and nothing an edit does moves a string the document already holds. Within Rust's borrow rules you can't observe the difference, but code that keeps raw pointers to strings across edits, as a binding to another language might, can rely on it.

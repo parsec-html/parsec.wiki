@@ -1,6 +1,6 @@
 Parsec's selector engine lives in `parsec::css` (`crates/parsec/src/css.rs`). It parses selectors from [Selectors Level 4](https://www.w3.org/TR/selectors-4/) once, into a `SelectorList`, and matches them right to left against a document.
 
-On this page: [The API](#the-api) · [Syntax](#syntax) · [Simple selectors](#simple-selectors) · [Attribute selectors](#attribute-selectors) · [Logical pseudo-classes](#logical-pseudo-classes) · [Tree-structural pseudo-classes](#tree-structural-pseudo-classes) · [Link, form and editing pseudo-classes](#link-form-and-editing-pseudo-classes) · [Language and direction](#language-and-direction) · [Given the page's URL](#given-the-pages-url) · [Parsed, but never match](#parsed-but-never-match) · [What's refused](#whats-refused) · [XML elements](#xml-elements) · [The nesting limit](#the-nesting-limit) · [Cost](#cost)
+On this page: [The API](#the-api) · [Syntax](#syntax) · [Simple selectors](#simple-selectors) · [Attribute selectors](#attribute-selectors) · [Logical pseudo-classes](#logical-pseudo-classes) · [Tree-structural pseudo-classes](#tree-structural-pseudo-classes) · [Link, form and editing pseudo-classes](#link-form-and-editing-pseudo-classes) · [Form validity and defaults](#form-validity-and-defaults) · [Language and direction](#language-and-direction) · [Given the page's URL](#given-the-pages-url) · [Parsed, but never match](#parsed-but-never-match) · [What's refused](#whats-refused) · [XML elements](#xml-elements) · [The nesting limit](#the-nesting-limit) · [Cost](#cost)
 
 The rule for what matches is simple to state: what a browser would match on the same page if nobody were looking at it. No pointer is hovering, nothing has focus, no link has been visited, and there's no URL unless you pass one. Everything a static page can decide from its markup should match; what it can't decide never matches. Where Parsec doesn't match something it could, that's a gap with an issue, listed below.
 
@@ -32,7 +32,55 @@ Every element under `scope` that matches, in document order.
 - Combinators look past `scope`, as `querySelectorAll` does: `div li` run on a `<ul>` finds the `li`s inside it when a `div` is above the `<ul>`. To pin a selector to the scope, start it with `:scope`.
 - `:scope` is `scope` when it's an element. When it's a document or fragment node, `:scope` means the same as `:root`.
 - It doesn't look inside [template contents](Glossary#template-contents), which aren't under their template. Run it on `template_contents(id)`, or call [`adopt_template_contents`](Editing#adopt_template_contents) first.
-- It visits every node under `scope` and returns them all. There's no way to stop at the first match yet ([#18](https://github.com/parsec-html/parsec/issues/18)).
+- It visits every node under `scope` and returns them all. To stop early, use [`select_iter` or `select_first`](#selectorlistselect_iter-and-select_first).
+
+### `SelectorList::select_iter` and `select_first`
+
+```text
+pub fn select_iter<'a>(&'a self, doc: &'a Document, scope: NodeId) -> Select<'a>
+pub fn select_first(&self, doc: &Document, scope: NodeId) -> Option<NodeId>
+```
+
+The same matches as `select`, in the same order, found as you ask for them. `select_iter` returns `Select`, an `Iterator<Item = NodeId>` that walks only as far as you read it, so `.take(10)` on a huge page stops after the tenth match. `select_first` is the first match, or `None`, and doesn't look past it.
+
+```rust
+use parsec::css::SelectorList;
+
+let doc = parsec::parse("<ul><li>1</li><li>2</li><li>3</li></ul>", false);
+let li = SelectorList::parse("li").unwrap();
+
+let first = li.select_first(&doc, doc.root()).unwrap();
+assert_eq!(doc.text(first), "1");
+
+let two: Vec<String> = li.select_iter(&doc, doc.root()).take(2).map(|n| doc.text(n)).collect();
+assert_eq!(two, ["1", "2"]);
+
+assert_eq!(SelectorList::parse("table").unwrap().select_first(&doc, doc.root()), None);
+```
+
+### `SelectorList::specificity`
+
+```text
+pub fn specificity(&self) -> (u32, u32, u32)
+```
+
+Selectors 4's specificity as (IDs, classes, types). For a list, it's the most specific selector in it, which is also how `:is()` counts.
+
+- `#id` counts an ID; a class, an attribute selector or a pseudo-class counts a class; a type selector counts a type; `*` counts nothing.
+- `:is()`, `:not()` and `:has()` count as their most specific argument, `:nth-child(An+B of S)` as a class plus S, and `:where()` as nothing.
+- One mismatch with the spec: `|x`, which matches nothing anyway, counts a class it shouldn't.
+
+```rust
+use parsec::css::SelectorList;
+
+let spec = |s: &str| SelectorList::parse(s).unwrap().specificity();
+assert_eq!(spec("ul li.item[data-id]"), (0, 2, 2));
+assert_eq!(spec("#main > a:hover"), (1, 1, 1));
+assert_eq!(spec("a, #x, .y"), (1, 0, 0));
+assert_eq!(spec(":is(#x, .y) p"), (1, 0, 1));
+assert_eq!(spec(":where(#x, .y) p"), (0, 0, 1));
+assert_eq!(spec("li:nth-child(2n of .item)"), (0, 2, 1));
+```
 
 ### `SelectorList::matches`
 
@@ -197,7 +245,7 @@ assert_eq!(n("[*|href]"), 3);             // plus use's xlink:href
 |---|---|---|
 | `:not(list)` | Elements that match none of the selectors in the list. The list takes complex selectors and isn't [forgiving](Glossary#forgiving-selector-list): one bad entry makes the whole selector an error. | Matches |
 | `:is(list)` | Elements that match any of them. The list is forgiving, as the spec says: entries that don't parse are dropped, so `:is(h1, ::nonsense, )` is `:is(h1)`, and `:is()` is valid and matches nothing. | Matches |
-| `:where(list)` | The same as `:is()`. Parsec doesn't compute specificity yet ([#18](https://github.com/parsec-html/parsec/issues/18)), so the two don't differ. | Matches |
+| `:where(list)` | The same elements as `:is()`, but it adds nothing to [specificity](#selectorlistspecificity). | Matches |
 | `:matches(list)` | An old name for `:is()`, accepted. | Not checked |
 | `:has(relative list)` | Elements with something related to them that matches. Each entry may start with `>`, `+` or `~`; with none, it means a descendant. The list isn't forgiving. | Matches |
 
@@ -299,6 +347,62 @@ assert_eq!(names("input:read-only"), ["off", "box", "ro"]);
 assert_eq!(SelectorList::parse(":placeholder-shown").unwrap().select(&doc, doc.root()).len(), 1);
 ```
 
+## Form validity and defaults
+
+These read the controls' attributes as the HTML Standard's definitions say, with the markup standing in for whatever a user would type: a control's value is its `value` attribute, or a `<textarea>`'s text. Only HTML elements match.
+
+<details open>
+<summary>The form pseudo-classes, with the exact rules</summary>
+
+| Selector | Matches | Lexbor |
+|---|---|---|
+| `:default` | A checkbox or radio button with `checked`; an `<option>` with `selected`; and a form's default button, which is the first submit button (a `<button>` whose type isn't `reset` or `button`, or an `<input type=submit>` or `type=image`) in tree order that belongs to the same form. A button belongs to the form its `form` attribute names, or else to the nearest `<form>` around it; a button with no form is nobody's default. | Parsed, never matches |
+| `:indeterminate` | A radio button with no `checked` whose group has nothing checked. The group is the radio buttons with the same `name` and form owner; with no `name`, the button is a group of one. Also a `<progress>` with no `value`. A checkbox never matches, because only a script can make one indeterminate. | Parsed, never matches |
+| `:in-range`, `:out-of-range` | An `<input>` of type `number`, `date`, `month`, `week`, `time`, `datetime-local` or `range` that has a `min` or `max` it can read (a `range` input always has both: 0 and 100 unless it says otherwise), and isn't barred from validation. The `type` attribute has to be there: an `<input>` with none matches neither. It's out of range when its value is below `min` or above `max`. A `time` input whose `min` is later than its `max` wraps past midnight, so `22:00` to `06:00` holds `23:00`. An empty or unreadable value is in range, and a `range` input always is, since its value is pulled into range. | Parsed, never matches |
+| `:valid`, `:invalid` | Whether a control meets its constraints (below). A `<form>` is invalid when any control it owns is, and a `<fieldset>` when any control inside it is. | Parsed, never matches |
+
+</details>
+
+A control is barred from validation, and then matches neither `:valid` nor `:invalid` nor the range pair, when it's disabled (as `:disabled` reads it), inside a `<datalist>`, `readonly` on a type where that applies (a `<textarea>`, or an `<input>` that `:read-write` counts as text-like), or an `<input>` of type `hidden`, `reset` or `button`. A `<button>` that submits is always valid; any other `<button>`, and every element that isn't a control, matches neither.
+
+What `:valid` checks, for the rest:
+
+- `required`. A text-like input or `<textarea>` with an empty value, a checkbox without `checked`, a required radio group with nothing checked, and a required file input (a static page has no files chosen) are invalid. A required `<select>` is invalid when nothing it would submit is selected: no option marked `selected` in a multiple select or a list box (`size` over 1), or in a one-line select the placeholder: a first option with an empty value that's a direct child of the `<select>`.
+- The value's type. `email` needs a valid email address, or with `multiple` a comma-separated list of them; `url` needs an absolute URL that parses. `number`, `date`, `month`, `week`, `time` and `datetime-local` drop a value that isn't valid for the type, as the HTML Standard's value sanitization does, and then count it as empty. Line breaks are taken out first, and `url` and `email` values are trimmed.
+- `min` and `max`, as for `:out-of-range`, and `step`. A value off the step from `min` is invalid. `step="any"` turns the check off, and so does a `min` that can't be read. A missing or bad `step` means 1 (a day, a month, a week, or for `time` and `datetime-local` 60 seconds).
+- `pattern`, on `text`, `search`, `tel`, `url`, `email` and `password` inputs with a value, and on each address of a multiple `email`. The pattern is JavaScript's regular expression syntax, compiled with the `v` flag and anchored to the whole value, as the HTML Standard says: case-sensitive, `.` stops at line breaks, and `^` and `$` are the ends of the value. A pattern that doesn't compile counts as no pattern. That includes `\p{...}` and `\P{...}`, since Parsec has no Unicode property tables yet. Lookbehind is matched forwards from each earlier position rather than backwards, which only changes what a capture inside one holds.
+- What only typing can cause, too long, too short and bad input, isn't checked.
+
+> [!NOTE]
+> A pattern is a regular expression from the page, so it's limited. Groups and classes may nest 32 deep; a deeper pattern doesn't compile and counts as no pattern. Each match may take a million steps, all the matches in one query ten million together, and one match at most 64 KB of stack. A match that runs out doesn't match, so its input counts as `:invalid`.
+
+```rust
+use parsec::css::SelectorList;
+
+let doc = parsec::parse(
+    r#"<form id=f>
+         <input name=zip pattern="[0-9]{5}" value="1234">
+         <input name=qty type=number min=1 max=10 value=12>
+         <input name=mail type=email required value="me@example.com">
+         <input type=radio name=size value=s><input type=radio name=size value=m>
+         <button>Send</button><button>Other</button>
+       </form>
+       <progress></progress>"#,
+    false,
+);
+let n = |css: &str| SelectorList::parse(css).unwrap().select(&doc, doc.root()).len();
+let names = |css: &str| -> Vec<String> {
+    SelectorList::parse(css).unwrap().select(&doc, doc.root()).into_iter()
+        .filter_map(|n| doc.attrs(n).find(|a| a.1 == "name").map(|a| a.2.to_string()))
+        .collect()
+};
+assert_eq!(names("input:invalid"), ["zip", "qty"]);
+assert_eq!(names("input:out-of-range"), ["qty"]);
+assert_eq!(n("form:invalid"), 1);
+assert_eq!(n(":indeterminate"), 3);           // both radios and the <progress>
+assert_eq!(n("button:default"), 1);           // only the first submit button
+```
+
 ## Language and direction
 
 | Selector | Matches | Lexbor |
@@ -398,7 +502,6 @@ Everything not listed above is an error from `SelectorList::parse`. Some of thes
 | Pseudo-elements: `::before`, `::text`, `::attr()`, `::slotted()` and every other `::x` | Refused; selectors find elements, not parts of them. | Parsed, never matches |
 | Legacy single-colon pseudo-elements: `:before`, `:after`, `:first-line`, `:first-letter` | Refused as unknown pseudo-classes. | Not checked |
 | `:blank`, `:defined` | Planned, [#13](https://github.com/parsec-html/parsec/issues/13). | `:blank` matches elements Lexbor counts as empty ([selectors.c](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1740)); `:defined` not checked |
-| `:default`, `:indeterminate`, `:valid`, `:invalid`, `:in-range`, `:out-of-range` | Planned, [#15](https://github.com/parsec-html/parsec/issues/15). | Parsed, never matches |
 | `:nth-col()`, `:nth-last-col()`, the column combinator `\|\|`, namespace prefixes such as `svg\|rect` | Planned, [#17](https://github.com/parsec-html/parsec/issues/17). | `\|\|` and the column pseudo-classes parsed, never match |
 | `:current`, `:past`, `:future`, `:fullscreen`, `:host`, `:open`, `:modal`, `:popover-open` and other pseudo-classes not on this page | Refused. | `:current`, `:past`, `:future`, `:fullscreen` parsed, never match |
 | `:lexbor-contains()` | Refused; it's Lexbor's own extension. Filter on [`text`](Serialization#text) instead. | Matches |

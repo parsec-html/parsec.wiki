@@ -16,7 +16,7 @@ How Parsec stores a document: every node in one vector, linked to its parent, ch
 
 ## Byte order mark
 
-The character U+FEFF at the very start of a file, which some editors write to mark it as UTF-8. A browser drops it while decoding. Parsec takes text that's already decoded, so it sees the mark as a character, and you should strip it first; [Parsing](Parsing#input) shows how.
+The character U+FEFF at the very start of a file, which some editors write to mark it as UTF-8. A browser drops it while decoding. Parsec takes text that's already decoded, and drops one at the start of a whole page in the same way; a fragment keeps it ([Parsing](Parsing#input)).
 
 ## CDATA section
 

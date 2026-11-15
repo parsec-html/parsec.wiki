@@ -1,6 +1,6 @@
-Parsing turns a string of HTML into a [`Document`](The-document-tree). Parsec has three entry points: `parse` for a whole page, `parse_with` for a whole page with a time budget and errors instead of panics, and `parse_fragment` for markup that belongs inside an element, as `innerHTML` does. All three live at the crate root and are defined in `crates/parsec/src/tree.rs`.
+Parsing turns a string of HTML into a [`Document`](The-document-tree). Parsec has four entry points: `parse` for a whole page, `parse_with` for a whole page with [`Options`](#parse_with-and-options) and errors instead of panics, `parse_fragment` for markup that belongs inside an element, as `innerHTML` does, and `parse_fragment_with`, which is to `parse_fragment` what `parse_with` is to `parse`. All four live at the crate root and are defined in `crates/parsec/src/tree.rs`.
 
-On this page: [`parse`](#parse) · [`parse_with` and `Options`](#parse_with-and-options) · [`ParseError`](#parseerror) · [`MAX_INPUT`](#max_input) · [`parse_fragment`](#parse_fragment) · [Quirks mode](#quirks-mode) · [What `scripting` changes](#what-scripting-changes) · [Input](#input) · [How long a document lives](#how-long-a-document-lives)
+On this page: [`parse`](#parse) · [`parse_with` and `Options`](#parse_with-and-options) · [`ParseError`](#parseerror) · [`MAX_INPUT`](#max_input) · [`parse_fragment`](#parse_fragment) · [`parse_fragment_with`](#parse_fragment_with) · [Quirks mode](#quirks-mode) · [What `scripting` changes](#what-scripting-changes) · [Input](#input) · [How long a document lives](#how-long-a-document-lives)
 
 None of them reports parse errors. The tokenizer and tree builder recover from every mistake the way the HTML Standard says to, silently.
 
@@ -128,7 +128,7 @@ pub const MAX_INPUT: usize = 1 << 29; // 536,870,912 bytes, 512 MiB
 The most input a document can hold. Parsec stores strings as offsets with a few flag bits on top (see [Architecture](Architecture)), and this cap keeps every offset in range. The check is on `html.len()` in bytes, before anything else happens.
 
 - `parse` and `parse_fragment` panic over the limit.
-- `parse_with` returns `ParseError::TooLarge`.
+- `parse_with` and `parse_fragment_with` return `ParseError::TooLarge`.
 
 ```rust
 use parsec::{MAX_INPUT, Options, ParseError, parse_with};
@@ -154,7 +154,7 @@ Parses `html` as the contents of an element named `context` in namespace `ns`, t
 - `scripting`: as for `parse`.
 - Returns a document whose root, node 0, is a `Kind::Fragment` node. The parsed nodes are the root's children.
 - Panics as `parse` does, over `MAX_INPUT` bytes.
-- Has no time budget, and there's no `parse_fragment_with` yet.
+- Has no time budget. [`parse_fragment_with`](#parse_fragment_with) has one.
 
 ```rust
 use parsec::{Kind, Ns, parse_fragment};
@@ -167,6 +167,30 @@ assert_eq!(doc.inner_html(doc.root()), "<td>a</td><td>b</td>");
 // Parsed in a <div> instead, the cells are dropped and only text is left.
 let doc = parse_fragment("<td>a<td>b", Ns::Html, "div", false);
 assert_eq!(doc.inner_html(doc.root()), "ab");
+```
+
+## `parse_fragment_with`
+
+```text
+pub fn parse_fragment_with(html: &str, ns: Ns, context: &str, options: Options) -> Result<Document, ParseError>
+```
+
+`parse_fragment` with [`Options`](#parse_with-and-options): a time budget, a [depth limit](Limits-and-hostile-input#a-depth-limit) and the scripting flag, and an error instead of a panic, just as `parse_with` gives a whole page. Over `MAX_INPUT` it returns `ParseError::TooLarge`; past the budget, `ParseError::Timeout`.
+
+```rust
+use parsec::{Ns, Options, ParseError, parse_fragment_with};
+use std::time::Duration;
+
+let options = Options { budget: Some(Duration::from_millis(250)), ..Options::default() };
+let doc = parse_fragment_with("<td>a<td>b", Ns::Html, "tr", options).unwrap();
+assert_eq!(doc.inner_html(doc.root()), "<td>a</td><td>b</td>");
+
+let html = "<div><b>x</b> y</div>".repeat(200_000);
+let tight = Options { budget: Some(Duration::from_nanos(1)), ..Options::default() };
+assert!(matches!(
+    parse_fragment_with(&html, Ns::Html, "div", tight),
+    Err(ParseError::Timeout { .. })
+));
 ```
 
 ### What the context decides
@@ -263,24 +287,21 @@ If you're extracting content, `false` is usually what you want: `<noscript>` fal
 Parsec takes text, not bytes. Here's what that means in practice.
 
 - Decode first. `html` is a `&str`, so it's valid UTF-8 by construction. Parsec doesn't detect encodings from a BOM or `<meta charset>`; that's [#5](https://github.com/parsec-html/parsec/issues/5), with the decoders in [#25](https://github.com/parsec-html/parsec/issues/25). For now, decode with whatever you have: `String::from_utf8_lossy` for UTF-8, or a crate such as `encoding_rs` for the rest.
-- Strip a [byte order mark](Glossary#byte-order-mark), as the warning below explains.
+- A leading [byte order mark](Glossary#byte-order-mark) is dropped from a whole page, as a browser drops it while decoding. A fragment keeps it, as `innerHTML` would.
 - Line endings. The spec's input preprocessing turns every `\r\n` and every lone `\r` into `\n`, and Parsec does that before tokenizing. Text you read back has `\n` only. An input with no `\r` at all skips the rewrite.
 - NUL characters follow the spec: dropped from text in the body, turned into U+FFFD in foreign content, attribute values and comments.
 - Whole input only. There's no streaming or chunked API yet ([#6](https://github.com/parsec-html/parsec/issues/6)); the whole page has to be in memory.
 
-> [!IMPORTANT]
-> A browser drops a leading U+FEFF, the byte order mark, while decoding. Parsec sees it as text, so a page that starts with a BOM before its doctype parses in quirks mode with a stray character in the body. Remove it yourself: `html.strip_prefix('\u{FEFF}').unwrap_or(html)`.
+> [!NOTE]
+> `parse` and `parse_with` remove one U+FEFF at the very start of the string, so a page that begins with a BOM before its doctype parses in the mode its doctype gives, with nothing stray in the body. `parse_fragment` and `parse_fragment_with` leave it in, as text.
 
 ```rust
 use parsec::{Quirks, parse};
 
 let raw = "\u{FEFF}<!DOCTYPE html><p>a\r\nb</p>";
 
-// As it is, the BOM is text and the doctype comes too late.
-assert_eq!(parse(raw, false).quirks(), Quirks::Quirks);
-
-// Stripped, it parses as the browser would.
-let doc = parse(raw.strip_prefix('\u{FEFF}').unwrap_or(raw), false);
+// The BOM is dropped, so the doctype comes first, as in a browser.
+let doc = parse(raw, false);
 assert_eq!(doc.quirks(), Quirks::No);
 assert_eq!(doc.text(doc.root()), "a\nb");
 ```

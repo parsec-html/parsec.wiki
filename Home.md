@@ -41,7 +41,7 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | ✅ | A tree you can walk | Nodes in one [arena](Glossary#arena), addressed by `NodeId`, with parent, child and sibling links. See [The document tree](The-document-tree). |
 | ✅ | Editing | Create, insert, move and remove nodes; set, add, rename and remove attributes; rename elements. See [Editing](Editing). |
 | ✅ | Serialization | `innerHTML`, `outerHTML`, a start tag alone, or text. See [Serialization](Serialization). |
-| ✅ | CSS selectors from Level 4 | `:has()`, `:is()`, `:where()`, `:not()` with lists, `:nth-child(An+B of S)`, `:scope`, `:lang()`, `:dir()`, attribute case flags and the form states; `:target` and `:local-link` given the page's URL. See [Selectors](Selectors). |
+| ✅ | CSS selectors from Level 4 | `:has()`, `:is()`, `:where()`, `:not()` with lists, `:nth-child(An+B of S)`, `:scope`, `:lang()`, `:dir()`, attribute case flags, the form states and validity (`:valid`, `:in-range`, `:default` and the rest); `:target` and `:local-link` given the page's URL; queries that stop at the first match, and specificity. See [Selectors](Selectors). |
 | ✅ | The tokenizer on its own | Feeding a `Sink` you write. See [Tokenizer](Tokenizer). |
 | ✅ | Limits you choose | A time budget per parse, a maximum tree depth, and a fixed cap on input size. See [Limits and hostile input](Limits-and-hostile-input). |
 | 📋 | Bytes in, encoding sniffed | [#5](https://github.com/parsec-html/parsec/issues/5), with the decoders in [#25](https://github.com/parsec-html/parsec/issues/25) |

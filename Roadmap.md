@@ -63,6 +63,8 @@ The parser results have replaced the borrowed numbers on [Benchmarks](Benchmarks
 - ✅ [#10](https://github.com/parsec-html/parsec/issues/10) A depth limit alongside the time budget: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
 - [#11](https://github.com/parsec-html/parsec/issues/11) Documents that are Send and Sync, checked at compile time
 - [#12](https://github.com/parsec-html/parsec/issues/12) Node handles that know when their node was removed
+- ✅ [#36](https://github.com/parsec-html/parsec/issues/36) Editing: attributes, kinds and templates edge cases: merged in Netweir and synced in [#70](https://github.com/parsec-html/parsec/pull/70)
+- ✅ [#38](https://github.com/parsec-html/parsec/issues/38) Small API gaps: BOM, `html_alone(root)`, a budget for fragments: merged in Netweir and synced in [#70](https://github.com/parsec-html/parsec/pull/70)
 
 ## M3. Selectors that match what a page can decide
 
@@ -70,10 +72,10 @@ The parser results have replaced the borrowed numbers on [Benchmarks](Benchmarks
 
 - [#13](https://github.com/parsec-html/parsec/issues/13) Match `:blank` and `:defined`
 - ✅ [#14](https://github.com/parsec-html/parsec/issues/14) Match `:lang()` and `:dir()`: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
-- [#15](https://github.com/parsec-html/parsec/issues/15) Match the form pseudo-classes Lexbor can't
+- ✅ [#15](https://github.com/parsec-html/parsec/issues/15) Match the form pseudo-classes Lexbor can't: merged in Netweir and synced in [#65](https://github.com/parsec-html/parsec/pull/65)
 - ✅ [#16](https://github.com/parsec-html/parsec/issues/16) Match `:target` and `:local-link` given a URL: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
 - [#17](https://github.com/parsec-html/parsec/issues/17) Namespace prefixes, the column combinator and `:nth-col()`
-- [#18](https://github.com/parsec-html/parsec/issues/18) Lazy queries that stop at the first match (and specificity)
+- ✅ [#18](https://github.com/parsec-html/parsec/issues/18) Lazy queries that stop at the first match (and specificity): merged in Netweir and synced in [#70](https://github.com/parsec-html/parsec/pull/70)
 - [#19](https://github.com/parsec-html/parsec/issues/19) Run the web-platform-tests selector cases that don't need layout
 
 ## M4. Every way in

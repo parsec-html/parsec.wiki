@@ -64,7 +64,7 @@ Not yet. Parsec takes a `&str`, so decode first. Encoding sniffing is [#5](https
 
 ## Why did my page parse in quirks mode?
 
-Either it has no doctype, or it has an old one, or it starts with a [byte order mark](Glossary#byte-order-mark) before the doctype. A browser drops the BOM while decoding; Parsec sees it as text, so strip a leading `\u{FEFF}` yourself. [Parsing](Parsing#input) shows how.
+Either it has no doctype, or it has an old one, or a tag or text other than whitespace comes before it. A [byte order mark](Glossary#byte-order-mark) at the very start doesn't count: `parse` drops it, as a browser does. [Quirks mode](Parsing#quirks-mode) has the rules.
 
 ## Why doesn't `.Foo` match `class="foo"`?
 
