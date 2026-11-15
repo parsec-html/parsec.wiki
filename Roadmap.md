@@ -13,8 +13,8 @@ The marks are the ones used across this wiki: ✅ shipped and checked by `cargo 
 |---|---|---|
 | ✅ | [M0. Foundations](#m0-foundations) | The parser core, CI, fuzzing, this wiki. Merged in [#1](https://github.com/parsec-html/parsec/pull/1). |
 | 🚧 | [M1. Proof](#m1-proof) | Benchmarks against Lexbor, conformance counts from CI |
-| 📋 | [M2. HTML, past Lexbor](#m2-html-past-lexbor) | Bytes, chunks, parse errors, positions, a depth limit |
-| 📋 | [M3. Selectors](#m3-selectors-that-match-what-a-page-can-decide) | The pseudo-classes a static page can decide |
+| 🚧 | [M2. HTML, past Lexbor](#m2-html-past-lexbor) | Bytes, chunks, parse errors, positions, a depth limit |
+| 🚧 | [M3. Selectors](#m3-selectors-that-match-what-a-page-can-decide) | The pseudo-classes a static page can decide |
 | 📋 | [M4. Every way in](#m4-every-way-in) | C, Python and WebAssembly |
 | 📋 | [M5. Encoding](#m5-encoding) | The WHATWG Encoding Standard |
 | 📋 | [M6. URL](#m6-url) | WHATWG URL |
@@ -47,9 +47,9 @@ flowchart LR
 
 - ✅ [#2](https://github.com/parsec-html/parsec/issues/2) Benchmark Parsec against Lexbor's own C in one process: merged in [#69](https://github.com/parsec-html/parsec/pull/69), results on [Benchmarks](Benchmarks)
 - [#3](https://github.com/parsec-html/parsec/issues/3) Benchmark selector matching against Lexbor
-- [#4](https://github.com/parsec-html/parsec/issues/4) Publish conformance counts from CI
+- ✅ [#4](https://github.com/parsec-html/parsec/issues/4) Publish conformance counts from CI: merged in [#70](https://github.com/parsec-html/parsec/pull/70), described on [Conformance](Conformance#counts-from-ci)
 
-The parser results have replaced the borrowed numbers on [Benchmarks](Benchmarks) and in the README.
+The parser results have replaced the borrowed numbers on [Benchmarks](Benchmarks) and in the README, and every CI run now writes the conformance counts into its summary.
 
 ## M2. HTML, past Lexbor
 
@@ -60,7 +60,7 @@ The parser results have replaced the borrowed numbers on [Benchmarks](Benchmarks
 - [#7](https://github.com/parsec-html/parsec/issues/7) Report parse errors with their spec names, line and column
 - [#8](https://github.com/parsec-html/parsec/issues/8) Source positions on every node and attribute
 - [#9](https://github.com/parsec-html/parsec/issues/9) Pretty-printed and html5lib-format serialization
-- [#10](https://github.com/parsec-html/parsec/issues/10) A depth limit alongside the time budget
+- ✅ [#10](https://github.com/parsec-html/parsec/issues/10) A depth limit alongside the time budget: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
 - [#11](https://github.com/parsec-html/parsec/issues/11) Documents that are Send and Sync, checked at compile time
 - [#12](https://github.com/parsec-html/parsec/issues/12) Node handles that know when their node was removed
 
@@ -69,9 +69,9 @@ The parser results have replaced the borrowed numbers on [Benchmarks](Benchmarks
 [Milestone](https://github.com/parsec-html/parsec/milestone/4). Close the list of pseudo-classes Lexbor parses and never matches, wherever a static document has the answer.
 
 - [#13](https://github.com/parsec-html/parsec/issues/13) Match `:blank` and `:defined`
-- [#14](https://github.com/parsec-html/parsec/issues/14) Match `:lang()` and `:dir()`
+- ✅ [#14](https://github.com/parsec-html/parsec/issues/14) Match `:lang()` and `:dir()`: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
 - [#15](https://github.com/parsec-html/parsec/issues/15) Match the form pseudo-classes Lexbor can't
-- [#16](https://github.com/parsec-html/parsec/issues/16) Match `:target` and `:local-link` given a URL
+- ✅ [#16](https://github.com/parsec-html/parsec/issues/16) Match `:target` and `:local-link` given a URL: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
 - [#17](https://github.com/parsec-html/parsec/issues/17) Namespace prefixes, the column combinator and `:nth-col()`
 - [#18](https://github.com/parsec-html/parsec/issues/18) Lazy queries that stop at the first match (and specificity)
 - [#19](https://github.com/parsec-html/parsec/issues/19) Run the web-platform-tests selector cases that don't need layout

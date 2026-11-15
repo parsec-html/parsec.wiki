@@ -23,10 +23,10 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | Chunked input | Yes | No | [#6](https://github.com/parsec-html/parsec/issues/6) | 📋 |
 | Parse errors | With spec ids, as pointers | No | With names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)) | 📋 |
 | Source positions on nodes | No | No | [#8](https://github.com/parsec-html/parsec/issues/8) | 📋 |
-| Limits on hostile input | None ([lexbor#340](https://github.com/lexbor/lexbor/issues/340)) | Time budget, size cap | Depth limit ([#10](https://github.com/parsec-html/parsec/issues/10)) | ✅ 📋 |
+| Limits on hostile input | None ([lexbor#340](https://github.com/lexbor/lexbor/issues/340)) | Time budget, size cap, depth limit | | ✅ |
 | Thread-safe documents | No ([lexbor#105](https://github.com/lexbor/lexbor/issues/105)) | `Send` and `Sync` today, not yet promised | Promised and checked at compile time ([#11](https://github.com/parsec-html/parsec/issues/11)) | 📋 |
 | Node lifetime | Raw pointers ([lexbor#132](https://github.com/lexbor/lexbor/issues/132)) | Indexes that can't dangle | Indexes that know when their node was removed ([#12](https://github.com/parsec-html/parsec/issues/12)) | 📋 |
-| CSS selectors | Level 4; many pseudo-classes parse and never match | Level 4, including `:scope` | The rest a static page can decide ([M3](https://github.com/parsec-html/parsec/milestone/4)) | ✅ 📋 |
+| CSS selectors | Level 4; many pseudo-classes parse and never match | Level 4, including `:scope`, `:lang()` and `:dir()`, and `:target` and `:local-link` given a URL | The rest a static page can decide ([M3](https://github.com/parsec-html/parsec/milestone/4)) | ✅ 📋 |
 | XPath | No | No | [#31](https://github.com/parsec-html/parsec/issues/31) | 📋 |
 | Encodings | 40 | None | [#25](https://github.com/parsec-html/parsec/issues/25) | 📋 |
 | URL | Yes | No | [#26](https://github.com/parsec-html/parsec/issues/26) | 📋 |
@@ -48,11 +48,11 @@ Parsec today:
 - The tokenizer on its own, through a `Sink` trait ([Tokenizer](Tokenizer)).
 - `innerHTML`, `outerHTML`, a start tag alone, and text ([Serialization](Serialization)).
 - `<select>` selectedness and `<selectedcontent>`.
-- A time budget and a size cap ([Limits and hostile input](Limits-and-hostile-input)).
+- A time budget, a size cap, and a depth limit that flattens the tree as Chromium does ([Limits and hostile input](Limits-and-hostile-input)).
 
-Planned: bytes in with encoding sniffing ([#5](https://github.com/parsec-html/parsec/issues/5)); chunked input that builds exactly the tree whole input does ([#6](https://github.com/parsec-html/parsec/issues/6)); parse errors with spec names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)); source positions on every node and attribute ([#8](https://github.com/parsec-html/parsec/issues/8)), which Lexbor users have asked for ([lexbor#374](https://github.com/lexbor/lexbor/issues/374), [lexbor#388](https://github.com/lexbor/lexbor/issues/388)); pretty-printing and the html5lib serializer format ([#9](https://github.com/parsec-html/parsec/issues/9)); a depth limit ([#10](https://github.com/parsec-html/parsec/issues/10)).
+Planned: bytes in with encoding sniffing ([#5](https://github.com/parsec-html/parsec/issues/5)); chunked input that builds exactly the tree whole input does ([#6](https://github.com/parsec-html/parsec/issues/6)); parse errors with spec names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)); source positions on every node and attribute ([#8](https://github.com/parsec-html/parsec/issues/8)), which Lexbor users have asked for ([lexbor#374](https://github.com/lexbor/lexbor/issues/374), [lexbor#388](https://github.com/lexbor/lexbor/issues/388)); pretty-printing and the html5lib serializer format ([#9](https://github.com/parsec-html/parsec/issues/9)).
 
-On hostile input: Lexbor's own issue [#340](https://github.com/lexbor/lexbor/issues/340) shows inputs of a few hundred kilobytes taking seconds, minutes, or all of a machine's memory, and Lexbor offers no limit. Parsec is linear on the eight inputs in its hostile suite, deeply nested `<div>`s among them, has a time budget for whatever else turns up, and has a depth limit planned.
+On hostile input: Lexbor's own issue [#340](https://github.com/lexbor/lexbor/issues/340) shows inputs of a few hundred kilobytes taking seconds, minutes, or all of a machine's memory, and Lexbor offers no limit. Parsec is linear on the eight inputs in its hostile suite, deeply nested `<div>`s among them, has a time budget for whatever else turns up, and has a depth limit that keeps the tree as shallow as you choose.
 
 ### dom
 
@@ -66,9 +66,9 @@ Planned: documents that are `Send` and `Sync`, checked at compile time ([#11](ht
 
 Lexbor's [selectors module](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.h) matches parsed selectors with `lxb_selectors_find`, `lxb_selectors_find_reverse` and `lxb_selectors_match_node`, with options to include the root and stop at the first match. It has all four combinators plus the column combinator, and `:has()`, `:is()`, `:where()`, `:not()` and `:nth-child(of S)`. A set of pseudo-classes, `:scope` among them, parse and never match ([selectors.c](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1723-L1966)); `:scope` support is an open pull request since December 2024 ([lexbor#257](https://github.com/lexbor/lexbor/pull/257)), and there's an open bug where `~` after `:is()` only checks the next sibling ([lexbor#436](https://github.com/lexbor/lexbor/issues/436)).
 
-Parsec today: Level 4 selectors, `:scope` included, matched as a browser would on a static page, with the full list on [Selectors](Selectors).
+Parsec today: Level 4 selectors, `:scope` included, matched as a browser would on a static page, with the full list on [Selectors](Selectors). `:lang()` and `:dir()` match from the markup, and `:target`, `:target-within` and `:local-link` match once you pass the page's URL to `select_with` or `matches_with`. Lexbor parses all of these and never matches them.
 
-Planned, in milestone [M3](https://github.com/parsec-html/parsec/milestone/4): `:blank` and `:defined` ([#13](https://github.com/parsec-html/parsec/issues/13)); `:lang()` and `:dir()` ([#14](https://github.com/parsec-html/parsec/issues/14)); `:default`, `:indeterminate`, `:valid`, `:invalid`, `:in-range` and `:out-of-range` ([#15](https://github.com/parsec-html/parsec/issues/15)); `:target` and `:local-link` given a URL ([#16](https://github.com/parsec-html/parsec/issues/16)); namespace prefixes, the column combinator and `:nth-col()` ([#17](https://github.com/parsec-html/parsec/issues/17)); lazy queries and specificity ([#18](https://github.com/parsec-html/parsec/issues/18)); the WPT selector tests that don't need layout ([#19](https://github.com/parsec-html/parsec/issues/19)); a benchmark against Lexbor's matcher ([#3](https://github.com/parsec-html/parsec/issues/3)).
+Planned, in milestone [M3](https://github.com/parsec-html/parsec/milestone/4): `:blank` and `:defined` ([#13](https://github.com/parsec-html/parsec/issues/13)); `:default`, `:indeterminate`, `:valid`, `:invalid`, `:in-range` and `:out-of-range` ([#15](https://github.com/parsec-html/parsec/issues/15)); namespace prefixes, the column combinator and `:nth-col()` ([#17](https://github.com/parsec-html/parsec/issues/17)); lazy queries and specificity ([#18](https://github.com/parsec-html/parsec/issues/18)); the WPT selector tests that don't need layout ([#19](https://github.com/parsec-html/parsec/issues/19)); a benchmark against Lexbor's matcher ([#3](https://github.com/parsec-html/parsec/issues/3)).
 
 ### css and style
 

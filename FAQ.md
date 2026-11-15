@@ -15,7 +15,7 @@ Short answers to what people ask first about Parsec, each pointing at the page w
 - [Why doesn't `.Foo` match `class="foo"`?](#why-doesnt-foo-match-classfoo)
 - [Why doesn't `[href]` find SVG's `xlink:href`?](#why-doesnt-href-find-svgs-xlinkhref)
 - [Why can't my selector see what's inside a `<template>`?](#why-cant-my-selector-see-whats-inside-a-)
-- [Why is `:lang()` (or `:valid`, or `::before`) an error?](#why-is-lang-or-valid-or-before-an-error)
+- [Why is `:blank` (or `::before`) an error?](#why-is-blank-or-before-an-error)
 - [How do I read one attribute?](#how-do-i-read-one-attribute)
 - [How do I set `innerHTML`?](#how-do-i-set-innerhtml)
 - [What happens to a node I remove?](#what-happens-to-a-node-i-remove)
@@ -48,7 +48,7 @@ On real pages, yes. Against Lexbor 3.0.1's own C in one process, Parsec is 1.5 t
 
 ## How correct is it?
 
-It passes all 7,045 html5lib tokenizer runs it can be given and all 3,898 runs of the WPT tree-construction cases that don't need JavaScript. [Conformance](Conformance) says exactly what's counted and skipped.
+It passes all 7,042 html5lib tokenizer runs it can be given and all 3,898 runs of the WPT tree-construction cases that don't need JavaScript. [Conformance](Conformance) says exactly what's counted and skipped.
 
 ## Does it run JavaScript?
 
@@ -78,7 +78,7 @@ Because `xlink:href` is in the XLink namespace and `[href]` means no namespace, 
 
 The HTML Standard keeps [template contents](Glossary#template-contents) out of the tree, and Parsec follows it. Run the selector on `doc.template_contents(id)`, or call `doc.adopt_template_contents()` once to move all contents into the tree, as lxml and Beautiful Soup show them. See [The document tree](The-document-tree#template-contents).
 
-## Why is `:lang()` (or `:valid`, or `::before`) an error?
+## Why is `:blank` (or `::before`) an error?
 
 Parsec refuses selectors it doesn't match yet, rather than parse them and silently match nothing. Each missing pseudo-class has an issue; pseudo-elements select parts of elements, not elements, so `select` can't return them. [Selectors](Selectors#whats-refused) has the list.
 

@@ -270,7 +270,9 @@ Most selectors match the same in both. The differences you're likely to meet, al
 
 - `:scope` matches the element you query from in Parsec. Lexbor parses it and never matches it ([lexbor#257](https://github.com/lexbor/lexbor/pull/257)).
 - `:hover`, `:active` and `:focus` never match in Parsec. Lexbor matches them on elements that have an attribute of the same name ([selectors.c](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1851)).
-- Selectors Lexbor parses but never matches, such as `:lang()`, `:dir()`, `:valid` and pseudo-elements, are errors in Parsec until they're implemented, so a query can't quietly find nothing.
+- `:lang()` and `:dir()` match in Parsec, from `lang`, `xml:lang` and `dir` in the markup. Lexbor parses them and never matches them.
+- `:target` and `:local-link` match in Parsec once you give the page's URL: `select_with(&doc, scope, &MatchOptions { url: Some(url) })`. Without one they match nothing, as in Lexbor.
+- Selectors Lexbor parses but never matches, such as `:valid` and pseudo-elements, are errors in Parsec until they're implemented, so a query can't quietly find nothing.
 - `:lexbor-contains()` is Lexbor's own and Parsec refuses it. Filter on `doc.text(id)` instead.
 - `[href]` means an `href` in no namespace, as in a browser; use `[*|href]` to include SVG's `xlink:href`.
 - `select` never includes the node you run it on. If you used Lexbor's option to match the root too, test the root with `matches` as well.

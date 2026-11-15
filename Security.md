@@ -31,7 +31,7 @@ For any input across those boundaries:
 
 - **No memory unsafety.** No out-of-bounds read or write, no use after free, no data race.
 - **No unbounded time** where you ask for a bound. `parse_with` with a budget returns `ParseError::Timeout` instead of running on.
-- **No crash from depth.** The page decides how deep the tree is, never how deep Parsec's call stack goes.
+- **No crash from depth.** The page decides how deep the tree is (up to `Options::max_depth`, if you set one), never how deep Parsec's call stack goes.
 - **No panic on malformed input.** Every string parses to a tree, as the HTML Standard requires. The panics that remain are documented ones on calls the program makes (oversize input to `parse`), and `parse_with` is the form that returns an error instead.
 
 ## How each weakness is countered
@@ -66,7 +66,7 @@ On top of the design, three checks keep looking for what the design missed:
 Honest gaps, each with its issue:
 
 - A recorded, dated security review of the parser against this case: [#58](https://github.com/parsec-html/parsec/issues/58).
-- Linear time proven for every input, rather than for the patterns tested so far. Until then, set a budget: [#10](https://github.com/parsec-html/parsec/issues/10) adds a depth limit too.
+- Linear time proven for every input, rather than for the patterns tested so far. Until then, set a budget. A depth limit (`Options::max_depth`) keeps the tree shallow, but it doesn't bound the time, since the parse runs the same steps ([Limits and hostile input](Limits-and-hostile-input#a-depth-limit)).
 - Run-time assertions inside the parser for fuzzing to trip: [#52](https://github.com/parsec-html/parsec/issues/52).
 - Signed releases, once there are releases: [#57](https://github.com/parsec-html/parsec/issues/57).
 

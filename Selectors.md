@@ -1,8 +1,8 @@
 Parsec's selector engine lives in `parsec::css` (`crates/parsec/src/css.rs`). It parses selectors from [Selectors Level 4](https://www.w3.org/TR/selectors-4/) once, into a `SelectorList`, and matches them right to left against a document.
 
-On this page: [The API](#the-api) · [Syntax](#syntax) · [Simple selectors](#simple-selectors) · [Attribute selectors](#attribute-selectors) · [Logical pseudo-classes](#logical-pseudo-classes) · [Tree-structural pseudo-classes](#tree-structural-pseudo-classes) · [Link, form and editing pseudo-classes](#link-form-and-editing-pseudo-classes) · [Parsed, but never match](#parsed-but-never-match) · [What's refused](#whats-refused) · [XML elements](#xml-elements) · [The nesting limit](#the-nesting-limit) · [Cost](#cost)
+On this page: [The API](#the-api) · [Syntax](#syntax) · [Simple selectors](#simple-selectors) · [Attribute selectors](#attribute-selectors) · [Logical pseudo-classes](#logical-pseudo-classes) · [Tree-structural pseudo-classes](#tree-structural-pseudo-classes) · [Link, form and editing pseudo-classes](#link-form-and-editing-pseudo-classes) · [Language and direction](#language-and-direction) · [Given the page's URL](#given-the-pages-url) · [Parsed, but never match](#parsed-but-never-match) · [What's refused](#whats-refused) · [XML elements](#xml-elements) · [The nesting limit](#the-nesting-limit) · [Cost](#cost)
 
-The rule for what matches is simple to state: what a browser would match on the same page if nobody were looking at it. No pointer is hovering, nothing has focus, no link has been visited, and there's no URL. Everything a static page can decide from its markup should match; what it can't decide never matches. Where Parsec doesn't match something it could, that's a gap with an issue, listed below.
+The rule for what matches is simple to state: what a browser would match on the same page if nobody were looking at it. No pointer is hovering, nothing has focus, no link has been visited, and there's no URL unless you pass one. Everything a static page can decide from its markup should match; what it can't decide never matches. Where Parsec doesn't match something it could, that's a gap with an issue, listed below.
 
 This page lists every selector Parsec parses, from the parser and from `crates/parsec/tests/css.rs`, and puts Lexbor's behaviour beside it, read from Lexbor's [`selectors.c`](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1723-L1966) at commit `145872a`.
 
@@ -42,6 +42,20 @@ pub fn matches(&self, doc: &Document, el: NodeId, scope: Option<NodeId>) -> bool
 
 Whether `el` matches, with `scope` as `:scope`. `None` makes `:scope` the root element. It's `false` for anything that isn't an element.
 
+### `select_with`, `matches_with` and `MatchOptions`
+
+```text
+pub fn select_with(&self, doc: &Document, scope: NodeId, options: &MatchOptions<'_>) -> Vec<NodeId>
+pub fn matches_with(&self, doc: &Document, el: NodeId, scope: Option<NodeId>, options: &MatchOptions<'_>) -> bool
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct MatchOptions<'a> {
+    pub url: Option<&'a str>,
+}
+```
+
+`select` and `matches` with what the document can't tell you on its own. Today that's one thing: `url`, the page's address, which `:target`, `:target-within` and `:local-link` need ([Given the page's URL](#given-the-pages-url)). `MatchOptions::default()` has no URL, and then `select_with` and `matches_with` give exactly what `select` and `matches` do.
+
 ### `SelectorError`
 
 ```text
@@ -51,7 +65,7 @@ pub struct SelectorError {
 }
 ```
 
-Why a selector didn't parse, in words: `"pseudo-elements can't be selected"`, `":lang() isn't supported"`, `"an attribute selector without its ]"`. It implements `Display` (the reason) and `std::error::Error`. The wording is for people; don't match on it.
+Why a selector didn't parse, in words: `"pseudo-elements can't be selected"`, `":nope isn't supported"`, `"an attribute selector without its ]"`. It implements `Display` (the reason) and `std::error::Error`. The wording is for people; don't match on it.
 
 ```rust
 use parsec::css::SelectorList;
@@ -285,6 +299,79 @@ assert_eq!(names("input:read-only"), ["off", "box", "ro"]);
 assert_eq!(SelectorList::parse(":placeholder-shown").unwrap().select(&doc, doc.root()).len(), 1);
 ```
 
+## Language and direction
+
+| Selector | Matches | Lexbor |
+|---|---|---|
+| `:lang(range, ...)` | Elements whose language matches any of the ranges. The language is the nearest `xml:lang` or `lang` on the element or an ancestor, `xml:lang` first when one element has both. Ranges match by RFC 4647's extended filtering, as Selectors 4 says, without case: `de` matches `de-CH`, `de-CH` matches `de-Latn-CH`, and a quoted `'*-CH'` matches any tag with the region `CH`. A missing subtag matches anything, but never past a one-letter one, so `de-CH` doesn't match `de-x-CH`. `:lang()` with no range is an error. | Parsed, never matches |
+| `:dir(ltr)`, `:dir(rtl)` | Elements whose direction is left to right, or right to left, by the HTML Standard's rules as far as the markup decides them. Anything other than `ltr` or `rtl` is an error. | Parsed, never matches |
+
+How `:dir()` works out an element's direction:
+
+- `dir="ltr"` and `dir="rtl"`, in any case, decide it. Any other value is ignored, and so is `dir` on an SVG or MathML element.
+- With no `dir` of its own, an element takes its parent's direction. At the top, it's left to right.
+- `dir="auto"`, and a `<bdi>` without a valid `dir`, take the direction of the first strong character in their text. Text inside a `<bdi>`, `<script>`, `<style>` or `<textarea>`, or inside an element with its own valid `dir`, is left out. No strong character means left to right.
+- On a `<textarea>`, `dir="auto"` reads its text. On an `<input>` of type `text`, `search`, `tel`, `url` or `email` (or no type), it reads the `value` attribute. Any other `<input>` is left to right.
+
+> [!NOTE]
+> "Strong" is an approximation of Unicode's bidirectional classes: a letter in the Hebrew, Arabic, Syriac, Thaana and other right-to-left blocks is right to left, any other letter is left to right, and digits and punctuation don't count. That's right for ordinary text in those scripts. A script it gets wrong is a bug worth reporting.
+
+```rust
+use parsec::css::SelectorList;
+
+let doc = parsec::parse(
+    r#"<div lang="de-CH"><p id=a>Grüezi</p></div><p id=b lang="en-GB">Hello</p>
+       <div dir="rtl"><span id=c>שלום</span></div>
+       <p id=d dir="auto">123 مرحبا</p><p id=e dir="auto">123</p>"#,
+    false,
+);
+let ids = |css: &str| -> Vec<String> {
+    SelectorList::parse(css).unwrap().select(&doc, doc.root()).into_iter()
+        .filter_map(|n| doc.attrs(n).find(|a| a.1 == "id").map(|a| a.2.to_string()))
+        .collect()
+};
+assert_eq!(ids(":lang(de)"), ["a"]);
+assert_eq!(ids(":lang(en, fr)"), ["b"]);
+assert_eq!(ids("p:lang('*-CH')"), ["a"]);
+assert_eq!(ids(":dir(rtl)"), ["c", "d"]);    // the div matches too, but has no id
+assert_eq!(ids("p:dir(ltr)"), ["a", "b", "e"]);
+```
+
+## Given the page's URL
+
+A page doesn't know its own address, so these need you to tell them. Pass it in [`MatchOptions`](#select_with-matches_with-and-matchoptions) to `select_with` or `matches_with`. Without a URL, or with one that doesn't parse, they match nothing, which is what `select` and `matches` give.
+
+| Selector | Matches, given a URL | Lexbor |
+|---|---|---|
+| `:target` | The element the URL's fragment points at, as the HTML Standard finds it: the first element whose `id` is the fragment, else the first `<a>` whose `name` is; tried as written, then percent-decoded, so `#caf%C3%A9` finds `id="café"`. The comparison keeps case. An empty fragment, or one that names nothing, gives no target. | Never matches |
+| `:target-within` | The target and every element it's inside. | Never matches |
+| `:local-link` | `<a>` and `<area>` whose `href` points at the page itself: resolved against the URL (or the first `<base href>`), it's the same URL apart from the fragment. The query string counts. | Never matches |
+
+```rust
+use parsec::css::{MatchOptions, SelectorList};
+
+let doc = parsec::parse(
+    r##"<nav><a href="#prices">Prices</a><a href="/shop/list?page=2">Next</a><a href="https://x.example/">Elsewhere</a></nav>
+       <section id="prices"><h2>Prices</h2></section>"##,
+    false,
+);
+let at = MatchOptions { url: Some("https://shop.example/shop/list?page=2#prices") };
+
+let target = SelectorList::parse(":target").unwrap();
+let found = target.select_with(&doc, doc.root(), &at);
+assert_eq!(doc.lower_name(found[0]), Some("section"));
+
+let local = SelectorList::parse(":local-link").unwrap();
+assert_eq!(local.select_with(&doc, doc.root(), &at).len(), 2);
+
+// Without the URL there's nothing to compare with.
+assert!(target.select(&doc, doc.root()).is_empty());
+assert!(!target.matches(&doc, found[0], None));
+assert!(target.matches_with(&doc, found[0], None, &at));
+```
+
+The URL is parsed with the `url` crate for now. Parsec's own WHATWG URL parser will take its place when it lands ([#26](https://github.com/parsec-html/parsec/issues/26)).
+
 ## Parsed, but never match
 
 These parse, so a stylesheet's selectors don't fail on them, and always give `false`. Each one is about a state a page nobody's using can't be in.
@@ -294,8 +381,6 @@ These parse, so a stylesheet's selectors don't fail on them, and always give `fa
 | `:hover`, `:active`, `:focus` | Nothing is hovered, pressed or focused. | Matches elements that have an attribute of the same name: [`active`](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1723), [`focus`](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1834), [`hover`](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1851) |
 | `:focus-visible`, `:focus-within` | Nothing has focus. | Never matches |
 | `:visited` | Nothing has been visited. | Never matches |
-| `:target`, `:target-within` | There's no URL, so no fragment to target. Matching given a URL is planned ([#16](https://github.com/parsec-html/parsec/issues/16)). | Never matches |
-| `:local-link` | There's no document URL to compare links with. Planned with a URL ([#16](https://github.com/parsec-html/parsec/issues/16)). | Never matches |
 | `:user-valid`, `:user-invalid` | They depend on the user having interacted with the control. | `:user-invalid` never matches |
 
 ## What's refused
@@ -313,7 +398,6 @@ Everything not listed above is an error from `SelectorList::parse`. Some of thes
 | Pseudo-elements: `::before`, `::text`, `::attr()`, `::slotted()` and every other `::x` | Refused; selectors find elements, not parts of them. | Parsed, never matches |
 | Legacy single-colon pseudo-elements: `:before`, `:after`, `:first-line`, `:first-letter` | Refused as unknown pseudo-classes. | Not checked |
 | `:blank`, `:defined` | Planned, [#13](https://github.com/parsec-html/parsec/issues/13). | `:blank` matches elements Lexbor counts as empty ([selectors.c](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1740)); `:defined` not checked |
-| `:lang()`, `:dir()` | Planned, [#14](https://github.com/parsec-html/parsec/issues/14). | Parsed, never matches |
 | `:default`, `:indeterminate`, `:valid`, `:invalid`, `:in-range`, `:out-of-range` | Planned, [#15](https://github.com/parsec-html/parsec/issues/15). | Parsed, never matches |
 | `:nth-col()`, `:nth-last-col()`, the column combinator `\|\|`, namespace prefixes such as `svg\|rect` | Planned, [#17](https://github.com/parsec-html/parsec/issues/17). | `\|\|` and the column pseudo-classes parsed, never match |
 | `:current`, `:past`, `:future`, `:fullscreen`, `:host`, `:open`, `:modal`, `:popover-open` and other pseudo-classes not on this page | Refused. | `:current`, `:past`, `:future`, `:fullscreen` parsed, never match |
@@ -327,10 +411,10 @@ Lexbor's column is from its matcher, [selectors.c](https://github.com/lexbor/lex
 ```rust
 use parsec::css::SelectorList;
 
-for bad in ["", "a,", "a::before", ":before", "svg|rect", "a || b", ":lang(en)", ":nope", "[a!=b]", "[a=b x]"] {
+for bad in ["", "a,", "a::before", ":before", "svg|rect", "a || b", ":dir(up)", ":nope", "[a!=b]", "[a=b x]"] {
     assert!(SelectorList::parse(bad).is_err(), "{bad:?} parsed");
 }
-for never in [":hover", ":visited", ":target", ":focus-within"] {
+for never in [":hover", ":visited", ":focus-within", ":user-invalid"] {
     let doc = parsec::parse("<a href=x>x</a>", false);
     assert!(SelectorList::parse(never).unwrap().select(&doc, doc.root()).is_empty());
 }
@@ -365,6 +449,8 @@ Matching runs right to left: for each element, the rightmost compound first, the
 - A descendant combinator tries each ancestor in turn, and long chains such as `div div div p` on a deep page retry the same ancestors; there's no caching between attempts.
 - `:has()` searches the subtree (or the following siblings and their subtrees) of every element it's tested on.
 - An attribute selector reads every attribute of every element it's tested on.
+- With a URL, `select_with` and `matches_with` first parse it and walk the document once to find the target and any `<base>`. That's once per call: for many elements, one `select_with` costs less than `matches_with` on each.
+- `:dir()` walks up to the nearest `dir`, and `dir="auto"` reads text until the first strong character.
 
 Netweir's own measurements found `[class]` and long descendant chains the slowest against Lexbor. A selector benchmark in this repository is planned ([#3](https://github.com/parsec-html/parsec/issues/3)); [Benchmarks](Benchmarks) has what's been measured so far.
 

@@ -1,28 +1,28 @@
 Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer tests and the tree-construction tests now kept in web-platform-tests. Both run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
 
-On this page: [The results](#the-results) · [Running them](#running-them) · [Other tests](#other-tests) · [Coverage](#coverage) · [What isn't run yet](#what-isnt-run-yet) · [Next to Lexbor](#next-to-lexbor)
+On this page: [The results](#the-results) · [Counts from CI](#counts-from-ci) · [Running them](#running-them) · [Other tests](#other-tests) · [Coverage](#coverage) · [What isn't run yet](#what-isnt-run-yet) · [Next to Lexbor](#next-to-lexbor)
 
-Every number on this page is what the test runners print, on `main`.
+Every number on this page is what the test runners print, on `main`. CI writes the same counts into every run's summary, so you can check them against the latest run ([Counts from CI](#counts-from-ci)).
 
 ## The results
 
 | Suite | Data | Passed | Failed | Skipped |
 |---|---|---|---|---|
-| html5lib tokenizer | `crates/parsec/tests/html5lib-tests/tokenizer`, html5lib-tests at commit [`c777c40`](https://github.com/html5lib/html5lib-tests/commit/c777c408b61078ea2eb4acefc2535f54dbc8b28a) | 7,045 | 0 | 4 |
+| html5lib tokenizer | `crates/parsec/tests/html5lib-tests/tokenizer`, html5lib-tests at commit [`c5495c5`](https://github.com/html5lib/html5lib-tests/commit/c5495c539ca8a79c3c5107f5f14010bcff9a35d5) | 7,042 | 0 | 4 |
 | WPT tree construction | `crates/parsec/tests/tree-construction`, web-platform-tests at commit [`c119765`](https://github.com/web-platform-tests/wpt/tree/c1197659b972f88d77bbf77acdb0a65d6f38c83f/html/syntax/parsing/resources) | 3,898 | 0 | 6 |
 
 The runners print exactly this:
 
 ```text
-tokenizer: 7045 passed, 0 failed, 4 skipped (lone surrogates)
+tokenizer: 7042 passed, 0 failed, 4 skipped (lone surrogates)
 tree construction: 3898 passed, 0 failed, 6 skipped (need JavaScript)
 ```
 
 What those counts count is worth spelling out, because it differs between the two.
 
-### Tokenizer: 7,045 runs
+### Tokenizer: 7,042 runs
 
-The suite has 14 `.test` files holding 6,823 tests. A test can list several initial states (data, PLAINTEXT, [RCDATA](Glossary#text-modes), [RAWTEXT](Glossary#text-modes), script data, [CDATA section](Glossary#cdata-section)), and the runner runs it once per state, which makes 7,049 runs. 7,045 pass. The other 4 are skipped: they're `doubleEscaped` tests whose input contains a lone surrogate, which a Rust `&str` can't hold, so there's no way to give them to Parsec.
+The suite has 14 `.test` files holding 6,820 tests. A test can list several initial states (data, PLAINTEXT, [RCDATA](Glossary#text-modes), [RAWTEXT](Glossary#text-modes), script data, [CDATA section](Glossary#cdata-section)), and the runner runs it once per state, which makes 7,046 runs. 7,042 pass. The other 4 are skipped: they're `doubleEscaped` tests whose input contains a lone surrogate, which a Rust `&str` can't hold, so there's no way to give them to Parsec.
 
 The runner (`crates/parsec/tests/tokenizer.rs`) preprocesses each input, sets the initial state and `lastStartTag` where the test gives them, collects tokens through a `Sink`, merges adjacent character tokens as the suite's README says, and compares with the expected output. It doesn't check the `errors` field: the tokenizer recovers from parse errors as the spec says but doesn't report them yet ([#7](https://github.com/parsec-html/parsec/issues/7)).
 
@@ -42,6 +42,51 @@ That's 3,898 runs, all passing. Put the other way: of 1,973 cases, the 1,967 a p
 The 6 skipped cases are in `scripted_adoption01.dat`, `scripted_ark.dat`, `scripted_foster01.dat` and `scripted_webkit01.dat`, and they run script during the parse (`document.write`, DOM calls), which needs a JavaScript engine. Parsec doesn't run scripts.
 
 The runner (`crates/parsec/tests/tree.rs`) parses each case with `parse` or, for fragment cases, `parse_fragment` with the given context (`svg x` and `math x` become `Ns::Svg` and `Ns::MathMl`). It writes the tree in the suite's `| <tag>` format, with attributes sorted, [template contents](Glossary#template-contents) under `content`, and namespaced attributes as `xlink href`, and compares that with `#document`. The `#errors` and `#new-errors` sections aren't checked, for the same reason as above.
+
+## Counts from CI
+
+You don't have to take this page's word for the numbers. With `CONFORMANCE_DIR` set, the tokenizer and tree-construction runners each write their counts to `<suite>.json` in that directory, and CI sets it on every run.
+
+Each file holds one suite. This is the tokenizer's, from CI:
+
+```json
+{
+  "failed": 0,
+  "passed": 7042,
+  "skipped": 4,
+  "skipped_because": "lone surrogates, which a Rust string can't hold",
+  "suite": "html5lib-tokenizer",
+  "test_data_commit": "c5495c539ca8a79c3c5107f5f14010bcff9a35d5"
+}
+```
+
+| Field | What it is |
+|---|---|
+| `suite` | `html5lib-tokenizer` or `html5lib-tree-construction`, which is also the file's name. |
+| `passed`, `failed`, `skipped` | The counts the runner prints. |
+| `skipped_because` | Why the skipped ones can't run here, in words. |
+| `test_data_commit` | Which version of the suite ran: the `COMMIT` file beside the test data if there is one, else the commit checked out there, else `unknown`. |
+
+In CI, the test job runs `cargo test --workspace` with `CONFORMANCE_DIR` set. On Linux, two more steps follow, and both run even when a suite fails:
+
+- The `Conformance summary` step turns the files into a table on the run's summary page: suite, passed, failed, skipped with the reason, and the first 12 characters of the test data's commit.
+- The upload step keeps the files as the run's `conformance` artifact. It fails if there are none, so a runner that stops writing them shows up.
+
+To find them, open a run of the `ci` workflow from the [Actions tab](https://github.com/parsec-html/parsec/actions/workflows/ci.yml). The table is on the summary, and the artifact is at the bottom of the same page.
+
+To get the same files locally:
+
+```sh
+CONFORMANCE_DIR=out cargo test
+cat out/*.json
+```
+
+A relative `CONFORMANCE_DIR` is read from where each test runs, which for Cargo is the crate's directory, so `out` lands in `crates/parsec/out`. Give an absolute path to put it anywhere else.
+
+> [!NOTE]
+> With `TREE_TEST` set, the tree-construction runner runs only some files, so it doesn't write `html5lib-tree-construction.json`: a partial count would look like a regression.
+
+Conformance counts from CI arrived in [#70](https://github.com/parsec-html/parsec/pull/70), for [#4](https://github.com/parsec-html/parsec/issues/4).
 
 ## Running them
 
@@ -85,8 +130,8 @@ It replaces the directory with that commit's `html/syntax/parsing/resources/*.da
 
 ## Other tests
 
-- `crates/parsec/tests/css.rs`: 12 tests for the selector engine, covering every feature in [Selectors](Selectors), the selectors that must be refused, and the nesting limit.
-- 27 unit tests inside `crates/parsec/src`: the budget, linear memory on a known hostile input, serialization on a small stack, edits that keep strings in place, the tokenizer's fast path against its state machine, and more.
+- `crates/parsec/tests/css.rs`: 24 tests for the selector engine, covering every feature in [Selectors](Selectors), the selectors that must be refused, and the nesting limit.
+- 49 unit tests inside `crates/parsec/src`: the budget, the depth limit, linear memory on a known hostile input, serialization on a small stack, edits that keep strings in place, the tokenizer's fast path against its state machine, and more.
 
 ## Coverage
 
@@ -118,8 +163,6 @@ Coverage in CI was added by [@foothillsdigital](https://github.com/foothillsdigi
 | Parse errors in both suites | Errors aren't reported yet. | [#7](https://github.com/parsec-html/parsec/issues/7) |
 | WPT `css/selectors` | No runner yet. | [#19](https://github.com/parsec-html/parsec/issues/19) |
 | WPT encoding, URL; `css-parsing-tests` | Those modules don't exist yet. | [#25](https://github.com/parsec-html/parsec/issues/25), [#26](https://github.com/parsec-html/parsec/issues/26), [#28](https://github.com/parsec-html/parsec/issues/28) |
-
-Publishing these counts from CI as a JSON summary, so this page can be generated rather than written, is planned in [#4](https://github.com/parsec-html/parsec/issues/4).
 
 ## Next to Lexbor
 

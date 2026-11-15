@@ -38,6 +38,7 @@ pub fn parse_with(html: &str, options: Options) -> Result<Document, ParseError>
 pub struct Options {
     pub scripting: bool,
     pub budget: Option<std::time::Duration>,
+    pub max_depth: Option<usize>,
 }
 ```
 
@@ -45,6 +46,7 @@ pub struct Options {
 
 - `Options::scripting` is the same flag `parse` takes. Default: `false`.
 - `Options::budget` is how long the parse may take. Default: `None`, no limit. A budget so large that adding it to the start time overflows the clock (`Duration::MAX`, say) also means no limit.
+- `Options::max_depth` is how deep the tree may grow. Past it, a new node goes beside the current element instead of inside it, as Chromium does at 512. Default: `None`, no limit. [Limits and hostile input](Limits-and-hostile-input#a-depth-limit) has the details.
 
 Here's every way a call can end:
 

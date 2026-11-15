@@ -1,6 +1,6 @@
-If you parse pages you didn't write, some of them will be built to hurt you, and some will hurt you by accident. This page covers the two limits Parsec gives you, which inputs it handles in linear time and why, and where it doesn't yet.
+If you parse pages you didn't write, some of them will be built to hurt you, and some will hurt you by accident. This page covers the three limits Parsec gives you, which inputs it handles in linear time and why, and where it doesn't yet.
 
-On this page: [The problem](#the-problem) · [The two limits](#the-two-limits) · [Inputs that stay linear](#inputs-that-stay-linear) · [Why those stay linear](#why-those-stay-linear) · [Where it isn't linear yet](#where-it-isnt-linear-yet) · [Fuzzing](#fuzzing)
+On this page: [The problem](#the-problem) · [The three limits](#the-three-limits) · [Inputs that stay linear](#inputs-that-stay-linear) · [Why those stay linear](#why-those-stay-linear) · [Where it isn't linear yet](#where-it-isnt-linear-yet) · [Fuzzing](#fuzzing)
 
 ## The problem
 
@@ -14,7 +14,7 @@ which is quadratic: double $n$ and the time goes up four times. If each tag cost
 
 Lexbor shows what that looks like. In [lexbor#340](https://github.com/lexbor/lexbor/issues/340), `<b>`×n `<i>`×n `x</b>`×n takes 29 seconds at n = 4,000 (82 KB), and at n = 10,000 (208 KB) it ran a 32 GB machine out of memory after about ten minutes; 40,000 nested `<div>`s (200 KB) take 1.7 seconds, from an unbounded walk in `lxb_html_tree_element_in_scope()`. The same thread notes that Gumbo caps nesting at 400 and that Chromium caps it too. Lexbor has no limit option of any kind.
 
-## The two limits
+## The three limits
 
 ### A time budget
 
@@ -58,7 +58,33 @@ fn main() {
 
 `MAX_INPUT` is 536,870,912 bytes (512 MiB). Over that, `parse_with` returns `ParseError::TooLarge` and `parse` and `parse_fragment` panic. It exists because strings are stored as 32-bit offsets with flag bits on top ([Architecture](Architecture#spans-into-the-source)), not as a memory policy. If you want a smaller cap, check `html.len()` yourself before parsing.
 
-There's no memory limit and no depth limit. Memory grows with the input: the document reserves space in proportion to the input's length up front (about one node per 24 bytes, plus buffers), then grows as needed. A depth limit that behaves as Chromium's does, adding elements past the limit as siblings instead of children, is planned in [#10](https://github.com/parsec-html/parsec/issues/10).
+There's no memory limit. Memory grows with the input: the document reserves space in proportion to the input's length up front (about one node per 24 bytes, plus buffers), then grows as needed.
+
+### A depth limit
+
+`Options::max_depth` caps how deep the tree gets. Once more than `max_depth` elements are open, counting `<html>`, the next node goes beside the current element instead of inside it. That's the rule Chromium follows at a depth of 512 (its `AttachLater`).
+
+Only where nodes go changes. The parse itself carries on exactly as before: the [stack of open elements](Glossary#stack-of-open-elements) is untouched, end tags close what they always closed, and every element and every piece of text is still in the document, just flatter. Two places keep their own rules: [foster-parented](Glossary#foster-parenting) content still goes before its table, and a template's contents still go into [its contents](Glossary#template-contents).
+
+```rust
+use parsec::{Options, parse_with};
+
+let html = "<div><div><div><p>x</p></div></div></div>";
+let options = Options { max_depth: Some(4), ..Options::default() };
+let doc = parse_with(html, options).unwrap();
+
+// <html>, <body> and two <div>s are open, so the third <div> is the last
+// to go inside. The <p> and its text go beside it.
+assert_eq!(
+    doc.inner_html(doc.root()),
+    "<html><head></head><body><div><div><div></div><p></p>x</div></div></body></html>"
+);
+```
+
+The default is `None`, no limit, which builds the tree the HTML Standard describes. Set one when your own code walks the tree recursively, so a page can't decide how deep that recursion goes. It works the same way in `parse_fragment_with`.
+
+> [!TIP]
+> Not sure what to pick? `Some(512)` is Chromium's limit.
 
 ## Inputs that stay linear
 
@@ -104,9 +130,9 @@ And outside the tree builder:
 
 ## Where it isn't linear yet
 
-Not every input is. Some patterns still make the tree builder walk the stack of open elements, or an element's ancestors, for every tag, as the spec describes those steps: certain kinds of end tags under very deep nesting are the main ones. On those, time grows with depth multiplied by the number of tags, as it does in Lexbor and in any parser that follows the algorithm step by step without a depth limit.
+Not every input is. Some patterns still make the tree builder walk the stack of open elements, or an element's ancestors, for every tag, as the spec describes those steps: certain kinds of end tags under very deep nesting are the main ones. On those, time grows with depth multiplied by the number of tags, as it does in Lexbor and in any parser that follows the algorithm step by step.
 
-Two things protect you today: the time budget, which turns a slow page into an error, and the size cap. The depth limit in [#10](https://github.com/parsec-html/parsec/issues/10) is the planned fix, and new inputs that turn out slow go into `hostile.rs` with the fix that makes them linear.
+The time budget is what protects you there: it turns a slow page into an error, and the size cap bounds how long the input can be. The depth limit keeps the tree shallow, but it doesn't make those walks shorter, because the stack of open elements is as deep as it would be without it. New inputs that turn out slow go into `hostile.rs` with the fix that makes them linear.
 
 > [!CAUTION]
 > Found an input that's slow? Please report it privately, as [SECURITY.md](https://github.com/parsec-html/parsec/blob/main/SECURITY.md) describes, rather than in a public issue.
@@ -117,6 +143,6 @@ A fuzz target (`crates/parsec/fuzz/fuzz_targets/parse.rs`) parses arbitrary byte
 
 ## See also
 
-- [Parsing](Parsing#parse_with-and-options), for `parse_with` and its options.
+- [Parsing](Parsing#parse_with-and-options), for `parse_with` and its options, `max_depth` among them.
 - [Architecture](Architecture#the-tree-builder), for where the extra state lives.
 - [Thread safety and memory safety](Thread-safety-and-memory-safety#panics), for the panics you can cause.
