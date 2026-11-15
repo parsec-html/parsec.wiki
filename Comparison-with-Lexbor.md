@@ -126,7 +126,7 @@ Parsec is Rust with one `unsafe` block, and its nodes are indexes, so a stale ha
 
 ## Speed
 
-Not measured parser against parser yet. [Benchmarks](Benchmarks) has the one published number, which includes Python, and the plan for an in-process comparison with Lexbor's C ([#2](https://github.com/parsec-html/parsec/issues/2)).
+Measured in one process against Lexbor 3.0.1's own C, on 13 real pages: Parsec parses 370 MB a second to Lexbor's 242, is ahead on every page by 1.4 to 2.7 times, and holds less memory on each. Two of the eight hostile inputs are faster in Lexbor, by 1.8 and 1.2 times ([#68](https://github.com/parsec-html/parsec/issues/68)); one, 80,000 unclosed `<div>`s, takes Lexbor 5.2 seconds and Parsec 3 ms. [Benchmarks](Benchmarks) has the method and every number.
 
 ## Sources
 

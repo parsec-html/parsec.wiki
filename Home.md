@@ -82,7 +82,7 @@ How it works
 - [Limits and hostile input](Limits-and-hostile-input): the budget, the size cap, and which inputs stay linear.
 - [Thread safety and memory safety](Thread-safety-and-memory-safety)
 - [Conformance](Conformance): the suites, the counts, what's skipped and why.
-- [Benchmarks](Benchmarks): what's been measured so far, and what hasn't.
+- [Benchmarks](Benchmarks): Parsec against Lexbor's C and html5ever, page by page, with the method.
 
 Coming from Lexbor
 - [Comparison with Lexbor](Comparison-with-Lexbor)

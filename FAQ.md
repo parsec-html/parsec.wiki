@@ -44,7 +44,7 @@ Neither. It's its own parser, written in Rust from the HTML Standard. It's devel
 
 ## Is it faster than Lexbor?
 
-Not measured parser against parser yet; that's [#2](https://github.com/parsec-html/parsec/issues/2). The one published number is end-to-end from Python, Netweir against selectolax, and it includes the queries and Python itself. [Benchmarks](Benchmarks) has it with its caveats.
+On real pages, yes. Against Lexbor 3.0.1's own C in one process, Parsec is 1.5 times as fast across 13 real pages and ahead on every one of them, with less memory. Two of the eight hostile inputs still go Lexbor's way ([#68](https://github.com/parsec-html/parsec/issues/68)). [Benchmarks](Benchmarks) has the numbers and how to rerun them on your machine.
 
 ## How correct is it?
 

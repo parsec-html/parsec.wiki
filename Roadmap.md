@@ -12,7 +12,7 @@ The marks are the ones used across this wiki: ✅ shipped and checked by `cargo 
 | | Milestone | What it brings |
 |---|---|---|
 | ✅ | [M0. Foundations](#m0-foundations) | The parser core, CI, fuzzing, this wiki. Merged in [#1](https://github.com/parsec-html/parsec/pull/1). |
-| 📋 | [M1. Proof](#m1-proof) | Benchmarks against Lexbor, conformance counts from CI |
+| 🚧 | [M1. Proof](#m1-proof) | Benchmarks against Lexbor, conformance counts from CI |
 | 📋 | [M2. HTML, past Lexbor](#m2-html-past-lexbor) | Bytes, chunks, parse errors, positions, a depth limit |
 | 📋 | [M3. Selectors](#m3-selectors-that-match-what-a-page-can-decide) | The pseudo-classes a static page can decide |
 | 📋 | [M4. Every way in](#m4-every-way-in) | C, Python and WebAssembly |
@@ -45,11 +45,11 @@ flowchart LR
 
 [Milestone](https://github.com/parsec-html/parsec/milestone/2). Before Parsec claims to be faster than Lexbor, a harness has to show it, and the conformance counts should come from CI rather than from prose.
 
-- [#2](https://github.com/parsec-html/parsec/issues/2) Benchmark Parsec against Lexbor's own C in one process
+- ✅ [#2](https://github.com/parsec-html/parsec/issues/2) Benchmark Parsec against Lexbor's own C in one process: merged in [#69](https://github.com/parsec-html/parsec/pull/69), results on [Benchmarks](Benchmarks)
 - [#3](https://github.com/parsec-html/parsec/issues/3) Benchmark selector matching against Lexbor
 - [#4](https://github.com/parsec-html/parsec/issues/4) Publish conformance counts from CI
 
-The results replace the borrowed numbers on [Benchmarks](Benchmarks) and in the README.
+The parser results have replaced the borrowed numbers on [Benchmarks](Benchmarks) and in the README.
 
 ## M2. HTML, past Lexbor
 
