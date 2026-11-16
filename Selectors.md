@@ -555,7 +555,7 @@ Matching runs right to left: for each element, the rightmost compound first, the
 - With a URL, `select_with` and `matches_with` first parse it and walk the document once to find the target and any `<base>`. That's once per call: for many elements, one `select_with` costs less than `matches_with` on each.
 - `:dir()` walks up to the nearest `dir`, and `dir="auto"` reads text until the first strong character.
 
-Netweir's own measurements found `[class]` and long descendant chains the slowest against Lexbor. A selector benchmark in this repository is planned ([#3](https://github.com/parsec-html/parsec/issues/3)); [Benchmarks](Benchmarks) has what's been measured so far.
+Against Lexbor, Parsec is ahead on every selector in the benchmark, 3.2 times as fast over all 32 ([Benchmarks](Benchmarks#selectors)). Its narrowest leads are where the notes above say it repeats work: `body *:last-child`, `nav ul li a` and `[class]`, at 1.1 to 1.2 times.
 
 ## See also
 

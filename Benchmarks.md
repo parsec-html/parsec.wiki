@@ -1,7 +1,7 @@
-Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Two of the eight hostile inputs go Lexbor's way, and they're in the tables below with the rest.
+Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. Two of the eight hostile inputs go Lexbor's way, and they're in the tables below with the rest.
 
 > [!NOTE]
-> These are one machine's numbers: an Apple M2 Max (12 cores, 32 GB), macOS 26.7, Rust 1.100, on 15 November 2026, Parsec at the commit that added `bench/`. Run it on yours: it takes about five minutes.
+> These are one machine's numbers: an Apple M2 Max (12 cores, 32 GB), macOS 26.7, Rust 1.100, on 15 November 2026, Parsec at the commit that added `bench/` for the parse tables, and with netweir-html at 6034a8e synced in for the selector table. Run it on yours: it takes about five minutes.
 
 ## The method
 
@@ -100,6 +100,56 @@ Hostile inputs
 
 </details>
 
+## Selectors
+
+The same 13 real pages, each parsed once by Parsec and once by Lexbor before any timing, then each of the 32 selectors from `crates/parsec/examples/select.rs` run over every document: Parsec's `SelectorList::select` against Lexbor's `lxb_selectors_find`. A time is the median of 30 runs after one warm-up, for all 13 documents together. html5ever has no selector engine of its own, so it isn't here.
+
+Lexbor is set up the way its own [`normal_way.c`](https://github.com/lexbor/lexbor/blob/v3.0.1/examples/lexbor/selectors/normal_way.c) example does it, with `LXB_SELECTORS_OPT_MATCH_FIRST` so an element matched by two selectors in a list is counted once, as `querySelectorAll` counts it. Each selector list is parsed before timing, by both.
+
+Parsec takes 226 ms for all 32 and Lexbor 728, so Parsec is 3.2 times as fast, and ahead on every selector. The closest are `body *:last-child`, `nav ul li a` and `[class]`, between 1.1 and 1.2 times. The widest is `p:nth-child(2n+1)`, at 31 times.
+
+| Selector | Parsec ms | Lexbor ms | Parsec vs Lexbor | Matches |
+|---|---:|---:|---:|---:|
+| `*` | 5.47 | 12.39 | 2.27× | 411,995 |
+| `a` | 6.00 | 11.54 | 1.92× | 81,232 |
+| `div a` | 8.00 | 12.19 | 1.52× | 48,669 |
+| `ul > li` | 5.78 | 11.45 | 1.98× | 7,996 |
+| `li + li` | 5.83 | 11.42 | 1.96× | 17,239 |
+| `li ~ li` | 6.12 | 11.47 | 1.88× | 17,306 |
+| `[href]` | 7.38 | 10.29 | 1.40× | 82,212 vs 82,220 |
+| `a[href^='/']` | 7.45 | 11.67 | 1.57× | 1,396 |
+| `a[href$='.html']` | 7.20 | 11.77 | 1.64× | 215 |
+| `a[href*='?']` | 8.74 | 17.59 | 2.01× | 450 |
+| `[class]` | 8.28 | 10.03 | 1.21× | 75,152 |
+| `img[alt]` | 5.58 | 11.21 | 2.01× | 672 |
+| `div:first-child` | 5.72 | 11.43 | 2.00× | 6,002 |
+| `li:last-child` | 5.62 | 11.59 | 2.06× | 4,412 |
+| `p:nth-child(2n+1)` | 11.03 | 339.32 | 30.77× | 23,947 |
+| `tr:nth-of-type(odd)` | 6.41 | 25.05 | 3.91× | 2,681 |
+| `span:only-child` | 5.63 | 11.49 | 2.04× | 9,623 |
+| `:root > body` | 5.69 | 11.45 | 2.01× | 13 |
+| `div:not([class])` | 6.51 | 11.33 | 1.74× | 3,833 |
+| `:is(h1, h2, h3)` | 11.05 | 16.68 | 1.51× | 615 |
+| `article:has(img)` | 5.90 | 11.46 | 1.94× | 19 |
+| `meta[name][content]` | 5.57 | 11.24 | 2.02× | 143 |
+| `script:empty` | 5.62 | 11.30 | 2.01× | 147 |
+| `td:nth-last-child(2)` | 5.67 | 11.56 | 2.04× | 4,692 |
+| `nav ul li a` | 11.60 | 13.74 | 1.18× | 1,475 |
+| `div > div > div` | 5.88 | 11.36 | 1.93× | 7,755 |
+| `[data-testid]` | 6.91 | 12.98 | 1.88× | 1,079 |
+| `input[name]` | 5.88 | 11.37 | 1.94× | 22 |
+| `a:first-of-type` | 6.99 | 12.48 | 1.79× | 59,159 |
+| `section h2 + p` | 6.07 | 11.57 | 1.91× | 26 |
+| `li:nth-child(-n+3)` | 5.79 | 11.69 | 2.02× | 10,961 |
+| `body *:last-child` | 14.56 | 16.15 | 1.11× | 163,928 |
+| **all 32** | **226** | **728** | **3.22×** | |
+
+The match counts are shown so a time is never compared across different answers. They agree everywhere except `[href]`, where Lexbor finds eight more: it also matches SVG's `xlink:href`. A selector with no namespace prefix matches only attributes in no namespace, as `querySelectorAll` does in a browser, so Parsec doesn't.
+
+Before [netweir/netweir#324](https://github.com/netweir/netweir/pull/324), `p:nth-child(2n+1)` took Parsec 314 ms, because finding an element's position meant counting its earlier siblings again for every element. Now the positions under a parent are counted once per query, and the whole battery went from 1.3 to 3.2 times Lexbor's speed.
+
+To run only this table: `cargo run --release --manifest-path bench/Cargo.toml -- selectors`. It needs the real pages from `bench/fetch-pages.sh`.
+
 ## Running it
 
 ```sh
@@ -140,5 +190,5 @@ The times exclude reading the file. They're best-of-N, which shows what the code
 ## See also
 
 - [Limits and hostile input](Limits-and-hostile-input), for the hostile inputs `hostile.rs` times.
-- [Roadmap](Roadmap#m1-proof), for milestone M1: selector matching against Lexbor ([#3](https://github.com/parsec-html/parsec/issues/3)) is next.
+- [Roadmap](Roadmap#m1-proof), for milestone M1, which these benchmarks finished.
 - [Comparison with Lexbor](Comparison-with-Lexbor), for everything other than speed.
