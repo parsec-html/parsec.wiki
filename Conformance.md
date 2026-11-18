@@ -1,4 +1,4 @@
-Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer tests and the tree-construction tests now kept in web-platform-tests. Both run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
+Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer and encoding tests, the tree-construction tests now kept in web-platform-tests, and the web-platform-tests encoding data. All of them run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
 
 On this page: [The results](#the-results) · [Counts from CI](#counts-from-ci) · [Running them](#running-them) · [Other tests](#other-tests) · [Coverage](#coverage) · [What isn't run yet](#what-isnt-run-yet) · [Next to Lexbor](#next-to-lexbor)
 
@@ -10,13 +10,28 @@ Every number on this page is what the test runners print, on `main`. CI writes t
 |---|---|---|---|---|
 | html5lib tokenizer | `crates/parsec/tests/html5lib-tests/tokenizer`, html5lib-tests at commit [`c5495c5`](https://github.com/html5lib/html5lib-tests/commit/c5495c539ca8a79c3c5107f5f14010bcff9a35d5) | 7,042 | 0 | 4 |
 | WPT tree construction | `crates/parsec/tests/tree-construction`, web-platform-tests at commit [`c119765`](https://github.com/web-platform-tests/wpt/tree/c1197659b972f88d77bbf77acdb0a65d6f38c83f/html/syntax/parsing/resources) | 3,898 | 0 | 6 |
+| html5lib encoding | `crates/parsec/tests/html5lib-tests/encoding`, same commit as the tokenizer tests | 82 | 0 | 1 |
+| WPT encoding labels | `crates/parsec-encoding/tests/wpt`, web-platform-tests at commit [`0c423ab`](https://github.com/web-platform-tests/wpt/tree/0c423ab9683d9c8fd77f5f791b244fbd1d9e2f84/encoding) | 228 | 0 | 0 |
+| WPT single-byte decoders | the same | 168 | 0 | 0 |
+| WPT ISO-2022-JP decoder | the same | 38 | 0 | 0 |
+| WPT GB18030 and GBK decoders | the same | 357 | 0 | 0 |
+| WPT legacy multi-byte pages | the same | 62,352 | 0 | 0 |
 
 The runners print exactly this:
 
 ```text
 tokenizer: 7042 passed, 0 failed, 4 skipped (lone surrogates)
 tree construction: 3898 passed, 0 failed, 6 skipped (need JavaScript)
+html5lib encoding: 82 passed, 0 failed, 1 skipped (scripted); 75 of 82 decided by the sniffing alone
+wpt-encoding-labels: 228 passed, 0 failed
+wpt-encoding-single-byte: 168 passed, 0 failed
+wpt-encoding-iso-2022-jp: 38 passed, 0 failed
+wpt-encoding-gb18030: 357 passed, 0 failed
+wpt-encoding-legacy-multi-byte: 62352 passed, 0 failed
+encoding-legacy-multi-byte-encoder: 53813 passed, 0 failed
 ```
+
+The encoding suites, what each case checks and why one html5lib case is skipped are on [Encoding](Encoding#conformance). The last line isn't a WPT count: it's an encoder round trip over the same pages, since WPT's own encoder tests need a browser.
 
 What those counts count is worth spelling out, because it differs between the two.
 
@@ -107,6 +122,8 @@ To see the counts, which the runners print to stderr, run one suite with output 
 ```sh
 cargo test --test tokenizer -- --nocapture
 cargo test --test tree -- --nocapture
+cargo test -p parsec-html-encoding --test html5lib -- --nocapture
+cargo test -p parsec-html-encoding --test wpt -- --nocapture
 ```
 
 Two environment variables help when a tree-construction case fails:
@@ -126,7 +143,9 @@ The WPT files aren't a submodule; they're copied into `crates/parsec/tests/tree-
 scripts/fetch-tree-tests.sh WPT_COMMIT
 ```
 
-It replaces the directory with that commit's `html/syntax/parsing/resources/*.dat` files and the WPT licence. Note that `crates/parsec/scripts` is synced from Netweir, so a change to the script itself starts there (see [Contributing](Contributing)).
+It replaces the directory with that commit's `html/syntax/parsing/resources/*.dat` files and the WPT licence.
+
+The WPT encoding files in `crates/parsec-encoding/tests/wpt` are copied the same way, by hand: each file keeps its path under WPT's `encoding/`, and `COMMIT` says which commit they came from. To move them, fetch the same paths at the new commit and update `COMMIT`. Note that `crates/parsec/scripts` is synced from Netweir, so a change to the script itself starts there (see [Contributing](Contributing)).
 
 ## Other tests
 
@@ -158,11 +177,11 @@ Coverage in CI was added by [@foothillsdigital](https://github.com/foothillsdigi
 
 | Suite | Why not | Issue |
 |---|---|---|
-| html5lib `encoding/` | Parsec takes `&str`, so there's no sniffing to test yet. | [#5](https://github.com/parsec-html/parsec/issues/5) |
 | html5lib `serializer/` | Needs the serializer options those tests use. | [#9](https://github.com/parsec-html/parsec/issues/9) |
 | Parse errors in both suites | Errors aren't reported yet. | [#7](https://github.com/parsec-html/parsec/issues/7) |
 | WPT `css/selectors` | No runner yet. | [#19](https://github.com/parsec-html/parsec/issues/19) |
-| WPT encoding, URL; `css-parsing-tests` | Those modules don't exist yet. | [#25](https://github.com/parsec-html/parsec/issues/25), [#26](https://github.com/parsec-html/parsec/issues/26), [#28](https://github.com/parsec-html/parsec/issues/28) |
+| WPT encoding cases that need a browser | XMLHttpRequest, form submission, `TextDecoder`'s API. | |
+| WPT URL; `css-parsing-tests` | Those modules don't exist yet. | [#26](https://github.com/parsec-html/parsec/issues/26), [#28](https://github.com/parsec-html/parsec/issues/28) |
 
 ## Next to Lexbor
 

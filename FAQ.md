@@ -44,7 +44,7 @@ Neither. It's its own parser, written in Rust from the HTML Standard. It's devel
 
 ## Is it faster than Lexbor?
 
-On real pages, yes. Against Lexbor 3.0.1's own C in one process, Parsec is 1.5 times as fast across 13 real pages and ahead on every one of them, with less memory. Two of the eight hostile inputs still go Lexbor's way ([#68](https://github.com/parsec-html/parsec/issues/68)). [Benchmarks](Benchmarks) has the numbers and how to rerun them on your machine.
+On real pages, yes. Against Lexbor 3.0.1's own C in one process, Parsec is 1.5 times as fast across 13 real pages and ahead on every one of them, with less memory. It's ahead on all eight hostile inputs as well. [Benchmarks](Benchmarks) has the numbers and how to rerun them on your machine.
 
 ## How correct is it?
 
@@ -60,7 +60,7 @@ No. The `scripting` flag only changes how `<noscript>` is parsed, as a browser w
 
 ## Can I parse bytes, or pages in other encodings?
 
-Not yet. Parsec takes a `&str`, so decode first. Encoding sniffing is [#5](https://github.com/parsec-html/parsec/issues/5), and the encodings themselves are [#25](https://github.com/parsec-html/parsec/issues/25).
+Yes. `parsec_encoding::parse_bytes` takes bytes and finds the encoding the way a browser does: byte order mark, the HTTP `charset` if you pass it, `<meta charset>`, then a fallback. Every encoding in the WHATWG Encoding Standard decodes, through encoding_rs. See [Encoding](Encoding).
 
 ## Why did my page parse in quirks mode?
 

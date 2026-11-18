@@ -2,6 +2,14 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 
 ## Unreleased
 
+### Bytes in, and every encoding
+
+[PR #79](https://github.com/parsec-html/parsec/pull/79), for [#5](https://github.com/parsec-html/parsec/issues/5) and [#25](https://github.com/parsec-html/parsec/issues/25). A new package beside the core, `parsec-html-encoding` (crate `parsec_encoding`):
+
+- `parse_bytes` takes a page as bytes and finds its encoding as the HTML Standard says: byte order mark, transport charset, `<meta>` prescan, fallback. It reparses once when a later `<meta>` disagrees with a guess. `sniff`, `prescan` and `locale_default` are there on their own too.
+- encoding_rs, re-exported, for decoding and encoding every WHATWG encoding.
+- The html5lib `encoding/` tests and the web-platform-tests encoding data in `cargo test`. [Encoding](Encoding) has the counts.
+
 ### Foundations
 
 [PR #1](https://github.com/parsec-html/parsec/pull/1), merged on 4 November 2026. Before it, the repository held a licence and a one-line README. It brought in:

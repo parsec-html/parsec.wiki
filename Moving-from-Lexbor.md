@@ -32,7 +32,7 @@ Each box is a page in the sidebar: [Parsing](Parsing), [Selectors](Selectors), [
 - Nodes are `NodeId`s, not pointers. A `NodeId` is a `u32` index into the document. You read and change nodes through the document: `doc.text(id)`, not `node->...`. An id can't dangle: a removed node stays in the document until the document goes, so using it later is never a use-after-free. It also means memory for removed nodes isn't given back early.
 - Errors are `Result`s, and there are few of them. Parsing doesn't fail on bad markup, only on input over 512 MiB or a budget running out. Edits that would break the tree return `EditError`. Most other calls can't fail, and those that do nothing on the wrong kind of node say so.
 - Strings are `&str`. Lengths come with them, and they're borrowed from the document, so they're good while you hold the document and don't edit it.
-- Input is text. Parsec takes UTF-8 as `&str` and doesn't sniff encodings yet ([#5](https://github.com/parsec-html/parsec/issues/5)).
+- Input is text or bytes. `parsec::parse` takes UTF-8 as `&str`; `parsec_encoding::parse_bytes` takes bytes and sniffs the encoding, as `lxb_html_encoding_determine` plus a decode would. See [Encoding](Encoding).
 
 ## The calls side by side
 
@@ -280,7 +280,7 @@ Most selectors match the same in both. The differences you're likely to meet, al
 
 ## What isn't there yet
 
-Each has an issue: chunked parsing ([#6](https://github.com/parsec-html/parsec/issues/6)), encoding sniffing and decoding ([#5](https://github.com/parsec-html/parsec/issues/5), [#25](https://github.com/parsec-html/parsec/issues/25)), parse errors ([#7](https://github.com/parsec-html/parsec/issues/7)), pretty serialization ([#9](https://github.com/parsec-html/parsec/issues/9)), the CSS parser and CSSOM ([#28](https://github.com/parsec-html/parsec/issues/28)), URL parsing ([#26](https://github.com/parsec-html/parsec/issues/26)), and the C API itself ([#20](https://github.com/parsec-html/parsec/issues/20)). Not tracked by any issue today: cloning nodes, importing between documents, and DOM mutation callbacks.
+Each has an issue: chunked parsing ([#6](https://github.com/parsec-html/parsec/issues/6)), parse errors ([#7](https://github.com/parsec-html/parsec/issues/7)), pretty serialization ([#9](https://github.com/parsec-html/parsec/issues/9)), the CSS parser and CSSOM ([#28](https://github.com/parsec-html/parsec/issues/28)), URL parsing ([#26](https://github.com/parsec-html/parsec/issues/26)), and the C API itself ([#20](https://github.com/parsec-html/parsec/issues/20)). Not tracked by any issue today: cloning nodes, importing between documents, and DOM mutation callbacks.
 
 If something you rely on in Lexbor isn't on this page, tell us in [Discussions](https://github.com/parsec-html/parsec/discussions); that's how the guide in [#22](https://github.com/parsec-html/parsec/issues/22) gets its list.
 

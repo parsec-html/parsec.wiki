@@ -16,7 +16,7 @@ The marks are the ones used across this wiki: ✅ shipped and checked by `cargo 
 | 🚧 | [M2. HTML, past Lexbor](#m2-html-past-lexbor) | Bytes, chunks, parse errors, positions, a depth limit |
 | 🚧 | [M3. Selectors](#m3-selectors-that-match-what-a-page-can-decide) | The pseudo-classes a static page can decide |
 | 📋 | [M4. Every way in](#m4-every-way-in) | C, Python and WebAssembly |
-| 📋 | [M5. Encoding](#m5-encoding) | The WHATWG Encoding Standard |
+| ✅ | [M5. Encoding](#m5-encoding) | The WHATWG Encoding Standard |
 | 📋 | [M6. URL](#m6-url) | WHATWG URL |
 | 📋 | [M7. CSS](#m7-css) | A CSS parser and computed values |
 | 📋 | [M8. XPath](#m8-xpath) | XPath 1.0 |
@@ -55,7 +55,7 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 
 [Milestone](https://github.com/parsec-html/parsec/milestone/3). Everything Lexbor's HTML module does that Parsec doesn't yet, and the things Lexbor's users have asked it for.
 
-- [#5](https://github.com/parsec-html/parsec/issues/5) Parse bytes, sniffing the encoding as browsers do
+- ✅ [#5](https://github.com/parsec-html/parsec/issues/5) Parse bytes, sniffing the encoding as browsers do: merged in [#79](https://github.com/parsec-html/parsec/pull/79), described on [Encoding](Encoding)
 - [#6](https://github.com/parsec-html/parsec/issues/6) Chunked input that builds exactly the same tree
 - [#7](https://github.com/parsec-html/parsec/issues/7) Report parse errors with their spec names, line and column
 - [#8](https://github.com/parsec-html/parsec/issues/8) Source positions on every node and attribute
@@ -92,7 +92,7 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 
 [Milestone](https://github.com/parsec-html/parsec/milestone/6). The WHATWG Encoding Standard's 40 encodings, decoding and encoding, streaming into the parser, with the WPT encoding cases in CI.
 
-- [#25](https://github.com/parsec-html/parsec/issues/25) The WHATWG Encoding Standard
+- ✅ [#25](https://github.com/parsec-html/parsec/issues/25) The WHATWG Encoding Standard: merged in [#79](https://github.com/parsec-html/parsec/pull/79). Decoding streams works through encoding_rs's `Decoder`; feeding the parser chunk by chunk comes with [#6](https://github.com/parsec-html/parsec/issues/6)
 
 ## M6. URL
 

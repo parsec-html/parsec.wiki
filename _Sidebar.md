@@ -17,6 +17,7 @@
 <summary>Using Parsec</summary>
 
 - [Parsing](Parsing)
+- [Encoding](Encoding)
 - [The document tree](The-document-tree)
 - [Editing](Editing)
 - [Serialization](Serialization)

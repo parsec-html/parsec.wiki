@@ -43,8 +43,9 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | ✅ | Serialization | `innerHTML`, `outerHTML`, a start tag alone, or text. See [Serialization](Serialization). |
 | ✅ | CSS selectors from Level 4 | `:has()`, `:is()`, `:where()`, `:not()` with lists, `:nth-child(An+B of S)`, `:scope`, `:lang()`, `:dir()`, attribute case flags, the form states and validity (`:valid`, `:in-range`, `:default` and the rest); `:target` and `:local-link` given the page's URL; queries that stop at the first match, and specificity. See [Selectors](Selectors). |
 | ✅ | The tokenizer on its own | Feeding a `Sink` you write. See [Tokenizer](Tokenizer). |
+| ✅ | Bytes in, encoding sniffed | `parse_bytes` finds the encoding from the BOM, the HTTP charset, the `<meta>` prescan or a fallback, and reparses once if a later `<meta>` disagrees with a guess. Passes the html5lib `encoding/` cases. See [Encoding](Encoding). |
+| ✅ | Every encoding the web uses | Decoding and encoding through encoding_rs, Firefox's implementation, passing the web-platform-tests encoding data. See [Encoding](Encoding#decoding-and-encoding-text-yourself). |
 | ✅ | Limits you choose | A time budget per parse, a maximum tree depth, and a fixed cap on input size. See [Limits and hostile input](Limits-and-hostile-input). |
-| 📋 | Bytes in, encoding sniffed | [#5](https://github.com/parsec-html/parsec/issues/5), with the decoders in [#25](https://github.com/parsec-html/parsec/issues/25) |
 | 📋 | Chunked input | [#6](https://github.com/parsec-html/parsec/issues/6) |
 | 📋 | Parse errors | [#7](https://github.com/parsec-html/parsec/issues/7) |
 | 📋 | Source positions | [#8](https://github.com/parsec-html/parsec/issues/8) |

@@ -19,7 +19,7 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 |---|---|---|---|---|
 | Released, packaged | Yes: 3.0.0, in vcpkg, Homebrew, Debian and others | No; from git | 0.1.0 on crates.io, PyPI and npm ([#32](https://github.com/parsec-html/parsec/issues/32)) | 📋 |
 | HTML parsing, fragments | Yes | Yes | | ✅ |
-| Bytes in, encoding sniffed | Yes | No, `&str` only | [#5](https://github.com/parsec-html/parsec/issues/5) | 📋 |
+| Bytes in, encoding sniffed | Yes | Yes, `parse_bytes`, with the late-`<meta>` reparse | | ✅ |
 | Chunked input | Yes | No | [#6](https://github.com/parsec-html/parsec/issues/6) | 📋 |
 | Parse errors | With spec ids, as pointers | No | With names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)) | 📋 |
 | Source positions on nodes | No | No | [#8](https://github.com/parsec-html/parsec/issues/8) | 📋 |
@@ -28,7 +28,7 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | Node lifetime | Raw pointers ([lexbor#132](https://github.com/lexbor/lexbor/issues/132)) | Indexes that can't dangle | Indexes that know when their node was removed ([#12](https://github.com/parsec-html/parsec/issues/12)) | 📋 |
 | CSS selectors | Level 4; many pseudo-classes parse and never match | Level 4, including `:scope`, `:lang()`, `:dir()` and the form validity pseudo-classes, and `:target` and `:local-link` given a URL; lazy queries and specificity | The rest a static page can decide ([M3](https://github.com/parsec-html/parsec/milestone/4)) | ✅ 📋 |
 | XPath | No | No | [#31](https://github.com/parsec-html/parsec/issues/31) | 📋 |
-| Encodings | 40 | None | [#25](https://github.com/parsec-html/parsec/issues/25) | 📋 |
+| Encodings | 40, Shift_JIS wrong for lead bytes 0xE1 to 0xFB in 3.0.1 | 40, through encoding_rs, passing the WPT encoding data | | ✅ |
 | URL | Yes | No | [#26](https://github.com/parsec-html/parsec/issues/26) | 📋 |
 | CSS parser, CSSOM | Yes | No | [#28](https://github.com/parsec-html/parsec/issues/28), [#29](https://github.com/parsec-html/parsec/issues/29), [#30](https://github.com/parsec-html/parsec/issues/30) | 📋 |
 | C API | Yes, it's C | No | [#20](https://github.com/parsec-html/parsec/issues/20), [#21](https://github.com/parsec-html/parsec/issues/21) | 📋 |
@@ -50,7 +50,7 @@ Parsec today:
 - `<select>` selectedness and `<selectedcontent>`.
 - A time budget, a size cap, and a depth limit that flattens the tree as Chromium does ([Limits and hostile input](Limits-and-hostile-input)).
 
-Planned: bytes in with encoding sniffing ([#5](https://github.com/parsec-html/parsec/issues/5)); chunked input that builds exactly the tree whole input does ([#6](https://github.com/parsec-html/parsec/issues/6)); parse errors with spec names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)); source positions on every node and attribute ([#8](https://github.com/parsec-html/parsec/issues/8)), which Lexbor users have asked for ([lexbor#374](https://github.com/lexbor/lexbor/issues/374), [lexbor#388](https://github.com/lexbor/lexbor/issues/388)); pretty-printing and the html5lib serializer format ([#9](https://github.com/parsec-html/parsec/issues/9)).
+Planned: chunked input that builds exactly the tree whole input does ([#6](https://github.com/parsec-html/parsec/issues/6)); parse errors with spec names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)); source positions on every node and attribute ([#8](https://github.com/parsec-html/parsec/issues/8)), which Lexbor users have asked for ([lexbor#374](https://github.com/lexbor/lexbor/issues/374), [lexbor#388](https://github.com/lexbor/lexbor/issues/388)); pretty-printing and the html5lib serializer format ([#9](https://github.com/parsec-html/parsec/issues/9)).
 
 On hostile input: Lexbor's own issue [#340](https://github.com/lexbor/lexbor/issues/340) shows inputs of a few hundred kilobytes taking seconds, minutes, or all of a machine's memory, and Lexbor offers no limit. Parsec is linear on the eight inputs in its hostile suite, deeply nested `<div>`s among them, has a time budget for whatever else turns up, and has a depth limit that keeps the tree as shallow as you choose.
 
@@ -84,9 +84,9 @@ Planned, in [M7](https://github.com/parsec-html/parsec/milestone/8): a CSS Synta
 
 Lexbor's [encoding module](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/encoding/encoding.h) decodes and encodes the WHATWG Encoding Standard's 40 encodings plus `replacement` and `x-user-defined` ([const.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/encoding/const.h)), with BOM sniffing. There's an open bug where its UTF-8 fast path accepts overlong sequences and surrogates ([lexbor#354](https://github.com/lexbor/lexbor/issues/354)).
 
-Parsec today: none. It takes `&str`, and you decode first.
+Run over the web-platform-tests Shift_JIS page, Lexbor up to 3.0.1 decodes 5,240 of 7,393 characters as the standard does: it refuses lead bytes 0xE1 to 0xFB. Its single-byte decoders also drop a byte that lands on a full output buffer. Both are fixed on its master ([lexbor#424](https://github.com/lexbor/lexbor/pull/424), [lexbor#425](https://github.com/lexbor/lexbor/pull/425)), not yet released.
 
-Planned: sniffing ([#5](https://github.com/parsec-html/parsec/issues/5)) and the encodings themselves, built on encoding_rs, with the WPT encoding tests ([#25](https://github.com/parsec-html/parsec/issues/25)), in milestones [M2](https://github.com/parsec-html/parsec/milestone/3) and [M5](https://github.com/parsec-html/parsec/milestone/6).
+Parsec today: `parsec-html-encoding`, built on encoding_rs, Firefox's implementation. `parse_bytes` sniffs as the HTML Standard says (BOM, transport, prescan, fallback) and reparses once when a later `<meta>` disagrees with a guess; every encoding decodes and encodes, passing the WPT encoding data and the html5lib `encoding/` cases. See [Encoding](Encoding).
 
 ### url, punycode, unicode
 
@@ -128,7 +128,7 @@ Parsec is Rust with one `unsafe` block, and its nodes are indexes, so a stale ha
 
 ## Speed
 
-Measured in one process against Lexbor 3.0.1's own C, on 13 real pages: Parsec parses 370 MB a second to Lexbor's 242, is ahead on every page by 1.4 to 2.7 times, and holds less memory on each. Two of the eight hostile inputs are faster in Lexbor, by 1.8 and 1.2 times ([#68](https://github.com/parsec-html/parsec/issues/68)); one, 80,000 unclosed `<div>`s, takes Lexbor 5.2 seconds and Parsec 3 ms. [Benchmarks](Benchmarks) has the method and every number.
+Measured in one process against Lexbor 3.0.1's own C, on 13 real pages: Parsec parses 370 MB a second to Lexbor's 242, is ahead on every page by 1.4 to 2.7 times, and holds less memory on each. Parsec is ahead on all eight hostile inputs too ([#68](https://github.com/parsec-html/parsec/issues/68) closed the last two); one, 80,000 unclosed `<div>`s, takes Lexbor 5.2 seconds and Parsec 3 ms. [Benchmarks](Benchmarks) has the method and every number.
 
 ## Sources
 

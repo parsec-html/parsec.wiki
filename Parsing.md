@@ -1,6 +1,6 @@
-Parsing turns a string of HTML into a [`Document`](The-document-tree). Parsec has four entry points: `parse` for a whole page, `parse_with` for a whole page with [`Options`](#parse_with-and-options) and errors instead of panics, `parse_fragment` for markup that belongs inside an element, as `innerHTML` does, and `parse_fragment_with`, which is to `parse_fragment` what `parse_with` is to `parse`. All four live at the crate root and are defined in `crates/parsec/src/tree.rs`.
+Parsing turns a string of HTML into a [`Document`](The-document-tree). For a page that's still bytes, [`parse_bytes`](#parsing-bytes) finds its encoding first. Parsec has four entry points for text: `parse` for a whole page, `parse_with` for a whole page with [`Options`](#parse_with-and-options) and errors instead of panics, `parse_fragment` for markup that belongs inside an element, as `innerHTML` does, and `parse_fragment_with`, which is to `parse_fragment` what `parse_with` is to `parse`. All four live at the crate root and are defined in `crates/parsec/src/tree.rs`.
 
-On this page: [`parse`](#parse) · [`parse_with` and `Options`](#parse_with-and-options) · [`ParseError`](#parseerror) · [`MAX_INPUT`](#max_input) · [`parse_fragment`](#parse_fragment) · [`parse_fragment_with`](#parse_fragment_with) · [Quirks mode](#quirks-mode) · [What `scripting` changes](#what-scripting-changes) · [Input](#input) · [How long a document lives](#how-long-a-document-lives)
+On this page: [`parse`](#parse) · [`parse_with` and `Options`](#parse_with-and-options) · [`ParseError`](#parseerror) · [`MAX_INPUT`](#max_input) · [`parse_fragment`](#parse_fragment) · [`parse_fragment_with`](#parse_fragment_with) · [Quirks mode](#quirks-mode) · [What `scripting` changes](#what-scripting-changes) · [Input](#input) · [Parsing bytes](#parsing-bytes) · [How long a document lives](#how-long-a-document-lives)
 
 None of them reports parse errors. The tokenizer and tree builder recover from every mistake the way the HTML Standard says to, silently.
 
@@ -286,7 +286,7 @@ If you're extracting content, `false` is usually what you want: `<noscript>` fal
 
 Parsec takes text, not bytes. Here's what that means in practice.
 
-- Decode first. `html` is a `&str`, so it's valid UTF-8 by construction. Parsec doesn't detect encodings from a BOM or `<meta charset>`; that's [#5](https://github.com/parsec-html/parsec/issues/5), with the decoders in [#25](https://github.com/parsec-html/parsec/issues/25). For now, decode with whatever you have: `String::from_utf8_lossy` for UTF-8, or a crate such as `encoding_rs` for the rest.
+- Decode first. `html` is a `&str`, so it's valid UTF-8 by construction, and these four functions don't look for a BOM or `<meta charset>`. If you have bytes, use [`parse_bytes`](#parsing-bytes), which does.
 - A leading [byte order mark](Glossary#byte-order-mark) is dropped from a whole page, as a browser drops it while decoding. A fragment keeps it, as `innerHTML` would.
 - Line endings. The spec's input preprocessing turns every `\r\n` and every lone `\r` into `\n`, and Parsec does that before tokenizing. Text you read back has `\n` only. An input with no `\r` at all skips the rewrite.
 - NUL characters follow the spec: dropped from text in the body, turned into U+FFFD in foreign content, attribute values and comments.
@@ -306,6 +306,21 @@ assert_eq!(doc.quirks(), Quirks::No);
 assert_eq!(doc.text(doc.root()), "a\nb");
 ```
 
+## Parsing bytes
+
+`parsec_encoding::parse_bytes`, in the `parsec-html-encoding` package, takes the page as bytes, finds its encoding as a browser does, decodes it and calls `parse_with`:
+
+```rust
+use parsec_encoding::{Options, parse_bytes};
+
+let page = b"<meta charset=windows-1251><title>\xcf\xf0\xe8\xe2\xe5\xf2</title>";
+let parsed = parse_bytes(page, Options::default()).unwrap();
+assert_eq!(parsed.encoding.name(), "windows-1251");
+assert_eq!(parsed.document.text(parsed.document.root()), "Привет");
+```
+
+The order is the HTML Standard's: a byte order mark, then the `charset` from HTTP if you pass it in `Options::transport`, then the `<meta>` prescan of the first 1,024 bytes, then the fallback, windows-1252 unless you pick another. If the parser meets a `<meta>` naming a different encoding than a guess, the page is decoded and parsed once more in that encoding. You get the document, the encoding and its confidence. [Encoding](Encoding) has the details, the options and the conformance counts.
+
 ## How long a document lives
 
 `Document` owns its data. It keeps its own copy of the preprocessed input, and text and attribute values that needed no decoding point into that copy rather than being copied again. Nothing in the returned document borrows from your `html` string, so you can drop the string straight after parsing. [Architecture](Architecture) explains the layout.
@@ -313,5 +328,6 @@ assert_eq!(doc.text(doc.root()), "a\nb");
 ## See also
 
 - [The document tree](The-document-tree) for reading what you parsed.
+- [Encoding](Encoding) for bytes in, sniffing and decoding.
 - [Tokenizer](Tokenizer) to run the tokenizer on its own.
 - [Limits and hostile input](Limits-and-hostile-input) for budgets on untrusted pages.

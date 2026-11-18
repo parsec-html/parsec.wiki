@@ -1,4 +1,4 @@
-Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. Two of the eight hostile inputs go Lexbor's way, and they're in the tables below with the rest.
+Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. It's ahead on all eight hostile inputs too, and they're in the tables below with the rest.
 
 > [!NOTE]
 > These are one machine's numbers: an Apple M2 Max (12 cores, 32 GB), macOS 26.7, Rust 1.100, on 15 November 2026, Parsec at the commit that added `bench/` for the parse tables, and with netweir-html at 6034a8e synced in for the selector table. Run it on yours: it takes about five minutes.
@@ -54,13 +54,13 @@ Times below 1 MB/s are given in seconds per parse instead.
 | unclosed divs | 0.40 MB | 131 MB/s | 5.2 s | 8.8 s | 1,705× |
 | unclosed tables | 0.28 MB | 155 MB/s | 93 MB/s | 34 MB/s | 1.66× |
 | nested inline | 0.48 MB | 147 MB/s | 101 MB/s | 34 MB/s | 1.45× |
-| formatting then paragraphs | 0.02 MB | 17 MB/s | 30 MB/s | 5 MB/s | **0.56×** |
-| distinct formatting per p | 0.28 MB | 23 MB/s | 27 MB/s | 11 MB/s | **0.86×** |
+| formatting then paragraphs | 0.02 MB | 68 MB/s | 29 MB/s | 5 MB/s | 2.33× |
+| distinct formatting per p | 0.28 MB | 29 MB/s | 26 MB/s | 11 MB/s | 1.11× |
 | misnested a | 0.28 MB | 61 MB/s | 39 MB/s | 20 MB/s | 1.57× |
 | adoption | 0.16 MB | 60 MB/s | 0.6 s | 1.1 s | 241× |
 | table foster | 0.30 MB | 89 MB/s | 60 MB/s | 27 MB/s | 1.48× |
 
-80,000 unclosed `<div>`s take Parsec 3 ms and Lexbor 5.2 seconds: Lexbor's work grows with the square of the depth there. The two rows in bold are where Lexbor wins. Both keep a long list of formatting elements open across thousands of paragraphs; Parsec stays linear on them, but each step costs more than Lexbor's. [#68](https://github.com/parsec-html/parsec/issues/68) is the fix.
+80,000 unclosed `<div>`s take Parsec 3 ms and Lexbor 5.2 seconds: Lexbor's work grows with the square of the depth there. Parsec is ahead on all eight. The two formatting rows used to go Lexbor's way, at 0.56× and 0.86×: both keep a long list of formatting elements open across thousands of paragraphs, and every new formatting tag was compared with the whole list, attribute by attribute. A cached hash per element made that one number per entry ([#68](https://github.com/parsec-html/parsec/issues/68); see [Limits and hostile input](Limits-and-hostile-input)).
 
 <details>
 <summary>The raw output of this run</summary>
@@ -91,8 +91,8 @@ Hostile inputs
   unclosed divs                0.40 MB       131       8.4     5.2 s      16.5     8.8 s      14.9   1705.10x
   unclosed tables              0.28 MB       155       2.8        93      16.1        34       7.8      1.66x
   nested inline                0.48 MB       147       5.9       101      16.5        34      15.0      1.45x
-  formatting then paragraphs   0.02 MB        17       0.6        30       2.1         5       1.1      0.56x
-  distinct formatting per p    0.28 MB        23      19.2        27      43.6        11      38.2      0.86x
+  formatting then paragraphs   0.02 MB        68       0.6        29       2.1         5       1.1      2.33x
+  distinct formatting per p    0.28 MB        29      21.3        26      43.6        11      38.2      1.11x
   misnested a                  0.28 MB        61       9.6        39      37.7        20      19.5      1.57x
   adoption                     0.16 MB        60       3.5     0.6 s       8.7     1.1 s       7.4    240.64x
   table foster                 0.30 MB        89       5.5        60      17.1        27      16.0      1.48x
@@ -149,6 +149,12 @@ The match counts are shown so a time is never compared across different answers.
 Before [netweir/netweir#324](https://github.com/netweir/netweir/pull/324), `p:nth-child(2n+1)` took Parsec 314 ms, because finding an element's position meant counting its earlier siblings again for every element. Now the positions under a parent are counted once per query, and the whole battery went from 1.3 to 3.2 times Lexbor's speed.
 
 To run only this table: `cargo run --release --manifest-path bench/Cargo.toml -- selectors`. It needs the real pages from `bench/fetch-pages.sh`.
+
+## Decoding
+
+Bytes to UTF-8 text against Lexbor's encoding module, run with `parsec-html-bench encoding` (not part of a full run). [Encoding](Encoding#speed) has the table and how to read it. In short: on real pages transcoded to Shift_JIS, windows-1251 and GBK, Parsec decodes 8 to 10 GB/s and Lexbor, decoding and then encoding to UTF-8, 240 to 377 MB/s. On dense text the gap is 1.5 to 3.8 times. Lexbor's decoders alone, writing code points you'd still convert, beat Parsec on dense GBK.
+
+The same run checks Lexbor's decoders against the web-platform-tests character pages. They match on EUC-JP, ISO-2022-JP, EUC-KR and Big5. On Shift_JIS they get 5,240 of 7,393 characters right.
 
 ## Running it
 
