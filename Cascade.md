@@ -2,7 +2,7 @@ The CSS module's third part: `parsec_css::cascade` styles a Parsec document the 
 
 What it doesn't do is layout. A computed value that needs boxes to work out, `width: 50%` as pixels or `grid-template-columns: repeat(auto-fill, …)` as tracks, stays as its computed value, which isn't what `getComputedStyle()` gives for those. Where layout would decide something, you decide it instead: a container's size for `@container`, and what an `@import`'s URL gives.
 
-On this page: [Using it](#using-it) · [The cascade](#the-cascade) · [Computed values](#computed-values) · [@scope](#scope) · [@container](#container) · [@import](#import) · [@property](#property) · [@keyframes and @counter-style](#keyframes-and-counter-style) · [Media queries](#media-queries) · [@supports](#supports) · [Conformance](#conformance) · [What fails, and why](#what-fails-and-why) · [Speed](#speed) · [Fuzzing](#fuzzing) · [Next to Lexbor](#next-to-lexbor)
+On this page: [Using it](#using-it) · [The cascade](#the-cascade) · [Computed values](#computed-values) · [@scope](#scope) · [@container](#container) · [Pseudo-elements](#pseudo-elements) · [@import](#import) · [@property](#property) · [@keyframes and @counter-style](#keyframes-and-counter-style) · [Media queries](#media-queries) · [@supports](#supports) · [Conformance](#conformance) · [What fails, and why](#what-fails-and-why) · [Speed](#speed) · [Fuzzing](#fuzzing) · [Next to Lexbor](#next-to-lexbor)
 
 ## Using it
 
@@ -32,6 +32,7 @@ assert_eq!(styled.get(p, "margin-top").as_deref(), Some("32px"));
 - `style_attributes(false)` leaves `style=""` out.
 - `fetch(|url| …)` gives `@import`s their sheets; without it they're ignored. `container_sizes(|el, computed| …)` gives each container's width and height in CSS pixels for `@container`; a size query on a container it gives no size for is false.
 - `at_rules()` gives the `@keyframes`, `@counter-style` and `@property` rules in force, one of each name.
+- `get_pseudo(element, &Pseudo::Before, property)` is a pseudo-element's computed value, `computed_pseudo` all of them at once, and `pseudo_exists` whether the pseudo-element is there at all. [Pseudo-elements](#pseudo-elements) has the details.
 
 ## The cascade
 
@@ -80,6 +81,54 @@ Lengths in a size query are relative to the container too: `em` is its font size
 
 `parsec_css::rules::ContainerQuery` parses and evaluates a query on its own, and writes it back as `conditionText` does.
 
+## Pseudo-elements
+
+```rust
+use parsec_css::cascade::{Pseudo, Styler};
+
+let doc = parsec::parse(
+    "<style>li { color: blue } li::marker { color: green; position: absolute } \
+     .n::before { content: '#' attr(data-n) ' ' }</style><ol><li class=n data-n=1>One</ol>",
+    false,
+);
+let styled = Styler::new(Default::default()).with_document_styles(&doc).style(&doc);
+let li = parsec::css::SelectorList::parse("li").unwrap().select_first(&doc, doc.root()).unwrap();
+
+assert_eq!(styled.get_pseudo(li, &Pseudo::Marker, "color").as_deref(), Some("rgb(0, 128, 0)"));
+// `position` doesn't apply to a marker, so it stays `static`.
+assert_eq!(styled.get_pseudo(li, &Pseudo::Marker, "position").as_deref(), Some("static"));
+assert_eq!(styled.get_pseudo(li, &Pseudo::Before, "content").as_deref(), Some("\"#\" \"1\" \" \""));
+assert_eq!(styled.get_pseudo(li, &Pseudo::After, "content").as_deref(), Some("none"));
+assert_eq!(styled.pseudo_exists(li, &Pseudo::Before), Some(true));
+```
+
+A rule whose selector ends in a pseudo-element styles that pseudo-element of whatever the rest of the selector matches, its originating element. `p::before` is matched as `p`, and `::marker` alone as `*`. The one-colon forms CSS 2 had (`:before`, `:after`, `:first-line`, `:first-letter`) count too. The pseudo-element counts in the specificity as a type would, so `p::before` is (0,0,2). The cascade is otherwise the same as for elements, `!important`, layers, `@scope` and `@media` included. For `@container`, the originating element can be the container, so `#target::before` inside `@container (width > 100px)` asks about `#target` itself. A rule where something follows the pseudo-element (`::before:hover`, or `::before::marker`) never matches here, since a static page has no hover, and nested pseudo-elements aren't styled.
+
+`Pseudo` names the ones styled: `Before`, `After`, `Marker`, `Placeholder`, `FirstLine`, `FirstLetter`, `Selection`, `Highlight(name)`, `Backdrop` and `FileSelectorButton`. `Pseudo::parse("::before")` takes the text `getComputedStyle()` would. A typed name rather than a string means a typo is caught where you write it, and `get_pseudo` doesn't have to parse a name on every call.
+
+What each one inherits from, and which properties count on it, follows CSS Pseudo-Elements 4. A declaration of a property that doesn't apply is left out, so that property is inherited or initial as usual:
+
+| Pseudo-element | Inherits from | What applies |
+|---|---|---|
+| `::before`, `::after`, `::backdrop`, `::file-selector-button` | The originating element | Everything |
+| `::first-line` | The originating element | Font, colour, `opacity`, background, text decoration and shadow, `letter-spacing`, `word-spacing`, `text-transform`, `line-height`, `vertical-align`, animations |
+| `::first-letter` | The element's `::first-line` | The same, plus margins, padding, borders, `box-shadow` and `float` |
+| `::placeholder` | The originating element | As `::first-line`, less `line-height` and `vertical-align` |
+| `::marker` | The originating element | Font, `white-space`, colour, `content`, `direction`, `unicode-bidi`, text properties, animations and transitions (CSS Lists 3 §3.1.1) |
+| `::selection`, `::highlight()` | The parent element's same highlight, every property | `color`, `background-color`, text decoration, `text-shadow`, stroke and fill. The rest are the originating element's |
+
+What else differs from an element:
+
+- `content: normal` computes to `none` on `::before` and `::after`, and stays `normal` on `::marker`, as CSS Content 3 says.
+- `attr()` in `content` is the attribute's value as a string, as CSS Values 5 substitutes it at computed-value time. A missing attribute gives the fallback, or `""`. `counter()`, `counters()`, strings and the quote keywords stay as written: there's no counting or quoting without layout.
+- A marker's `display` is `inline` for `list-style-position: inside` and `block` for outside, whatever's declared.
+- The user agent stylesheet gives `::marker` CSS Lists 3's rule (`unicode-bidi: isolate`, `font-variant-numeric: tabular-nums`, `white-space: pre`, `text-transform: none`), with `text-indent: 0` as browsers have it. `::backdrop` gets `position: fixed; inset: 0`, and `dialog::backdrop` the HTML Standard's background.
+- The root's highlight takes its `color` from the root element; other highlight properties start at their initial values there.
+
+`pseudo_exists` answers `Some(true)` or `Some(false)` for `::before` and `::after` (their `content` isn't `none` or `normal`, and they aren't `display: none`) and `::marker` (the element is a list item, and the marker's `content` isn't `none`, with a `list-style-type` or image when it's `normal`). Under an element with `display: none` none of them exist. For the rest the answer is `None`: whether there's a first line, a selection or a backdrop depends on text, layout or the top layer. It doesn't know that replaced elements such as `<img>` and `<input>` get no `::before`.
+
+A pseudo-element's values are worked out when you ask, not while the document is styled. Styling only matches each pseudo-element rule against the elements its bucket allows, and keeps the matches. A rule on `*` (like the user agent's `::marker`) isn't kept per element at all. So a page full of `*::before` rules styles about as fast as one without, if you never read them. Each `get_pseudo` call computes that pseudo-element then; a highlight computes its ancestors' highlights too.
+
 ## @import
 
 `@import url(theme.css) layer(theme) supports(display: grid) screen;` fetches `theme.css` through your `fetch`, if `supports()` holds and the media list matches, and puts its rules in layer `theme` (`layer` alone is an anonymous layer of its own). The layer is named even if the fetch gives nothing, as the spec says. Only `@import`s before any other rule count, after `@charset` and `@layer` statements, which name their layers first. `scope((.card))` puts the imported rules in that `@scope`, and `scope()` in the implicit one. Imports nest sixteen deep, and one styling follows 256 of them at most, so a sheet that imports itself ends.
@@ -111,36 +160,38 @@ Three more suites from web-platform-tests, all at the same pinned commit ([`1a2a
 | Suite | Data | Passed | Failed | Skipped |
 |---|---|---:|---:|---:|
 | Media queries | `tests/wpt-media`, from `css/mediaqueries` | 1,370 | 0 | 14 |
-| Computed values | `tests/wpt-computed`, from `css/*/parsing` and `css/*/inheritance*`, with the files | 11,287 | 754 | 357 |
-| Cascade and at-rules | `tests/wpt-cascade`, from `css/css-cascade`, `css/css-conditional/container-queries`, `css/css-properties-values-api` and `css/css-counter-styles/counter-style-at-rule`, with the files and what they import | 1,198 | 147 | 195 |
+| Computed values | `tests/wpt-computed`, from `css/*/parsing` and `css/*/inheritance*`, with the files | 11,356 | 755 | 355 |
+| Cascade, at-rules and pseudo-elements | `tests/wpt-cascade`, from `css/css-cascade`, `css/css-conditional/container-queries`, `css/css-properties-values-api`, `css/css-counter-styles/counter-style-at-rule` and `css/css-pseudo`, with the files and what they import | 1,343 | 131 | 199 |
 
 ```text
 wpt media queries: 1370 passed, 0 failed, 14 skipped
   applies: 1052 passed, 0 failed
   parseable: 283 passed, 0 failed
   serialize: 35 passed, 0 failed
-wpt computed values: 11287 passed, 754 failed, 357 skipped
+wpt computed values: 11356 passed, 755 failed, 355 skipped
   computed: 10835 passed, 728 failed
   inherited: 230 passed, 9 failed
   initial: 222 passed, 17 failed
-wpt cascade: 1198 passed, 147 failed, 195 skipped
-  css-cascade: 281 passed, 12 failed
-  css-conditional: 618 passed, 112 failed
+  pseudo: 69 passed, 1 failed
+wpt cascade: 1343 passed, 131 failed, 199 skipped
+  css-cascade: 285 passed, 14 failed
+  css-conditional: 661 passed, 94 failed
   css-counter-styles: 200 passed, 0 failed
   css-properties-values-api: 99 passed, 23 failed
+  css-pseudo: 98 passed, 0 failed
 ```
 
 These tests are JavaScript that asks the browser things, so each has a Node script in `crates/parsec-css/scripts` that runs the files in a sandbox with no DOM, where what a test asks goes through a probe, and records what the test expects:
 
 - **Media queries** (`wpt-media-cases.js`). Whether a query applies (through a `<style media>` and the computed style it gives, or `matchMedia().matches`), whether it parses (whether `mediaText` comes back `not all`), and how `matchMedia().media` writes it. A probe in a test answers yes, and the assertion then says what the test wants. Most of the cases are the Mozilla suite, `test_media_queries.html`, which changes the viewport between tests; the viewport is recorded with each case. Where it asks outside a test (to find the colour depth or resolution to test around), the probe answers for the environment the runner gives. The 14 skipped probe more than once in a test.
-- **Computed values** (`wpt-computed-cases.js`). Every `test_computed_value(property, specified, computed)`, the colour tests' `fuzzy_test_computed_color`, and `inheritance-testcommon.js`'s `assert_inherited`, `assert_not_inherited` and `assert_initial`. The runner parses the test file itself with Parsec, applies its `<style>`s and the user agent stylesheet, sets the value on `#target` as the test does, in an 800×600 viewport as WPT's is, and checks the computed value, and that it computes the same when set again. 12,041 cases from 378 files. The 357 skipped are tests that change the page from script or need a pseudo-element.
-- **Cascade and at-rules** (`wpt-cascade-cases.js`). Tests that add `<style>` elements from script and read a computed style, or read a rule through CSSOM: the additions are recorded, a `<template>`'s contents put into the page are recorded (the `@scope` tests are written that way), and an element is found again by the selector the test used, under the element it looked in. A sheet's `cssRules.length`, a rule's attributes (`conditionText`, `syntax`, `inherits`, `initialValue`, `constructor.name`) and whether its `cssText` has a descriptor in it are probes too, which the runner answers as CSSOM would: invalid rules dropped, the rest written back. The tests' own helper scripts (`cq-testcommon.js`, `counter-style-testcommon.js`, the properties-and-values `utils.js`) run in the sandbox, and `promise_test`s run one after another, a `<style>`'s load event firing when it's added. The runner fetches `@import`s from the files beside the test or from their `data:` URLs, and gives each container its computed `width` and `height` where they're in pixels, which is how the tests size them. 1,975 cases from 129 files; the 195 skipped change the page from script beyond styles and templates (`element.style`, `className`), need layout (`offsetTop`), shadow DOM or `CSS.registerProperty`.
+- **Computed values** (`wpt-computed-cases.js`). Every `test_computed_value(property, specified, computed)`, every `test_pseudo_computed_value(pseudo, property, specified, computed)` (the runner adds `#target::marker { property: specified }` and reads the pseudo-element), the colour tests' `fuzzy_test_computed_color`, and `inheritance-testcommon.js`'s `assert_inherited`, `assert_not_inherited` and `assert_initial`. The runner parses the test file itself with Parsec, applies its `<style>`s and the user agent stylesheet, sets the value on `#target` as the test does, in an 800×600 viewport as WPT's is, and checks the computed value, and that it computes the same when set again. 12,111 cases from 379 files. The 355 skipped are tests that change the page from script.
+- **Cascade and at-rules** (`wpt-cascade-cases.js`). Tests that add `<style>` elements from script and read a computed style, or read a rule through CSSOM: the additions are recorded, a `<template>`'s contents put into the page are recorded (the `@scope` tests are written that way), and an element is found again by the selector the test used, under the element it looked in. `getComputedStyle(element, "::before")` reads the pseudo-element. Declarations a test sets on one of the page's own rules (`document.styleSheets[0].cssRules[0].style.color = …`, as css-pseudo's allowed-properties tests do) are written into that `<style>`'s text, and a test that compares two reads (`assert_equals(getComputedStyle(target, '::first-line').position, getComputedStyle(target).position)`) is checked that way. A sheet's `cssRules.length`, a rule's attributes (`conditionText`, `syntax`, `inherits`, `initialValue`, `constructor.name`, `selectorText`) and whether its `cssText` has a descriptor in it are probes too, which the runner answers as CSSOM would: invalid rules dropped, the rest written back. The tests' own helper scripts (`cq-testcommon.js`, `counter-style-testcommon.js`, the properties-and-values `utils.js`) run in the sandbox, and `promise_test`s run one after another, a `<style>`'s load event firing when it's added. The runner fetches `@import`s from the files beside the test or from their `data:` URLs, and gives each container its computed `width` and `height` where they're in pixels, which is how the tests size them. 2,079 cases from 137 files; the 199 skipped change the page from script beyond styles and templates (`element.style`, `className`), need layout (`offsetTop`), shadow DOM, `CSS.registerProperty`, or `showModal()` for a `::backdrop`.
 
 Each runner has a `known-failures.txt`; the run fails if anything else fails or a listed case passes. `UPDATE_KNOWN_FAILURES=1 cargo test -p parsec-html-css --test wpt_computed` (or `wpt_media`, `wpt_cascade`) rewrites one, and `scripts/fetch-wpt-cascade.sh COMMIT` moves all three to another WPT commit.
 
 ## What fails, and why
 
-The computed values' 754, by what's behind them. [#92](https://github.com/parsec-html/parsec/issues/92)'s canonical forms took 313 off the list, since a computed value is written in the same shortest form:
+The computed values' 755, by what's behind them. One is a marker's `list-style`, which the test expects as `outside none disc` while WPT's own `list-style` tests expect the shortest form, `outside`. [#92](https://github.com/parsec-html/parsec/issues/92)'s canonical forms took 313 off the list, since a computed value is written in the same shortest form:
 
 | What | Why |
 |---|---|
@@ -149,22 +200,21 @@ The computed values' 754, by what's behind them. [#92](https://github.com/parsec
 | Colour corners | 121 cases: hue powerlessness at the thresholds browsers use, mixes whose colours are mixes, and `color-layers()`. |
 | Values the parser rejects | Everything [CSS values](CSS-values#what-fails-and-why) rejects can't compute either. |
 
-The cascade and at-rule tests' 147. [#100](https://github.com/parsec-html/parsec/issues/100) took 57 off the list: 39 style ranges (one more is `style(--foo: bar;)`, now unknown as it should be), 12 container query units in `@container` preludes, and 6 size queries with `calc()` mixing `px` and `em` or `rem`:
+The cascade and at-rule tests' 131. [#111](https://github.com/parsec-html/parsec/issues/111) took 18 off the list: the 13 pseudo-element cases, 4 `::before` cases in `display-none.html`, and one more in `container-for-shadow-dom.html` that needed only the pseudo-element. It added 2, where `layer-keyframes-override.html` compares against another element's computed style and needs an animation sampled. Before that, [#100](https://github.com/parsec-html/parsec/issues/100) took 57 off the list: 39 style ranges (one more is `style(--foo: bar;)`, now unknown as it should be), 12 container query units in `@container` preludes, and 6 size queries with `calc()` mixing `px` and `em` or `rem`:
 
 | Cases | What | Why |
 |---:|---|---|
 | 31 | `style()` queries | Queries on registered properties, on colours, and on values with `var()`, which need the queried value computed as the property would compute it |
-| 27 | Shadow DOM | Containers and `@scope` across shadow trees, `:host`, `::slotted` and tree-scoped container names. The tests use declarative shadow roots (`<template shadowrootmode>`), and Parsec's tree builder doesn't attach them yet: [The document tree](The-document-tree) has no shadow roots |
-| 13 | Pseudo-elements | `::before`, `::after`, `::marker`, `::first-line`, `::first-letter` and `::backdrop` as containers or styled inside one; `Styler` styles elements, not pseudo-elements |
+| 26 | Shadow DOM | Containers and `@scope` across shadow trees, `:host`, `::slotted` and tree-scoped container names. The tests use declarative shadow roots (`<template shadowrootmode>`), and Parsec's tree builder doesn't attach them yet: [The document tree](The-document-tree) has no shadow roots |
 | 23 | `@property` | Animating registered properties, unit cycles through `font-size`, and `initial-value`s with blocks in them |
 | 6 | Container query units in animations | `@keyframes` with `cqw` and the rest, sampled part-way through: there's no animation here |
 | 2 | An auto-sized container's units | `container-units-auto.html`: the container's height is 0 under size containment, but its width is `auto`, so the runner can't give its size without layout |
-| 19 | Containers that layout decides | Fragmentation, multicol, grid items, an ancestor with `display: none`, and containment that doesn't take |
+| 15 | Containers that layout decides | Fragmentation, multicol, grid items, an ancestor with `display: none`, and containment that doesn't take |
 | 7 | Unknown features | Queries where browsers find a feature unknown that this finds known, or the other way |
 | 4 | `@scope` | `@starting-style` in a scope, and `@import … scope()` with `&` rules in the imported sheet |
 | 6 | `var()` in a size query | Substituted against the container |
 | 6 | `revert-rule` | The tentative keyword |
-| 3 | Animations | `@keyframes` inside `@container`, and animated container longhands |
+| 5 | Animations | `@keyframes` inside `@container`, animated container longhands, and `@keyframes` in layers sampled at their start |
 
 ## Speed
 
@@ -182,11 +232,13 @@ Timed in `bench/` (`cargo run --release --manifest-path bench/Cargo.toml -- css`
 
 That's the second of two runs on 18 November 2026, each started with the one-minute load under 2.8; the first was within 1% on the total (2,770.5). It's about 6 µs an element with the user agent sheet alone (the HTML spec, 337,200 elements, in two seconds), and more where a page's own CSS is big: reddit's 284 KB of rules, many of them selectors that can only be tried by matching, cost 150 µs an element. Rules are bucketed by their rightmost id, class, type or attribute, so an element only tries the ones that could match; the selectors that can't be bucketed are the cost.
 
+Pseudo-elements ([#111](https://github.com/parsec-html/parsec/issues/111)) cost nothing until you ask for one. Styling a page only matches each pseudo-element rule's originating selector and records the matches. On reddit's 89 pseudo-element rules that's within 2% of styling without them, best of 15 runs, and pages with only the UA sheet are within noise.
+
 There's nothing to time against: Lexbor's style module attaches declarations to elements, but doesn't cascade them into computed values, evaluate media queries or inherit.
 
 ## Fuzzing
 
-The `parse` fuzz target also parses its input as a media query list and a supports condition, writes the media query list, evaluates both, and cascades the input as an author stylesheet onto a small page, reading a few computed values back. It ran clean for five minutes locally, 236,000 inputs. With [#95](https://github.com/parsec-html/parsec/issues/95) it also parses every at-rule as `@keyframes`, `@counter-style`, `@property`, `@import`, `@scope` and `@container` and writes each back, evaluates the container queries, and cascades with every `@import` fetching the input itself again and every container sized, so imports nest as deep as they're allowed. It ran clean for five minutes three times, 167,521, 148,288 and 133,166 inputs.
+The `parse` fuzz target also parses its input as a media query list and a supports condition, writes the media query list, evaluates both, and cascades the input as an author stylesheet onto a small page, reading a few computed values back. It ran clean for five minutes locally, 236,000 inputs. With [#95](https://github.com/parsec-html/parsec/issues/95) it also parses every at-rule as `@keyframes`, `@counter-style`, `@property`, `@import`, `@scope` and `@container` and writes each back, evaluates the container queries, and cascades with every `@import` fetching the input itself again and every container sized, so imports nest as deep as they're allowed. It ran clean for five minutes three times, 167,521, 148,288 and 133,166 inputs. With [#111](https://github.com/parsec-html/parsec/issues/111) it also works out every pseudo-element, and the input read as a pseudo-element name, on a `<p>`, an `<li>` and an `<input>`, and asks whether each exists. That's 33 more styles an input, so it's slower: it ran clean for five minutes, 35,600 inputs, with the machine's load around 5.
 
 ## Next to Lexbor
 
@@ -196,8 +248,9 @@ The `parse` fuzz target also parses its input as a media query list and a suppor
 | Media queries | Parsed by some at-rules; not evaluated (its [roadmap](https://lexbor.com/roadmap/)) | Parsed, written back and evaluated against an environment you give; all 1,370 WPT cases |
 | `@supports` | Not evaluated | Yes |
 | `@scope`, `@container`, `@import`, `@property` | No | Yes: scoping proximity, container sizes and `style()` from you, imports through your fetch, registered properties |
+| Pseudo-elements | Not styled | `::before`, `::after`, `::marker`, `::placeholder`, `::first-line`, `::first-letter`, highlights, `::backdrop` and `::file-selector-button`, computed when asked |
 | `@keyframes`, `@counter-style` | `@font-face`-style typed at-rules for a few; neither of these | Parsed and given back, the winner of each name |
-| Computed values, inheritance | No ([discussion #265](https://github.com/lexbor/lexbor/discussions/265)) | Yes, as `getComputedStyle()` writes them; 11,287 of WPT's 12,041 |
+| Computed values, inheritance | No ([discussion #265](https://github.com/lexbor/lexbor/discussions/265)) | Yes, as `getComputedStyle()` writes them; 11,356 of WPT's 12,111 |
 | `var()` | No ([lexbor#232](https://github.com/lexbor/lexbor/issues/232)) | Yes |
 | Layout | No | No |
 

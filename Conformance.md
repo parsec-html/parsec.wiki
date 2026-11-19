@@ -30,8 +30,8 @@ Every number on this page is what the test runners print, on `main`. CI writes t
 | CSS tokenizer tests | `crates/parsec-css/tests/css-tokenizer-tests`, romainmenke/css-tokenizer-tests at commit [`0db1d12`](https://github.com/romainmenke/css-tokenizer-tests/tree/0db1d128d02f0e3e38c9271f377eb8d70f280813) | 287 | 0 | 0 |
 | WPT CSS parsing | `crates/parsec-css/tests/wpt-values`, the static cases of web-platform-tests' `css/*/parsing` at commit [`1a2a0c5`](https://github.com/web-platform-tests/wpt/tree/1a2a0c5b99c748d173acff45965fa74921e091d7) | 14,758 | 135 | 129 |
 | WPT media queries | `crates/parsec-css/tests/wpt-media`, the static cases of `css/mediaqueries`, mostly the Mozilla suite, at the same commit | 1,370 | 0 | 14 |
-| WPT computed values | `crates/parsec-css/tests/wpt-computed`, `test_computed_value`, the colour tests and the inheritance tests of `css/*/parsing` and `css/*/inheritance*`, with the files, at the same commit | 11,287 | 754 | 357 |
-| WPT cascade and at-rules | `crates/parsec-css/tests/wpt-cascade`, the static cases of `css/css-cascade`, `css/css-conditional/container-queries`, `css/css-properties-values-api` and `css/css-counter-styles/counter-style-at-rule`, with the files, at the same commit | 1,198 | 147 | 195 |
+| WPT computed values | `crates/parsec-css/tests/wpt-computed`, `test_computed_value`, the colour tests and the inheritance tests of `css/*/parsing` and `css/*/inheritance*`, with the files, at the same commit | 11,356 | 755 | 355 |
+| WPT cascade, at-rules and pseudo-elements | `crates/parsec-css/tests/wpt-cascade`, the static cases of `css/css-cascade`, `css/css-conditional/container-queries`, `css/css-properties-values-api`, `css/css-counter-styles/counter-style-at-rule` and `css/css-pseudo`, with the files, at the same commit | 1,343 | 131 | 199 |
 
 The runners print exactly this:
 
@@ -64,11 +64,12 @@ wpt css parsing: 14758 passed, 135 failed, 129 skipped
   shorthand: 227 passed, 167 failed
   valid: 8760 passed, 669 failed
 wpt media queries: 1370 passed, 0 failed, 14 skipped
-wpt computed values: 10974 passed, 1067 failed, 357 skipped
-  computed: 10525 passed, 1038 failed
-  inherited: 229 passed, 10 failed
-  initial: 220 passed, 19 failed
-wpt cascade: 1198 passed, 147 failed, 195 skipped
+wpt computed values: 11356 passed, 755 failed, 355 skipped
+  computed: 10835 passed, 728 failed
+  inherited: 230 passed, 9 failed
+  initial: 222 passed, 17 failed
+  pseudo: 69 passed, 1 failed
+wpt cascade: 1343 passed, 131 failed, 199 skipped
 ```
 
 The encoding suites, what each case checks and why one html5lib case is skipped are on [Encoding](Encoding#conformance). The last line isn't a WPT count: it's an encoder round trip over the same pages, since WPT's own encoder tests need a browser.

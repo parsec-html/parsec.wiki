@@ -2,6 +2,17 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 
 ## Unreleased
 
+### CSS: pseudo-elements' computed values
+
+[PR #112](https://github.com/parsec-html/parsec/pull/112), closing [#111](https://github.com/parsec-html/parsec/issues/111). In `parsec-html-css`:
+
+- `Styled::get_pseudo(el, &Pseudo::Before, property)`, `computed_pseudo` and `pseudo_exists`, for `::before`, `::after`, `::marker`, `::placeholder`, `::first-line`, `::first-letter`, `::selection`, `::highlight()`, `::backdrop` and `::file-selector-button`. `Pseudo::parse("::before")` reads a name.
+- Rules ending in a pseudo-element match their originating element, with the pseudo-element in their specificity, and `@container` can find the originating element itself.
+- Each pseudo-element inherits as CSS Pseudo-Elements 4 says (`::first-letter` from `::first-line`, highlights from the parent's highlight) and takes only the properties that apply to it. `content: normal` is `none` on `::before` and `::after`, and `attr()` in `content` is substituted.
+- The user agent stylesheet has CSS Lists 3's `::marker` rule and `::backdrop`'s.
+- They're worked out when you ask, so styling a page costs no more for having them.
+- WPT: the cascade runner reads `getComputedStyle(el, pseudo)` and runs css-pseudo's static tests, 1,343 of 1,474 (from 1,198 of 1,345); the computed-value runner runs `test_pseudo_computed_value`, 11,356 of 12,111.
+
 ### CSS: style ranges and container query units
 
 [PR #109](https://github.com/parsec-html/parsec/pull/109), part of [#100](https://github.com/parsec-html/parsec/issues/100). In `parsec-html-css`:
