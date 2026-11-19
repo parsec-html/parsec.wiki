@@ -1,6 +1,6 @@
 Pages arrive as bytes, and the bytes don't say what they are. `parsec-html-encoding` works it out the way a browser does, decodes the page and parses it. The decoding itself is [encoding_rs](https://github.com/hsivonen/encoding_rs), the implementation of the WHATWG Encoding Standard that Firefox ships, so you get the same text Firefox would show.
 
-On this page: [Add it](#add-it) · [`parse_bytes`](#parse_bytes) · [`Options`](#options) · [`Parsed` and `Confidence`](#parsed-and-confidence) · [How the encoding is chosen](#how-the-encoding-is-chosen) · [When a `<meta>` turns up late](#when-a-meta-turns-up-late) · [`sniff`](#sniff) · [`prescan`](#prescan) · [`locale_default`](#locale_default) · [Decoding and encoding text yourself](#decoding-and-encoding-text-yourself) · [`ByteParser`: bytes as they arrive](#byteparser-bytes-as-they-arrive) · [Conformance](#conformance) · [Speed](#speed) · [Next to Lexbor](#next-to-lexbor)
+On this page: [Add it](#add-it) · [`parse_bytes`](#parse_bytes) · [`Options`](#options) · [`Parsed` and `Confidence`](#parsed-and-confidence) · [How the encoding is chosen](#how-the-encoding-is-chosen) · [When a `<meta>` turns up late](#when-a-meta-turns-up-late) · [`sniff`](#sniff) · [`prescan`](#prescan) · [`locale_default`](#locale_default) · [Decoding and encoding text yourself](#decoding-and-encoding-text-yourself) · [`ByteParser`: bytes as they arrive](#byteparser-bytes-as-they-arrive) · [`Offsets`: positions in the bytes](#offsets-positions-in-the-bytes) · [From Python, JavaScript and C](#from-python-javascript-and-c) · [Conformance](#conformance) · [Speed](#speed) · [Next to Lexbor](#next-to-lexbor)
 
 ## Add it
 
@@ -45,7 +45,7 @@ pub struct Options {
 
 - `html`: the parse itself, as for [`parse_with`](Parsing#parse_with-and-options): scripting, the time budget, the depth limit.
 - `transport`: the encoding the transport layer gave you, usually the `charset` in an HTTP `Content-Type`. Look the label up with `Encoding::for_label`, which follows the standard's "get an encoding": case doesn't matter, surrounding whitespace is ignored, and an unknown label gives `None`, which is what you want to pass on, since the standard ignores a charset it doesn't know.
-- `fallback`: the encoding when nothing names one. The default is windows-1252, what browsers use for English and most of Western Europe. [`locale_default`](#locale_default) gives the one for another language.
+- `fallback`: the encoding when nothing names one and the bytes aren't valid UTF-8. The default is windows-1252, what browsers use for English and most of Western Europe. [`locale_default`](#locale_default) gives the one for another language.
 
 `Options::default()` is no transport encoding, a windows-1252 fallback and `parsec::Options::default()`.
 
@@ -88,9 +88,10 @@ This is the HTML Standard's [encoding sniffing algorithm](https://html.spec.what
 | A byte order mark: `EF BB BF`, `FE FF` or `FF FE` | a UTF-8 BOM | certain |
 | `Options::transport` | `charset=euc-jp` from HTTP | certain |
 | The [prescan](#prescan) of the first 1,024 bytes | `<meta charset="gbk">` | tentative |
+| Autodetection: bytes with something beyond ASCII that are all valid UTF-8 | `caf\xc3\xa9` | tentative, as UTF-8 |
 | `Options::fallback` | windows-1252 | tentative |
 
-The BOM wins even over HTTP, as in every browser, and the BOM is removed from the text. The steps the standard has for browsers only (an encoding the user picked from a menu, the parent frame's encoding, what the page was last time) have no meaning here and aren't taken. Guessing from the text itself, which the standard allows and discourages, isn't done either: you'd get different answers from different libraries, and the html5lib suite's `chardet/` sample is the only test of it.
+The BOM wins even over HTTP, as in every browser, and the BOM is removed from the text. The steps the standard has for browsers only (an encoding the user picked from a menu, the parent frame's encoding, what the page was last time) have no meaning here and aren't taken. The standard lets a browser guess from the bytes before it falls back ("the user agent may attempt to autodetect the character encoding from applying frequency analysis or other algorithms to the data stream"), and browsers do: Firefox's chardetng and Chrome's CED both recognise UTF-8. Parsec takes that one narrow, deterministic guess and no other. If the bytes have anything beyond ASCII and every one of them is valid UTF-8, the page is UTF-8, tentatively, so a `<meta>` the parser meets later can still change it. Bytes that aren't valid UTF-8 fall back, and so does pure ASCII, which says nothing either way. Legacy text is almost never valid UTF-8 by accident: windows-1252's accented letters, Shift_JIS's and GBK's double bytes all break UTF-8's rules within a few characters. Frequency analysis to tell Shift_JIS from EUC-KR isn't done: you'd get different answers from different libraries, and the html5lib suite's `chardet/` sample is the only test of it.
 
 ## When a `<meta>` turns up late
 
@@ -226,11 +227,52 @@ Here's what happens to the bytes:
 - **Then each piece is decoded and parsed as it arrives.** encoding_rs's `Decoder` turns it into text, keeping a character cut between pieces for the next one, and the text goes straight into [`parsec::Parser`](Parsing), the chunked parser.
 - **A late `<meta>` still changes the encoding.** If the encoding was a guess and the parser meets a `<meta>` naming another, `finish` decodes and parses once more, exactly as [`parse_bytes` does](#when-a-meta-turns-up-late).
 
+With no `<meta>` in the first 1,024 bytes, the autodetection looks at the bytes held back, and a UTF-8 character cut off at their end still counts as valid, since the rest of it is on its way. `parse_bytes` looks at the whole input. They can disagree: UTF-8 that starts after 1,024 bytes of ASCII, or a byte past the first 1,024 that isn't UTF-8. Waiting longer would only move the line, so `ByteParser` doesn't. While the encoding is a guess it has every byte anyway (see below), so `finish` runs the same check over all of them and, when the answer differs, parses as `parse_bytes` would. That's one more parse, as rarely as a late `<meta>` costs one, and the streamed result stays the same as the whole one for every cut.
+
 That last rule has a price. While the encoding is a guess, `ByteParser` keeps every byte it's fed, in case it needs them again, so the page sits in memory once more as bytes beside the document, which holds the decoded text anyway. When a BOM or the transport encoding decides, nothing is kept beyond the decoder's few bytes of state. So if you have the HTTP `charset`, pass it.
 
 A time budget in `Options::html` counts only the time spent inside `feed` and `finish`, both parses together, not the time you spend waiting on the network.
 
 If you want to decode a stream yourself without parsing it, encoding_rs's `Decoder` is there too: `Encoding::new_decoder()`, then `decode_to_string(chunk, &mut out, last)` a piece at a time.
+
+## `Offsets`: positions in the bytes
+
+With `spans` or `errors` on, the parser's offsets count UTF-8 bytes into the decoded page. If you have the bytes the page came as, you usually want offsets into those. `Offsets` turns one into the other:
+
+```rust
+use parsec_encoding::{Offsets, Options, parse_bytes};
+
+let page = b"<meta charset=shift_jis><p>\x93\xfa\x96\x7b<b>!</b>";
+let options = Options {
+    html: parsec::Options { spans: true, ..Default::default() },
+    ..Options::default()
+};
+let parsed = parse_bytes(page, options).unwrap();
+let offsets = Offsets::new(page, parsed.encoding);
+let doc = &parsed.document;
+let b = (0..doc.len() as u32).find(|&n| doc.lower_name(n) == Some("b")).unwrap();
+let span = doc.span(b).unwrap();          // 33..36 in the decoded text
+let (start, end) = (offsets.to_source(span.start), offsets.to_source(span.end));
+assert_eq!(&page[start..end], b"<b>");    // 31..34 in the bytes
+```
+
+`Offsets::new(bytes, encoding)` decodes the bytes again as `parse_bytes` and `ByteParser` decoded them, noting where each character's bytes began, and keeps only the places where the two stop moving in step: after a byte order mark, at each character whose length differs (a Shift_JIS kanji is 2 bytes and 3 in UTF-8), and around each run the decoder replaced with U+FFFD. `to_source(decoded)` and `to_decoded(source)` look up the nearest of those and count on. ASCII and clean UTF-8 cost nothing (`is_identity()` says so); text that's all non-ASCII costs 8 bytes a character. For ISO-2022-JP, a character just after an escape sequence starts at the escape.
+
+UTF-8 and the single-byte encodings take one pass. The other multi-byte encodings go through encoding_rs's decoder a byte at a time, since that's the only way it says which bytes made which character: on a 773 KB Shift_JIS page that took 10.8 ms against 4.5 ms for the parse, measured twice on an Apple M2 Max at a load of 3. It's built only when you ask for positions.
+
+`crates/parsec-encoding/tests/offsets.rs` checks it on every html5lib `encoding/` input (as written, behind a UTF-8 byte order mark and widened to UTF-16 both ways) and the WPT legacy multi-byte pages: each of 187,952 element and attribute spans on 334 pages, mapped back, decodes to what the span covers in the decoded page, and maps forward again to where it began.
+
+## From Python, JavaScript and C
+
+The bindings take bytes too, with this crate underneath, and give positions as offsets into those bytes:
+
+| | Whole | As it arrives | Encoding |
+|---|---|---|---|
+| [Python](Python#bytes-and-encodings) | `HTMLParser(data, transport_encoding=..., default_encoding=...)` | `StreamParser(...)`, `feed(data)`, `close()` | `parser.encoding`, `parser.encoding_confidence`; `encoding_for_locale(tag)` is `locale_default` |
+| [JavaScript](WASM#bytes) | `parseBytes(bytes, { transportEncoding, defaultEncoding })` | `new ByteParser(options)`, `feed(bytes)`, `finish()` | `doc.characterSet`, `doc.encodingConfidence` |
+| [C](C-API#bytes-in-any-encoding) | `parsec_parse_bytes(bytes, len, transport, transport_len, flags, &doc, &encoding)` | `parsec_byte_parser_new`, `_feed`, `_finish`, `_free` | `parsec_document_encoding(doc)` |
+
+In all three a transport label that names no encoding is passed over, as the HTML Standard says, and each runs the 82 html5lib cases through both entry points, the streamed one in pieces of 1 to 7 bytes, with all 82 passing.
 
 ## Conformance
 

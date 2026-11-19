@@ -1,6 +1,6 @@
-Parsec on npm is `parsec-html`: the parser compiled to WebAssembly, with TypeScript types, for Node and for browsers. Node names follow the DOM wherever the DOM has a name for the thing, so code written against a browser's tree reads the same. It also has XPath 1.0, where every node was written in the source, and the parse errors.
+Parsec on npm is `parsec-html`: the parser compiled to WebAssembly, with TypeScript types, for Node and for browsers. Node names follow the DOM wherever the DOM has a name for the thing, so code written against a browser's tree reads the same. It also has XPath 1.0, where every node was written in the source, the parse errors, and pages as bytes in any encoding, found the way a browser finds it.
 
-On this page: [Install](#install) · [A first page](#a-first-page) · [Loading it](#loading-it) · [Parsing](#parsing) · [Document](#document) · [Node](#node) · [XPath](#xpath) · [Spans](#spans) · [Parse errors](#parse-errors) · [Memory](#memory) · [Size](#size) · [Working on it](#working-on-it)
+On this page: [Install](#install) · [A first page](#a-first-page) · [Loading it](#loading-it) · [Parsing](#parsing) · [Bytes](#bytes) · [Document](#document) · [Node](#node) · [XPath](#xpath) · [Spans](#spans) · [Parse errors](#parse-errors) · [Memory](#memory) · [Size](#size) · [Working on it](#working-on-it)
 
 ## Install
 
@@ -44,8 +44,37 @@ await init();
 |---|---|
 | `parse(html, options?)` | a whole document, as a browser builds it |
 | `parseFragment(html, context?, options?)` | the markup as the contents of a `context` element (`"div"` if you leave it out), as `innerHTML` parses it: `parseFragment("<td>1", "tr")` |
+| `parseBytes(bytes, options?)` | a whole document from a `Uint8Array`, decoded as a browser decodes it; see [Bytes](#bytes) |
+| `new ByteParser(options?)` | the same for bytes that arrive in pieces: `feed(bytes)`, then `finish()` |
 
 `options` is `{ scripting?: boolean, maxDepth?: number, spans?: boolean, errors?: boolean }`: `scripting` parses `<noscript>` as a browser with JavaScript on does, `maxDepth` keeps the tree at most that deep, as Chromium does at 512, `spans` records where each node and attribute was written ([Spans](#spans)), and `errors` keeps the parse errors ([Parse errors](#parse-errors)). Input over 512 MiB throws.
+
+## Bytes
+
+Hand over what `fetch` gave you and Parsec finds the encoding by the HTML Standard's sniffing: a byte order mark, then `transportEncoding` (the `charset` from the `Content-Type`, by any label the Encoding Standard knows; one it doesn't is passed over, as browsers do), then a `<meta>` in the first 1,024 bytes, then UTF-8 if the bytes are valid UTF-8 (the standard's autodetection step, as Firefox and Chrome take it), then `defaultEncoding`, windows-1252 unless you give another. A `<meta>` the parser meets later, naming another encoding, makes it parse again in that one, once, as a browser reloads.
+
+```js
+import { parseBytes, ByteParser } from "parsec-html";
+
+const res = await fetch(url);
+const charset = /charset=([^;]+)/i.exec(res.headers.get("content-type") ?? "")?.[1];
+const doc = parseBytes(new Uint8Array(await res.arrayBuffer()), { transportEncoding: charset });
+doc.characterSet;        // "Shift_JIS"
+doc.encodingConfidence;  // "certain"
+
+// Or as it arrives, with the same result however the bytes are cut:
+const parser = new ByteParser({ transportEncoding: charset, spans: true });
+for await (const chunk of res.body) parser.feed(chunk);
+const streamed = parser.finish();
+```
+
+The options are `ByteParseOptions`: `ParseOptions` and `transportEncoding?: string` and `defaultEncoding?: string`. A `defaultEncoding` the Encoding Standard doesn't know throws. `characterSet` is the Encoding Standard's name for the encoding, as the DOM's `document.characterSet`; it's `"UTF-8"` for a string, as `DOMParser` says. `encodingConfidence` is `"certain"` when a byte order mark, the transport encoding or a `<meta>` the parser met decided it, `"tentative"` when only the prescan, the UTF-8 detection or the default did, and `undefined` for a string.
+
+A `ByteParser` finishes once; `feed` or `finish` after that throws. Until the encoding is known it holds the bytes back (a byte order mark or a transport encoding decides at once, a whole `<meta>` as soon as it's read, and otherwise 1,024 bytes), and while the encoding is a guess it keeps every byte, in case a late `<meta>` means parsing again. Pass the transport encoding when you have it.
+
+Spans and error offsets for bytes are byte offsets into the `Uint8Array`, in whatever encoding it was: `bytes.subarray(span.start, span.end)` is the tag as it was sent, a Shift_JIS kanji counting two. `line` and `column` count characters of the decoded page.
+
+The 82 html5lib-tests `encoding/` cases that don't need a script engine run through both, in Node and in Firefox, `parseBytes` whole and `ByteParser` in pieces of 1 to 7 bytes, and all pass. The [Encoding](Encoding) page has the decoders' own conformance.
 
 ## Document
 
@@ -59,6 +88,8 @@ await init();
 | `selectFirst(selector)` | the first match, found without looking further, or `undefined` |
 | `xpath(expr)` | an XPath 1.0 query from the document node; see [XPath](#xpath) |
 | `errors` | the [parse errors](#parse-errors), an array of `ParseError` |
+| `characterSet` | the encoding bytes were decoded from (`"Shift_JIS"`), or `"UTF-8"` for a string; see [Bytes](#bytes) |
+| `encodingConfidence` | `"certain"` or `"tentative"`, or `undefined` for a string |
 
 ## Node
 
@@ -117,6 +148,8 @@ doc.selectFirst("div").span.line; // 2
 
 A `Span` has `start` and `end`, indexes into the string you parsed in UTF-16 units, as JavaScript counts, so `src.slice(span.start, span.end)` is the source exactly, emoji and other characters past the Basic Multilingual Plane included. It also has the `line` and `column` of `start`, both from 1. The column counts characters, not UTF-16 units: an emoji moves the index by two and the column by one.
 
+For a document from bytes, `start` and `end` are byte offsets into them instead; see [Bytes](#bytes).
+
 The parser counts UTF-8 bytes. For a string with anything beyond ASCII, the package keeps a copy of it and, the first time a span or error is read, a table of UTF-16 units per 64 bytes, so each conversion after that looks at 64 bytes at most. ASCII strings need neither, and nothing is kept without `spans` or `errors`.
 
 `span` is an element's start tag from `<` to `>`, or a whole text node, comment or doctype; `endSpan` is the end tag that closed an element. All three are `undefined` without `{ spans: true }`, for what the parser implied (`<html>`, `<head>`, `<body>`, `<tbody>` nobody wrote), and for what an edit made.
@@ -138,7 +171,7 @@ A `Document` and each `Node` you're handed hold the parsed tree alive between th
 
 ## Size
 
-The WebAssembly is 869 KB, 361 KB gzipped. XPath and spans added 110 KB of that (46 KB gzipped) and parse errors 21 KB (7 KB): `main` before them built to 739 KB, 308 KB gzipped. It's built with `opt-level = "s"` and `wasm-opt -Os`: `"z"` saved 59 KB but parsed the 13 pages in [`bench/`](Benchmarks) 40% slower (131 ms against 186 ms in Node 22, measured at a load of 5.8). CI writes the sizes into each run's summary.
+The WebAssembly is 1,071 KB, 504 KB gzipped. Bytes in added 201 KB of that (142 KB gzipped), nearly all of it encoding_rs's decoding tables for the Chinese, Japanese and Korean encodings: `main` before it built to 871 KB, 362 KB gzipped. That's under the 150 KB gzipped over which it would have gone behind a separate entry point, so it's in the one build. XPath and spans added 110 KB (46 KB gzipped) and parse errors 21 KB (7 KB): `main` before them built to 739 KB, 308 KB gzipped. It's built with `opt-level = "s"` and `wasm-opt -Os`: `"z"` saved 59 KB but parsed the 13 pages in [`bench/`](Benchmarks) 40% slower (131 ms against 186 ms in Node 22, measured at a load of 5.8). CI writes the sizes into each run's summary.
 
 ## Working on it
 

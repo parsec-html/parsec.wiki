@@ -2,6 +2,19 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 
 ## Unreleased
 
+### Bytes in from Python, JavaScript and C
+
+[PR #118](https://github.com/parsec-html/parsec/pull/118), closing [#116](https://github.com/parsec-html/parsec/issues/116). The bindings decode a page given as bytes the way `parse_bytes` does, whole or as it arrives:
+
+- Python: `HTMLParser(data, transport_encoding=None, default_encoding=None)` sniffs `bytes`; `parser.encoding` and `parser.encoding_confidence`; `StreamParser(...)` with `feed(data)` and `close()`, which returns an `HTMLParser`; `encoding_for_locale(tag)`. See [Python](Python#bytes-and-encodings).
+- **Python behaviour change, a small one:** `bytes` used to be read as UTF-8 whatever they were. UTF-8 still decodes as UTF-8, declared or not. Bytes that aren't valid UTF-8 and don't name their encoding used to get U+FFFD for each bad byte, and now decode as windows-1252, as in a browser. `transport_encoding` or `default_encoding` with a `str` raises `TypeError`.
+- JavaScript: `parseBytes(bytes, { transportEncoding, defaultEncoding, ...ParseOptions })`, `new ByteParser(options)` with `feed(bytes)` and `finish()`, and `Document.characterSet` and `encodingConfidence`; TypeScript's `ByteParseOptions`. The WebAssembly grows by 201 KB, 142 KB gzipped, to 1,071 KB, 504 KB gzipped. See [WASM](WASM#bytes).
+- C: `parsec_parse_bytes`, `parsec_document_encoding`, and `parsec_byte_parser_new`, `_feed`, `_finish` and `_free` with the `parsec_byte_parser` handle. All additions. See [C API](C-API#bytes-in-any-encoding).
+- In all three, spans and error offsets for bytes are byte offsets into those bytes, in their own encoding, and a transport label that names no encoding is passed over.
+- `parsec-html-encoding`: the sniffing's autodetection step. With no BOM, transport encoding or `<meta>` in the first 1,024 bytes, bytes with something beyond ASCII that are all valid UTF-8 are UTF-8, tentatively, before the fallback. `ByteParser` guesses from the bytes it holds back and, when the whole input says otherwise, parses again at `finish`, so it still gives what `parse_bytes` gives. All 82 html5lib encoding cases still pass.
+- `parsec-html-encoding`: `Offsets`, which turns offsets into the decoded page into offsets into its bytes and back. `parse_bytes` no longer reads the clock without a budget, which panicked in WebAssembly. See [Encoding](Encoding#offsets-positions-in-the-bytes).
+- Tests: the 82 html5lib encoding cases through each binding, whole and in pieces of 1 to 7 bytes, all passing; 187,952 spans on 334 pages mapped back to their bytes.
+
 ### Encoding: bytes streamed into the parser
 
 [PR #115](https://github.com/parsec-html/parsec/pull/115), closing [#25](https://github.com/parsec-html/parsec/issues/25). In `parsec-html-encoding`:

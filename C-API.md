@@ -1,6 +1,6 @@
-Parsec's C API is a shared or static library, `libparsec`, with one header, `parsec.h`. It covers what bindings to Lexbor use most: parsing a document or a fragment, selectors, walking the tree, attributes, text, editing and serializing. It also has what Lexbor's C API doesn't: XPath 1.0, where each node and attribute was written, and parse errors with line and column. The code is in `crates/parsec-capi`, and the header is generated from it by cbindgen and checked in.
+Parsec's C API is a shared or static library, `libparsec`, with one header, `parsec.h`. It covers what bindings to Lexbor use most: parsing a document or a fragment, selectors, walking the tree, attributes, text, editing and serializing. It also has what Lexbor's C API doesn't: XPath 1.0, where each node and attribute was written, parse errors with line and column, and pages as bytes in any encoding, sniffed as a browser sniffs them, whole or as they arrive. The code is in `crates/parsec-capi`, and the header is generated from it by cbindgen and checked in.
 
-On this page: [Getting it](#getting-it) · [A first program](#a-first-program) · [Linking](#linking) · [The rules](#the-rules) · [Parsing](#parsing) · [The tree](#the-tree) · [Attributes](#attributes) · [Text and markup](#text-and-markup) · [Selectors](#selectors) · [XPath](#xpath) · [Source positions](#source-positions) · [Parse errors](#parse-errors) · [Editing](#editing) · [Status codes](#status-codes) · [Threads](#threads) · [What isn't in it yet](#what-isnt-in-it-yet) · [How it's tested](#how-its-tested)
+On this page: [Getting it](#getting-it) · [A first program](#a-first-program) · [Linking](#linking) · [The rules](#the-rules) · [Parsing](#parsing) · [Bytes in any encoding](#bytes-in-any-encoding) · [The tree](#the-tree) · [Attributes](#attributes) · [Text and markup](#text-and-markup) · [Selectors](#selectors) · [XPath](#xpath) · [Source positions](#source-positions) · [Parse errors](#parse-errors) · [Editing](#editing) · [Status codes](#status-codes) · [Threads](#threads) · [What isn't in it yet](#what-isnt-in-it-yet) · [How it's tested](#how-its-tested)
 
 > [!NOTE]
 > Parsec isn't released, so the API can still change before 0.1.0. Coming from Lexbor? [Moving from Lexbor](Moving-from-Lexbor) has each Lexbor call next to this API's.
@@ -119,13 +119,13 @@ On macOS the shared library's install name is `@rpath/libparsec.dylib`, so give 
 
 These hold for every function, and the top of `parsec.h` says them too.
 
-**Handles are opaque.** A `parsec_document` comes from `parsec_parse`, `parsec_parse_with` or `parsec_parse_fragment`, and goes back with `parsec_document_free`. A `parsec_selector` comes from `parsec_selector_compile` and goes back with `parsec_selector_free`. A `parsec_xpath` comes from `parsec_xpath_compile` and goes back with `parsec_xpath_free`, and a `parsec_xpath_result` from `parsec_xpath_evaluate` goes back with `parsec_xpath_result_free`. No handle's layout is part of the API; the one struct you see inside is `parsec_syntax_error`.
+**Handles are opaque.** A `parsec_document` comes from `parsec_parse`, `parsec_parse_with` or `parsec_parse_fragment`, and goes back with `parsec_document_free`. A `parsec_selector` comes from `parsec_selector_compile` and goes back with `parsec_selector_free`. A `parsec_xpath` comes from `parsec_xpath_compile` and goes back with `parsec_xpath_free`, and a `parsec_xpath_result` from `parsec_xpath_evaluate` goes back with `parsec_xpath_result_free`. A `parsec_byte_parser` comes from `parsec_byte_parser_new` and goes back with `parsec_byte_parser_free`, finished or not. No handle's layout is part of the API; the one struct you see inside is `parsec_syntax_error`.
 
 **NULL is safe.** Pass NULL for a handle and you get `PARSEC_ERR_NULL`, or NULL, `PARSEC_NO_NODE`, 0 or false, whichever the function returns. The free functions ignore NULL.
 
 **Nodes are numbers.** A `parsec_node` is a `uint32_t`, the node's index in its document; the document itself is node 0, which `parsec_root()` returns. A number stays valid, and means the same node, for as long as the document lives. Removing a node only detaches it, so there's nothing to dangle: the class of use-after-free you get with Lexbor's `lxb_dom_node_t *` after `lxb_dom_node_destroy` can't happen. Every function checks the number against the document, and one that isn't a node of it is refused with `PARSEC_ERR_NO_SUCH_NODE` (or `PARSEC_NO_NODE`, NULL or 0), never read. A node number from one document means nothing in another; nothing stops you passing it, but you get a different node or an error, never a crash.
 
-**Strings in** are a pointer and a length in bytes, UTF-8, with no NUL needed. NULL with a length of 0 is the empty string. Bytes that aren't UTF-8 become U+FFFD, as decoding a page as UTF-8 would make them. A length over `PTRDIFF_MAX` is refused.
+**Strings in** are a pointer and a length in bytes, UTF-8, with no NUL needed. NULL with a length of 0 is the empty string. Bytes that aren't UTF-8 become U+FFFD, as decoding a page as UTF-8 would make them. The exception is a page given to `parsec_parse_bytes` or a `parsec_byte_parser`, which is decoded in whatever encoding it's in ([Bytes in any encoding](#bytes-in-any-encoding)). A length over `PTRDIFF_MAX` is refused.
 
 **Strings out** come in two kinds, and the type says which:
 
@@ -134,6 +134,7 @@ These hold for every function, and the top of `parsec.h` says them too.
 | `const char *` with `*len` | `parsec_node_name`, `parsec_node_value`, `parsec_doctype_public_id`, `parsec_doctype_system_id`, `parsec_attr_get`, `parsec_attr_at` | no | the document is next changed or freed | nothing; it belongs to the document |
 | `const char *` with `*len` | `parsec_xpath_result_string` | no | the result is freed | nothing; it belongs to the result |
 | `const char *` with `code_len` | a `parsec_syntax_error`'s `code` | no | always: it's static | nothing |
+| `const char *` | `parsec_document_encoding`, and `*encoding` from `parsec_parse_bytes` | yes | the document is freed | nothing; it belongs to the document |
 | `char *` with `*len` | `parsec_inner_html`, `parsec_outer_html`, `parsec_text`, and the message from `parsec_selector_compile`, `parsec_xpath_compile` or `parsec_xpath_evaluate` | yes, after `*len` bytes | you free it | `parsec_string_free` |
 
 A borrowed string's `len` pointer is required, since there's no NUL to find its end by; with a NULL `len` you get NULL. An owned string's `len` may be NULL. Free an owned string with `parsec_string_free` only, not `free()`: the library has its own allocator, and on Windows a different C runtime too.
@@ -168,6 +169,43 @@ parsec_document_free(frag);
 ```
 
 A leading byte order mark is dropped from a whole document and kept in a fragment, as browsers do.
+
+## Bytes in any encoding
+
+A page off the network is bytes, and its encoding may be anything: Shift_JIS, windows-1251, UTF-16. `parsec_parse_bytes` decodes it the way a browser does, by the HTML Standard's encoding sniffing, and parses it:
+
+1. A byte order mark, if the bytes start with one.
+2. The transport layer's encoding, if you pass one: the `charset` of an HTTP `Content-Type`, by any of the Encoding Standard's labels (`"shift_jis"`, `"sjis"`, `"latin1"`, any case). A label that names no encoding is passed over, as browsers pass over `charset=utf8mb4`.
+3. A `<meta charset>` or `<meta http-equiv=Content-Type>` in the first 1,024 bytes.
+4. UTF-8, if the bytes have anything beyond ASCII and are all valid UTF-8: the standard's autodetection step, as Firefox and Chrome take it.
+5. windows-1252, as in a browser set to English.
+
+When the encoding was only a guess (steps 3 to 5) and the parser meets a `<meta>` naming another, it parses the page again in that one, once, as a browser reloads.
+
+| Function | Does |
+|---|---|
+| `parsec_status parsec_parse_bytes(const char *bytes, size_t len, const char *transport, size_t transport_len, uint32_t flags, parsec_document **out, const char **encoding)` | Decodes and parses a whole document. `transport` is NULL with a length of 0 for none. `flags` are `parsec_parse`'s. If `encoding` isn't NULL, `*encoding` is the name of the encoding used. |
+| `const char *parsec_document_encoding(const parsec_document *doc)` | The name of the encoding a document's bytes were decoded from, in the Encoding Standard's spelling: `"UTF-8"`, `"Shift_JIS"`, `"windows-1252"`. NUL-terminated, the document's until it's freed; NULL for a document parsed from text. |
+| `parsec_status parsec_byte_parser_new(const char *transport, size_t transport_len, uint32_t flags, parsec_byte_parser **out)` | Starts a parse of bytes that arrive in pieces. |
+| `parsec_status parsec_byte_parser_feed(parsec_byte_parser *parser, const char *bytes, size_t len)` | The next piece. |
+| `parsec_status parsec_byte_parser_finish(parsec_byte_parser *parser, parsec_document **out)` | The end of the page: the document, the same one `parsec_parse_bytes` gives for all the pieces joined, however they were cut, mid-character included. |
+| `void parsec_byte_parser_free(parsec_byte_parser *parser)` | Frees it, finished or not. |
+
+```c
+/* charset from the response's Content-Type, or NULL and 0 */
+parsec_byte_parser *p;
+parsec_byte_parser_new(charset, charset_len, PARSEC_SPANS, &p);
+while ((n = read_some(conn, buf, sizeof buf)) > 0)
+    parsec_byte_parser_feed(p, buf, n);
+parsec_document *doc;
+if (parsec_byte_parser_finish(p, &doc) == PARSEC_OK)
+    printf("%s\n", parsec_document_encoding(doc));   /* Shift_JIS */
+parsec_byte_parser_free(p);
+```
+
+A parser finishes once: after `parsec_byte_parser_finish`, feeding or finishing it again is `PARSEC_ERR_INVALID`, and it still has to be freed. Until the encoding is known it holds the bytes back: a byte order mark or a transport encoding decides at once, a `<meta>` as soon as the prescan has all of it, and otherwise it waits for 1,024 bytes. While the encoding is a guess it keeps every byte, in case a late `<meta>` means parsing again, so pass the transport encoding when you have it. [Encoding](Encoding) has the sniffing in full.
+
+With `PARSEC_SPANS` or `PARSEC_ERRORS`, spans and error offsets are byte offsets into the bytes you gave, in their own encoding, so `bytes + start` is where a tag was sent even in Shift_JIS or UTF-16, and `parsec_line_col` takes an offset into them. Lines and columns count characters of the decoded page.
 
 ## The tree
 
@@ -301,7 +339,7 @@ The first query after a change indexes the document, which costs about a pass ov
 
 ## Source positions
 
-With `PARSEC_SPANS`, the parser records where each node and attribute was written, as byte offsets into the input you gave it:
+With `PARSEC_SPANS`, the parser records where each node and attribute was written, as byte offsets into the input you gave it (for `parsec_parse_bytes` and the byte parser, into those bytes in their own encoding):
 
 | Function | Does |
 |---|---|
@@ -397,19 +435,19 @@ Edits work on the tree; they don't rerun the parser, so a `<tr>` you put straigh
 
 ## Threads
 
-Any number of threads may read one document at once: every function that takes a `const parsec_document *`, which includes selecting, XPath and serializing. A selector or a compiled XPath may be used from any number of threads at once. A function that takes a non-const `parsec_document *` changes the document and needs it to itself, so lock around edits if other threads read the same document. Documents and selectors may be freed on a different thread from the one that made them.
+Any number of threads may read one document at once: every function that takes a `const parsec_document *`, which includes selecting, XPath and serializing. A selector or a compiled XPath may be used from any number of threads at once. A function that takes a non-const `parsec_document *` changes the document and needs it to itself, so lock around edits if other threads read the same document. Documents and selectors may be freed on a different thread from the one that made them. A `parsec_byte_parser` is used by one thread at a time, though it may move between threads.
 
 That's the C side of what Rust checks at compile time: both types are `Send` and `Sync`. [Thread safety and memory safety](Thread-safety-and-memory-safety) has more.
 
 ## What isn't in it yet
 
-Some of the Rust API has no C function yet: matching `:target` and `:local-link` with a URL, creating CDATA sections and processing instructions, renaming elements and attributes, `adopt_template_contents`, the start tag alone (`html_alone`), the quirks mode, and the tokenizer on its own. Neither API has chunked parsing ([#6](https://github.com/parsec-html/parsec/issues/6)), bytes in with the encoding sniffed ([#5](https://github.com/parsec-html/parsec/issues/5)), or copying nodes between documents. If your binding needs one of these from C, say so in [Discussions](https://github.com/parsec-html/parsec/discussions).
+Some of the Rust API has no C function yet: matching `:target` and `:local-link` with a URL, creating CDATA sections and processing instructions, renaming elements and attributes, `adopt_template_contents`, the start tag alone (`html_alone`), the quirks mode, and the tokenizer on its own. Text in pieces has no C call yet (bytes in pieces do: pass `"utf-8"` as the transport encoding for UTF-8), and neither does a fallback encoding other than windows-1252 or the sniffing's confidence, which Rust, Python and JavaScript have. Neither API copies nodes between documents. If your binding needs one of these from C, say so in [Discussions](https://github.com/parsec-html/parsec/discussions).
 
 ## How it's tested
 
-`crates/parsec-capi/tests/capi.c` calls every function: it parses, selects, walks, edits and serializes, runs XPath before and after an edit, reads spans and parse errors, and it tries each error path a binding could hit, NULL handles and out-of-range node numbers among them.
+`crates/parsec-capi/tests/capi.c` calls every function: it parses, selects, walks, edits and serializes, runs XPath before and after an edit, reads spans and parse errors, parses Shift_JIS bytes whole and in pieces with their spans checked against the bytes, and it tries each error path a binding could hit, NULL handles and out-of-range node numbers among them.
 
-- `cargo test` builds it with your C compiler and runs it, on Linux and macOS.
+- `cargo test` builds it with your C compiler and runs it, on Linux and macOS, built with `HTML5LIB_ENCODING` naming the html5lib-tests `encoding/` folder: all 82 cases that don't need a script engine, through `parsec_parse_bytes` and through the byte parser in pieces of 1 to 7 bytes, pass. The sanitizer job below runs them too; the CMake runs, from a package with no test data, print that they didn't.
 - CI's `capi` job builds the package with `package.sh` on Linux, macOS (universal) and Windows, then builds the test through `find_package(parsec)` twice, against the shared and the static library, and runs both.
 - CI's `capi-checks` job builds it through pkg-config under AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer. Rust's allocations go through `malloc`, so a document or string the library failed to free would show up as a leak. The same job fails if `parsec.h` no longer matches what cbindgen generates from the source, and checks that the header compiles as C++.
 - The release workflow runs the same CMake test on each of the five packages before attaching it.

@@ -1,6 +1,6 @@
-Parsec's Python package is `parsec-html`, and the module you import is `parsec_html`. Its API is selectolax's, so moving over is mostly a change of import, and it adds what selectolax can't do: one parsed page shared by many threads, free-threaded Python with the GIL off, selectors selectolax can't run, such as `:lang()`, `:dir()` and `:valid`, XPath 1.0 that answers the way lxml's does, where every node was written in your input, and the parse errors.
+Parsec's Python package is `parsec-html`, and the module you import is `parsec_html`. Its API is selectolax's, so moving over is mostly a change of import, and it adds what selectolax can't do: one parsed page shared by many threads, free-threaded Python with the GIL off, selectors selectolax can't run, such as `:lang()`, `:dir()` and `:valid`, XPath 1.0 that answers the way lxml's does, where every node was written in your input, the parse errors, and `bytes` in any encoding, found the way a browser finds it.
 
-On this page: [Install](#install) · [A first page](#a-first-page) · [Threads](#threads) · [Moving from selectolax](#moving-from-selectolax) · [HTMLParser](#htmlparser) · [Node](#node) · [Attributes](#attributes) · [XPath](#xpath) · [Positions](#positions) · [Parse errors](#parse-errors) · [Errors](#errors) · [Speed](#speed) · [Wheels](#wheels) · [Working on it](#working-on-it)
+On this page: [Install](#install) · [A first page](#a-first-page) · [Threads](#threads) · [Moving from selectolax](#moving-from-selectolax) · [HTMLParser](#htmlparser) · [Node](#node) · [Attributes](#attributes) · [XPath](#xpath) · [Bytes and encodings](#bytes-and-encodings) · [Positions](#positions) · [Parse errors](#parse-errors) · [Errors](#errors) · [Speed](#speed) · [Wheels](#wheels) · [Working on it](#working-on-it)
 
 ## Install
 
@@ -73,7 +73,7 @@ These were checked against selectolax 1.0.2 by running the same calls through bo
 | A node after `decompose()` | freed; reading it gives an empty element | still there, detached: readable, and can be inserted again |
 | `attrs.items()`, `keys()`, `values()` | iterators | lists |
 | `iter()`, `traverse()` | generators | iterators over a list taken when you call them |
-| `bytes` in | UTF-8, or sniffed with `encoding=True` | UTF-8, bad bytes replaced with U+FFFD; sniffing comes with [#5](https://github.com/parsec-html/parsec/issues/5) |
+| `bytes` in | UTF-8, or sniffed with `encoding=True` | sniffed as a browser sniffs them; see [Bytes and encodings](#bytes-and-encodings) |
 | Class names | `LexborHTMLParser`, `LexborNode`, `LexborAttributes` | `HTMLParser`, `Node`, `Attributes` |
 | `:lang()`, `:dir()`, `:valid`, `:in-range`, `:scope` | `SelectolaxError`: "Can't parse CSS selector" | match |
 
@@ -84,12 +84,13 @@ Not there yet: `clone()`, `raw_html`, `raw_value`, `html_pretty` and `inner_html
 ```python
 HTMLParser(html, is_fragment=False, fragment_tag="div", fragment_namespace="html",
            scripting=False, budget=None, max_depth=None, url=None,
-           positions=False, errors=False)
+           positions=False, errors=False,
+           transport_encoding=None, default_encoding=None)
 ```
 
 | Argument | |
 |---|---|
-| `html` | `str`, or `bytes` read as UTF-8 |
+| `html` | `str`, or `bytes` decoded as a browser decodes a page; see [Bytes and encodings](#bytes-and-encodings) |
 | `is_fragment` | parse as the contents of a `fragment_tag` element, as `innerHTML` does: `HTMLParser("<td>1", is_fragment=True, fragment_tag="tr")` |
 | `fragment_namespace` | `"html"`, `"svg"` or `"math"` (or their namespace URLs), for the fragment's context element |
 | `scripting` | parse `<noscript>` as a browser with JavaScript on does |
@@ -98,6 +99,8 @@ HTMLParser(html, is_fragment=False, fragment_tag="div", fragment_namespace="html
 | `url` | the page's address, so `:target` and `:local-link` match |
 | `positions` | record where each node and attribute was written; see [Positions](#positions) |
 | `errors` | keep the parse errors, for `errors`; see [Parse errors](#parse-errors) |
+| `transport_encoding` | for `bytes`: the encoding the transport layer gave, such as the `charset` of an HTTP `Content-Type`, by any label the Encoding Standard knows; one it doesn't is passed over |
+| `default_encoding` | for `bytes`: the encoding when nothing names one and they aren't valid UTF-8, `"windows-1252"` unless given |
 
 | Member | Gives |
 |---|---|
@@ -112,6 +115,8 @@ HTMLParser(html, is_fragment=False, fragment_tag="div", fragment_namespace="html
 | `tags(name)` | every element of that name |
 | `xpath(query, **variables)` | an XPath 1.0 query from the document node; see [XPath](#xpath) |
 | `errors` | the [parse errors](#parse-errors), a list of `ParseError` |
+| `encoding` | the Encoding Standard's name for what `bytes` were decoded from (`"UTF-8"`, `"Shift_JIS"`), what a browser's `document.characterSet` says; `None` for a `str` |
+| `encoding_confidence` | `"certain"` or `"tentative"`, as the HTML Standard says; `None` for a `str` |
 | `line_col(offset)` | the `(line, column)` of an offset into the input, counted as `source_range` counts |
 | `create_node(tag)` | a new element, not yet in the tree |
 | `merge_text_nodes()` | joins each run of adjacent text nodes into one |
@@ -179,6 +184,59 @@ The first query after the page changes indexes it, once, and later queries reuse
 
 What's different from lxml: no `namespaces=` (HTML names have no prefixes), no `smart_strings` (a string is a plain `str`, without `.getparent()`), and no compiled `etree.XPath` object; each call compiles its query, which takes microseconds.
 
+## Bytes and encodings
+
+A `str` is text already, so it's parsed as it is. `bytes` are what came over the network, and Parsec decodes them the way a browser does, by the HTML Standard's encoding sniffing:
+
+1. A byte order mark, if the bytes start with one.
+2. `transport_encoding`, if you pass one the Encoding Standard knows. This is the `charset` from the HTTP `Content-Type`; a browser passes over one it can't use (`charset=utf8mb4`, say), and so does Parsec.
+3. A `<meta charset>` or `<meta http-equiv=Content-Type>` in the first 1,024 bytes.
+4. UTF-8, if the bytes have anything beyond ASCII and are all valid UTF-8. This is the standard's autodetection step, narrowed to the one guess Firefox's and Chrome's detectors both make; legacy text is almost never valid UTF-8 by accident.
+5. `default_encoding`, windows-1252 unless you say otherwise.
+
+If the parser then meets a `<meta>` naming another encoding (one past the first 1,024 bytes, say), it parses the page again in that one, once, as a browser reloads.
+
+```python
+import urllib.request
+from parsec_html import HTMLParser
+
+with urllib.request.urlopen(url) as r:
+    page = HTMLParser(r.read(), transport_encoding=r.headers.get_content_charset())
+page.encoding              # 'Shift_JIS'
+page.encoding_confidence   # 'certain'
+```
+
+`encoding_confidence` is `"certain"` when a byte order mark, the transport encoding or a `<meta>` the parser met decided it, and `"tentative"` when only the prescan, the UTF-8 detection or the default did. Labels are the Encoding Standard's, so `"sjis"`, `"latin1"` and `" UTF8 "` all work, and `latin1` means windows-1252, as it does on the web.
+
+The default a browser uses depends on its language. `encoding_for_locale("ja")` gives `"Shift_JIS"`, `encoding_for_locale("ru-RU")` `"windows-1251"` and `encoding_for_locale("zh-Hant")` `"Big5"`, from the HTML Standard's table, ready to pass as `default_encoding` when you know who a site was written for.
+
+A fragment (`is_fragment=True`) of `bytes` is sniffed the same way, without the second parse, which only a document has. `transport_encoding` or `default_encoding` with a `str` raises `TypeError`, as html5lib does: there's nothing to decode.
+
+> [!NOTE]
+> Before this, `bytes` were read as UTF-8 whatever they were. UTF-8 still comes out as UTF-8, declared or not. What changed is bytes that aren't valid UTF-8 and don't say what they are: each bad byte used to become U+FFFD, and now the page decodes as windows-1252, as in a browser, so `caf\xe9` reads `café`. Pass `transport_encoding` when you know better.
+
+### Streaming
+
+`StreamParser` parses `bytes` as they arrive. `feed()` each piece, then `close()` gives the `HTMLParser`, the same one `HTMLParser(b"".join(pieces), ...)` gives, however the bytes were cut, mid-character included:
+
+```python
+from parsec_html import StreamParser
+
+with urllib.request.urlopen(url) as r:
+    s = StreamParser(transport_encoding=r.headers.get_content_charset())
+    while chunk := r.read(65536):
+        s.feed(chunk)
+page = s.close()
+```
+
+It takes `HTMLParser`'s keywords except the page and the fragment ones. The names `feed` and `close` are lxml's feed parser's and the standard library's `html.parser`'s, so code written for either reads the same; `close()` returns the parsed page as lxml's returns its root. After `close()`, `feed()` and `close()` raise `ValueError`. Both let go of the GIL while they work.
+
+Until the encoding is known, the parser holds the bytes back: a byte order mark or a transport encoding decides at once, a `<meta>` as soon as the prescan has read all of it, and otherwise it waits for 1,024 bytes. While the encoding is only a guess it keeps every byte, in case a late `<meta>` means parsing again, so pass `transport_encoding` when you have it.
+
+### Tested with
+
+The 82 html5lib-tests `encoding/` cases that don't need a script engine run through both, `HTMLParser` whole and `StreamParser` in pieces of 1 to 7 bytes, and all 82 pass; the one left, in `scripted/`, writes its `<meta>` with `document.write`. The [Encoding](Encoding) page has the decoders' own conformance.
+
 ## Positions
 
 Parse with `positions=True` and every node the parser read knows where it was in your input:
@@ -202,9 +260,9 @@ src[slice(*p.source_range)]    # '<p class=note>'
 | `position` | the `(line, column)` of `source_range`'s start |
 | `HTMLParser.line_col(offset)` | the `(line, column)` of any offset, in the same units |
 
-Ranges index the input as you passed it, as a `(start, end)` pair like `re.Match.span()` gives, so slicing it gives the source: code point indexes into a `str` (`src[start:end]`, `café` and emoji included), byte offsets into `bytes` (`data[start:end]`, even when some of those bytes weren't UTF-8 and were read as U+FFFD). Lines and columns count from 1, as editors and lxml's `sourceline` do, and a column counts characters. Each `(line, column)` is worked out from the input when you ask, so it costs a pass over the text before it.
+Ranges index the input as you passed it, as a `(start, end)` pair like `re.Match.span()` gives, so slicing it gives the source: code point indexes into a `str` (`src[start:end]`, `café` and emoji included), byte offsets into `bytes` (`data[start:end]`) in whatever encoding they were: a Shift_JIS kanji is two bytes of the range, a UTF-16 character two or four, a byte order mark is counted, and so is every byte the decoder replaced with U+FFFD. Lines and columns count from 1, as editors and lxml's `sourceline` do, and a column counts characters. Each `(line, column)` is worked out from the input when you ask, so it costs a pass over the text before it.
 
-The parser itself counts UTF-8 bytes. For a `str` with anything beyond ASCII, the package keeps a copy of the text and, on the first range you read, a table of code points per 64 bytes, so each conversion after that looks at 64 bytes at most. ASCII text and `bytes` need neither, and nothing is kept without `positions=True` or `errors=True`.
+The parser itself counts UTF-8 bytes into the text it parsed. For a `str` with anything beyond ASCII, the package keeps a copy of the text and, on the first range you read, a table of code points per 64 bytes, so each conversion after that looks at 64 bytes at most. For `bytes` that aren't plain UTF-8, it decodes them once more after the parse (in one pass for single-byte encodings, a byte at a time for Shift_JIS and the other multi-byte ones, which takes two or three times as long as the parse), noting each place where the bytes and the text stop moving in step: one entry per character whose length differs (8 bytes each, so a page of Japanese text costs about 4 bytes per byte of it), none for ASCII. ASCII text and UTF-8 `bytes` need nothing, and nothing is kept without `positions=True` or `errors=True`.
 
 Everything is `None` without `positions=True`, and for nodes nobody wrote: the `<html>`, `<head>`, `<body>` and `<tbody>` the parser implied, and anything an edit made. Without it the parse is as fast as ever; with it, each node keeps a few bytes more.
 
@@ -229,8 +287,8 @@ page.errors[1].code, page.errors[1].offset   # ('unexpected-end-tag', 5)
 | `parsec_html.SelectorError` (a `ValueError`) | a selector doesn't parse; the message says where |
 | `parsec_html.XPathError` (a `ValueError`) | an XPath query doesn't parse, uses a `$variable` you didn't pass, or runs past the work limit |
 | `TimeoutError` | a parse ran past its `budget` |
-| `ValueError` | input over 512 MiB; an edit that would put a node inside itself; `css_first(strict=True)` with more than one match |
-| `TypeError` | `html` that isn't `str` or `bytes`; inserting something that isn't text or a `Node`; an XPath variable that isn't a string, number or bool |
+| `ValueError` | input over 512 MiB; an edit that would put a node inside itself; `css_first(strict=True)` with more than one match; a `default_encoding` the Encoding Standard doesn't know; `feed()` or `close()` on a closed `StreamParser` |
+| `TypeError` | `html` that isn't `str` or `bytes`; `transport_encoding` or `default_encoding` with a `str`; inserting something that isn't text or a `Node`; an XPath variable that isn't a string, number or bool |
 
 ## Speed
 
