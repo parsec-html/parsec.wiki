@@ -39,6 +39,7 @@
 - [Architecture](Architecture)
 - [Security](Security)
 - [Thread safety and memory safety](Thread-safety-and-memory-safety)
+- [Security review](Security-review)
 - [Conformance](Conformance)
 - [Benchmarks](Benchmarks)
 - [Comparison with Lexbor](Comparison-with-Lexbor)

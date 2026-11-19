@@ -150,7 +150,7 @@ The parser isn't meant to panic on any input under the size cap, and the fuzz ta
 - `parse` and `parse_fragment` panic on input over `MAX_INPUT` bytes. `parse_with` and `parse_fragment_with` return an error instead.
 - Every method that takes a `NodeId` panics on an id that's `doc.len()` or more.
 
-Serialization, `text` and `select` don't recurse on the depth of the tree, and selector nesting is capped at 32, so neither a deep page nor a deep selector exhausts the stack in those paths.
+Serialization, `text` and `select` don't recurse on the depth of the tree, matching a complex selector is a loop however many compounds it has, and functional pseudo-classes nest at most 32 deep, so neither a deep page nor a long or deep selector exhausts the stack in those paths. The [Security review](Security-review) has the case that showed the chain length needed this too.
 
 ### Memory use
 
