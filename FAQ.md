@@ -123,7 +123,7 @@ Not yet: [#31](https://github.com/parsec-html/parsec/issues/31), which brings Ne
 
 ## Can I use it from C, Python or JavaScript?
 
-Not yet. The C API is [#20](https://github.com/parsec-html/parsec/issues/20), Python [#23](https://github.com/parsec-html/parsec/issues/23), WebAssembly [#24](https://github.com/parsec-html/parsec/issues/24).
+From Python, yes: `bindings/python` is a package with selectolax's API, built from git until its wheels go to PyPI with 0.1.0. [Python](Python) has it all. From C and JavaScript, not yet: the C API is [#20](https://github.com/parsec-html/parsec/issues/20), WebAssembly [#24](https://github.com/parsec-html/parsec/issues/24).
 
 ## Why does it need a CLA if it's Apache-2.0?
 

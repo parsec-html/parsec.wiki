@@ -13,7 +13,7 @@ On this page:
 
 ## The short version
 
-Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selectors, encodings, URL and Unicode modules, used inside PHP 8.4's `Dom\HTMLDocument`, selectolax, nokolexbor and more, and tested against 200 million pages under AddressSanitizer by its own account ([README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#html-module)). Parsec is unreleased, and today it covers one of those areas: HTML parsing, the tree, selectors and serialization. Within that area it already does some things Lexbor doesn't. Everything else is planned.
+Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selectors, encodings, URL and Unicode modules, used inside PHP 8.4's `Dom\HTMLDocument`, selectolax, nokolexbor and more, and tested against 200 million pages under AddressSanitizer by its own account ([README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#html-module)). Parsec is unreleased, and today it covers two of those areas: HTML parsing, the tree, selectors and serialization; and URLs. Within that area it already does some things Lexbor doesn't. Everything else is planned.
 
 | | Lexbor | Parsec today | Parsec planned | Parsec |
 |---|---|---|---|---|
@@ -29,10 +29,11 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | CSS selectors | Level 4; many pseudo-classes parse and never match | Level 4, including `:scope`, `:lang()`, `:dir()` and the form validity pseudo-classes, and `:target` and `:local-link` given a URL; lazy queries and specificity | The rest a static page can decide ([M3](https://github.com/parsec-html/parsec/milestone/4)) | ✅ 📋 |
 | XPath | No | No | [#31](https://github.com/parsec-html/parsec/issues/31) | 📋 |
 | Encodings | 40, Shift_JIS wrong for lead bytes 0xE1 to 0xFB in 3.0.1 | 40, through encoding_rs, passing the WPT encoding data | | ✅ |
-| URL | Yes | No | [#26](https://github.com/parsec-html/parsec/issues/26) | 📋 |
+| URL | Yes; no WPT count published | Yes, `parsec-url` on Servo's `url` crate; 3,690 of 4,565 WPT cases pass | Unicode normalization, and a parser of its own | ✅ 📋 |
 | CSS parser, CSSOM | Yes | No | [#28](https://github.com/parsec-html/parsec/issues/28), [#29](https://github.com/parsec-html/parsec/issues/29), [#30](https://github.com/parsec-html/parsec/issues/30) | 📋 |
 | C API | Yes, it's C | No | [#20](https://github.com/parsec-html/parsec/issues/20), [#21](https://github.com/parsec-html/parsec/issues/21) | 📋 |
-| Python, WebAssembly | Through others' bindings; WASM build | No | Built here ([#23](https://github.com/parsec-html/parsec/issues/23), [#24](https://github.com/parsec-html/parsec/issues/24)) | 📋 |
+| Python | Through selectolax, maintained by others | Yes: `bindings/python`, selectolax's API, free-threaded too ([Python](Python)) | Wheels on PyPI with 0.1.0 ([#23](https://github.com/parsec-html/parsec/issues/23)) | ✅ 📋 |
+| WebAssembly | WASM build | No | Built here ([#24](https://github.com/parsec-html/parsec/issues/24)) | 📋 |
 
 The last column uses the marks from [Home](Home#what-works-today-and-whats-next): ✅ shipped and checked by `cargo test`, 🚧 in progress, 📋 planned. A row with both has a part of each. Thread-safe documents and node lifetime get no ✅ yet: what Parsec does today there is true of the code, but no test checks it.
 
@@ -92,9 +93,9 @@ Parsec today: `parsec-html-encoding`, built on encoding_rs, Firefox's implementa
 
 Lexbor has a WHATWG URL parser with `URLSearchParams` ([url.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/url/url.h)), Punycode ([punycode.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/punycode/punycode.h)), and Unicode normalization and IDNA ([unicode.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/unicode/unicode.h), [idna.h](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/unicode/idna.h)). PHP 8.5's `Uri\WhatWg\Url` is built on it ([RFC](https://wiki.php.net/rfc/url_parsing_api)). There are open conformance bugs ([lexbor#438](https://github.com/lexbor/lexbor/issues/438) to [lexbor#442](https://github.com/lexbor/lexbor/issues/442)).
 
-Parsec today: none.
+Parsec today: `parsec-url`, with `URL`'s getters and setters, `URLSearchParams`, IDNA and Punycode, on Servo's `url` and `idna` crates ([#26](https://github.com/parsec-html/parsec/issues/26)). It runs WPT's URL suite in `cargo test` and publishes the result: 3,690 of 4,565 cases pass, and 795 of the 875 failures are one IDNA rule the standard changed in June 2026. Lexbor runs 287 tests of its own and publishes no WPT count. On speed, it parses the links on the 13 benchmark pages 1.33 times as fast as Lexbor, while Ada is 1.27 times as fast as Parsec ([#27](https://github.com/parsec-html/parsec/issues/27)). [URL](URL) has the detail.
 
-Planned, in [M6](https://github.com/parsec-html/parsec/milestone/7): URL, `URLSearchParams`, IDNA, Punycode and normalization, with the WPT URL pass counts published ([#26](https://github.com/parsec-html/parsec/issues/26)), then a benchmark against Lexbor and Ada ([#27](https://github.com/parsec-html/parsec/issues/27)).
+Planned, in [M6](https://github.com/parsec-html/parsec/milestone/7): Unicode normalization, and a URL parser of Parsec's own behind the same API.
 
 ### ns and tag
 
@@ -114,7 +115,7 @@ Lexbor builds with CMake, as shared or static libraries per module, with pkg-con
 
 Parsec today: a Rust crate, a fuzz target run nightly, and CI on three operating systems.
 
-Planned, in [M4](https://github.com/parsec-html/parsec/milestone/5): a C API with a generated header, pkg-config and CMake files ([#20](https://github.com/parsec-html/parsec/issues/20)); prebuilt libraries for Linux, macOS and Windows on x86-64 and ARM ([#21](https://github.com/parsec-html/parsec/issues/21)); a Python package that runs on free-threaded Python ([#23](https://github.com/parsec-html/parsec/issues/23)); WebAssembly on npm ([#24](https://github.com/parsec-html/parsec/issues/24)); and a guide for moving from Lexbor ([#22](https://github.com/parsec-html/parsec/issues/22)), which [Moving from Lexbor](Moving-from-Lexbor) starts.
+Planned, in [M4](https://github.com/parsec-html/parsec/milestone/5): a C API with a generated header, pkg-config and CMake files ([#20](https://github.com/parsec-html/parsec/issues/20)); prebuilt libraries for Linux, macOS and Windows on x86-64 and ARM ([#21](https://github.com/parsec-html/parsec/issues/21)); wheels on PyPI for the Python package, which is on `main` and runs on free-threaded Python ([#23](https://github.com/parsec-html/parsec/issues/23), [Python](Python)); WebAssembly on npm ([#24](https://github.com/parsec-html/parsec/issues/24)); and a guide for moving from Lexbor ([#22](https://github.com/parsec-html/parsec/issues/22)), which [Moving from Lexbor](Moving-from-Lexbor) starts.
 
 ### What neither has: XPath
 

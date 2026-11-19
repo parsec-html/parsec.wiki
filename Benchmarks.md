@@ -1,4 +1,4 @@
-Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. It's ahead on all eight hostile inputs too, and they're in the tables below with the rest.
+Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. On the links in those pages, its URL parser is 1.3 times as fast as Lexbor's, and Ada's is 1.25 times as fast as Parsec's. It's ahead on all eight hostile inputs too, and they're in the tables below with the rest.
 
 > [!NOTE]
 > These are one machine's numbers: an Apple M2 Max (12 cores, 32 GB), macOS 26.7, Rust 1.100, on 15 November 2026, Parsec at the commit that added `bench/` for the parse tables, and with netweir-html at 6034a8e synced in for the selector table. Run it on yours: it takes about five minutes.
@@ -156,6 +156,46 @@ Bytes to UTF-8 text against Lexbor's encoding module, run with `parsec-html-benc
 
 The same run checks Lexbor's decoders against the web-platform-tests character pages. They match on EUC-JP, ISO-2022-JP, EUC-KR and Big5. On Shift_JIS they get 5,240 of 7,393 characters right.
 
+## URLs
+
+The same 13 pages, now as a source of links: every `href` and `src` value on them, 83,113 strings, each parsed against its page's address from `bench/pages.txt` (none of the pages has a `<base href>`). Then the 904 inputs of WPT's `urltestdata.json`, against their own bases, which are mostly the odd cases. Three parsers:
+
+- **Parsec** is `parsec-url` ([URL](URL)), which is Servo's `url` crate 2.5.8 behind the URL Standard's API.
+- **Lexbor 3.0** is `lxb_url_parse`, with `lxb_url_parser_clean` after each parse, as its header asks.
+- **[Ada](https://github.com/ada-url/ada) 4.0.0**, the C++ parser in Node.js, comes in as a submodule at its release tag and is compiled by the `cc` crate at `-O3` with `NDEBUG`, as its CMake release build is. Ada's C API parses the base again on every call that has one, which the other two don't do, so `bench/src/ada.cpp` calls its C++ `ada::parse` with a base already parsed.
+
+Every base is parsed before timing, by each parser. Each URL is built and freed. A time is the median of 30 passes over the whole list, after one warm-up, given as nanoseconds per URL.
+
+| List | URLs | Parsec | Lexbor | Ada | Parsec vs Lexbor | Parsec vs Ada |
+|---|---:|---:|---:|---:|---:|---:|
+| `href` and `src` on the 13 pages | 83,113 | 181 ns | 240 ns | 142 ns | 1.33× | 0.79× |
+| WPT `urltestdata.json` inputs | 904 | 181 ns | 184 ns | 155 ns | 1.02× | 0.86× |
+
+That's two runs on 18 November 2026, both with the one-minute load under 3; the first gave 178, 243 and 145 ns on the pages, within 2% of these. Parsec beats Lexbor by a third on real links and draws with it on the WPT cases. Ada beats Parsec on both, by about a quarter on real links. The `url` crate is the reason, and it's why the plan for M6 is a URL parser of Parsec's own behind the same API ([Roadmap](Roadmap#m6-url)).
+
+The answers are checked as well as the times. On the real links all three parse all 83,113, and Lexbor's and Ada's `href`s match Parsec's on every one. On the WPT inputs they don't agree, since that's what the inputs are for: Parsec parses 619, Lexbor 626 and Ada 634, and Lexbor's results differ from Parsec's on 51, Ada's on 65. Most of Parsec's side of that is the cases on [URL](URL#what-fails-and-why).
+
+<details>
+<summary>The raw output of the second run</summary>
+
+```text
+Lexbor 3.0.0, html5ever 0.40.1, Ada 4.0.0, Parsec 180095e; macos aarch64, 12 threads available
+
+
+URLs, median of 30 passes: ns per URL (URLs that parsed)
+                                       URLs           Parsec           Lexbor              Ada  vs Lexbor     vs Ada
+  hrefs and srcs on the 13 real pages    83113     181 ( 83113)     240 ( 83113)     142 ( 83113)      1.33x      0.79x
+    Lexbor disagrees with Parsec on 0
+    Ada disagrees with Parsec on 0
+  WPT urltestdata.json inputs           904     181 (   619)     184 (   626)     155 (   634)      1.02x      0.86x
+    Lexbor disagrees with Parsec on 51
+    Ada disagrees with Parsec on 65
+```
+
+</details>
+
+To run only this table: `cargo run --release --manifest-path bench/Cargo.toml -- urls`. It needs the real pages and the `bench/ada` submodule, and a C++20 compiler.
+
 ## Running it
 
 ```sh
@@ -165,7 +205,7 @@ bench/fetch-pages.sh
 cargo run --release --manifest-path bench/Cargo.toml
 ```
 
-You need CMake and a C compiler for Lexbor. Name pages to run only those, by any part of their name: `cargo run --release --manifest-path bench/Cargo.toml -- wikipedia "shop 1 MB"`. Run it on a quiet machine: a build or a browser in the background moves these numbers by a fifth or more.
+You need CMake and a C compiler for Lexbor, and a C++20 compiler for Ada. Name pages to run only those, by any part of their name: `cargo run --release --manifest-path bench/Cargo.toml -- wikipedia "shop 1 MB"`. Run it on a quiet machine: a build or a browser in the background moves these numbers by a fifth or more.
 
 The table's first line names the versions and the machine. `bench/fetch-pages.sh --print` prints the hashes of what it downloaded, for adding a page to `bench/pages.txt`.
 

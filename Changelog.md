@@ -10,6 +10,10 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 - encoding_rs, re-exported, for decoding and encoding every WHATWG encoding.
 - The html5lib `encoding/` tests and the web-platform-tests encoding data in `cargo test`. [Encoding](Encoding) has the counts.
 
+### URL
+
+Added `crates/parsec-url` ([#26](https://github.com/parsec-html/parsec/issues/26)): the WHATWG URL Standard with every getter and setter of `URL`, `URLSearchParams`, IDNA and Punycode, built on Servo's `url` and `idna` crates. `cargo test` runs the web-platform-tests URL suite and CI publishes the counts: 3,690 of 4,565 cases pass, and every failure is listed with its cause on [URL](URL). `bench/` now times URL parsing against Lexbor and Ada too ([#27](https://github.com/parsec-html/parsec/issues/27), [Benchmarks](Benchmarks#urls)).
+
 ### Foundations
 
 [PR #1](https://github.com/parsec-html/parsec/pull/1), merged on 4 November 2026. Before it, the repository held a licence and a one-line README. It brought in:

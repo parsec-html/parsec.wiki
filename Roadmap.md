@@ -17,7 +17,7 @@ The marks are the ones used across this wiki: ✅ shipped and checked by `cargo 
 | 🚧 | [M3. Selectors](#m3-selectors-that-match-what-a-page-can-decide) | The pseudo-classes a static page can decide |
 | 📋 | [M4. Every way in](#m4-every-way-in) | C, Python and WebAssembly |
 | ✅ | [M5. Encoding](#m5-encoding) | The WHATWG Encoding Standard |
-| 📋 | [M6. URL](#m6-url) | WHATWG URL |
+| 🚧 | [M6. URL](#m6-url) | WHATWG URL |
 | 📋 | [M7. CSS](#m7-css) | A CSS parser and computed values |
 | 📋 | [M8. XPath](#m8-xpath) | XPath 1.0 |
 | 📋 | [0.1.0](#010) | The first release |
@@ -85,7 +85,7 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 - [#20](https://github.com/parsec-html/parsec/issues/20) A C API with a generated header
 - [#21](https://github.com/parsec-html/parsec/issues/21) Prebuilt C libraries for Linux, macOS and Windows
 - [#22](https://github.com/parsec-html/parsec/issues/22) A guide for moving from Lexbor (started at [Moving from Lexbor](Moving-from-Lexbor))
-- [#23](https://github.com/parsec-html/parsec/issues/23) A Python package
+- [#23](https://github.com/parsec-html/parsec/issues/23) A Python package: on `main` as [`bindings/python`](Python); positions and the PyPI release to come
 - [#24](https://github.com/parsec-html/parsec/issues/24) WebAssembly for npm
 
 ## M5. Encoding
@@ -98,8 +98,10 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 
 [Milestone](https://github.com/parsec-html/parsec/milestone/7). WHATWG URL, `URLSearchParams`, IDNA, Punycode and Unicode normalization, with the WPT URL pass counts published, then a benchmark against Lexbor's URL parser and Ada.
 
-- [#26](https://github.com/parsec-html/parsec/issues/26) WHATWG URL with published WPT pass counts
-- [#27](https://github.com/parsec-html/parsec/issues/27) Benchmark URL parsing against Lexbor and Ada
+- ✅ [#26](https://github.com/parsec-html/parsec/issues/26) WHATWG URL with published WPT pass counts: `crates/parsec-url`, 3,690 of 4,565 WPT cases ([URL](URL))
+- ✅ [#27](https://github.com/parsec-html/parsec/issues/27) Benchmark URL parsing against Lexbor and Ada ([Benchmarks](Benchmarks#urls))
+- 📋 Unicode normalization
+- 📋 A URL parser of Parsec's own, behind the same API, to pass what the `url` crate fails and to catch Ada
 
 ## M7. CSS
 

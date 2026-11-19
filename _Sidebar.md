@@ -23,7 +23,9 @@
 - [Serialization](Serialization)
 - [Selectors](Selectors)
 - [Tokenizer](Tokenizer)
+- [URL](URL)
 - [Limits and hostile input](Limits-and-hostile-input)
+- [Python](Python)
 
 </details>
 

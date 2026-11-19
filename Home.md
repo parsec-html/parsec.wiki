@@ -45,15 +45,16 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | ✅ | The tokenizer on its own | Feeding a `Sink` you write. See [Tokenizer](Tokenizer). |
 | ✅ | Bytes in, encoding sniffed | `parse_bytes` finds the encoding from the BOM, the HTTP charset, the `<meta>` prescan or a fallback, and reparses once if a later `<meta>` disagrees with a guess. Passes the html5lib `encoding/` cases. See [Encoding](Encoding). |
 | ✅ | Every encoding the web uses | Decoding and encoding through encoding_rs, Firefox's implementation, passing the web-platform-tests encoding data. See [Encoding](Encoding#decoding-and-encoding-text-yourself). |
+| ✅ | WHATWG URL | `parsec-url`: every getter and setter of `URL`, `URLSearchParams`, IDNA and Punycode, with the web-platform-tests URL counts published. See [URL](URL). |
 | ✅ | Limits you choose | A time budget per parse, a maximum tree depth, and a fixed cap on input size. See [Limits and hostile input](Limits-and-hostile-input). |
 | 📋 | Chunked input | [#6](https://github.com/parsec-html/parsec/issues/6) |
 | 📋 | Parse errors | [#7](https://github.com/parsec-html/parsec/issues/7) |
 | 📋 | Source positions | [#8](https://github.com/parsec-html/parsec/issues/8) |
 | 📋 | A C API | [#20](https://github.com/parsec-html/parsec/issues/20) |
-| 📋 | Python and WebAssembly packages | [#23](https://github.com/parsec-html/parsec/issues/23), [#24](https://github.com/parsec-html/parsec/issues/24) |
+| ✅ | A Python package | selectolax's API, documents shared across threads, free-threaded Python with the GIL off; pytest checks it in CI. See [Python](Python). Positions and wheels on PyPI come later ([#23](https://github.com/parsec-html/parsec/issues/23)). |
+| 📋 | WebAssembly on npm | [#24](https://github.com/parsec-html/parsec/issues/24) |
 | 📋 | XPath | [#31](https://github.com/parsec-html/parsec/issues/31) |
 | 📋 | A CSS parser | [#28](https://github.com/parsec-html/parsec/issues/28) |
-| 📋 | URL parsing | [#26](https://github.com/parsec-html/parsec/issues/26) |
 
 The marks mean the same on every page of this wiki:
 
@@ -77,13 +78,15 @@ Reference
 - [Serialization](Serialization): `inner_html`, `outer_html`, `html_alone`, `text`.
 - [Selectors](Selectors): what parses, what matches, what's refused, and where Lexbor differs.
 - [Tokenizer](Tokenizer): `Tokenizer`, `Sink`, `TextMode`, `Tag`, `Attrs`, `Doctype`, `preprocess`.
+- [URL](URL): `parsec-url`'s `Url`, `SearchParams`, IDNA and Punycode, its WPT counts, and every case it fails.
+- [Python](Python): `parsec_html`, the selectolax-style package: `HTMLParser`, `Node`, `Attributes`, threads, and what differs from selectolax.
 
 How it works
 - [Architecture](Architecture): the arena, [spans](Glossary#span) into the source, the tokenizer and tree builder, the [adoption agency](Glossary#adoption-agency), [foreign content](Glossary#foreign-content).
 - [Limits and hostile input](Limits-and-hostile-input): the budget, the size cap, and which inputs stay linear.
 - [Thread safety and memory safety](Thread-safety-and-memory-safety)
 - [Conformance](Conformance): the suites, the counts, what's skipped and why.
-- [Benchmarks](Benchmarks): Parsec against Lexbor's C and html5ever, page by page, with the method.
+- [Benchmarks](Benchmarks): Parsec against Lexbor's C and html5ever, page by page, and against Lexbor and Ada on URLs, with the method.
 
 Coming from Lexbor
 - [Comparison with Lexbor](Comparison-with-Lexbor)

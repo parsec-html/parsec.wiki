@@ -5,7 +5,7 @@ On this page: [What changes in how you think about it](#what-changes-in-how-you-
 > [!NOTE]
 > Parsec doesn't have a C API yet, so for now moving means calling Parsec from Rust.
 
-A C API is planned ([#20](https://github.com/parsec-html/parsec/issues/20)), with prebuilt libraries ([#21](https://github.com/parsec-html/parsec/issues/21)), and so is a fuller migration guide that covers it ([#22](https://github.com/parsec-html/parsec/issues/22)). If you're on selectolax, a Python package with a familiar API is planned too ([#23](https://github.com/parsec-html/parsec/issues/23)).
+A C API is planned ([#20](https://github.com/parsec-html/parsec/issues/20)), with prebuilt libraries ([#21](https://github.com/parsec-html/parsec/issues/21)), and so is a fuller migration guide that covers it ([#22](https://github.com/parsec-html/parsec/issues/22)). If you're on selectolax, there's a Python package with its API: [Python](Python) has what carries over and what differs.
 
 The Lexbor function names below are from its headers at commit [`145872a`](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor), and each links to its declaration file.
 
@@ -21,10 +21,11 @@ flowchart TD
     start -->|"serializes back to HTML"| ser["Serialization"]
     start -->|"runs the tokenizer with a callback"| tok["Tokenizer"]
     start -->|"shares documents across threads"| threads["Thread safety and memory safety"]
-    start -->|"is called from C, Python or JavaScript"| later["Not yet: #20, #23, #24"]
+    start -->|"is called from Python, through selectolax"| python["Python"]
+    start -->|"is called from C or JavaScript"| later["Not yet: #20, #24"]
 ```
 
-Each box is a page in the sidebar: [Parsing](Parsing), [Selectors](Selectors), [The document tree](The-document-tree), [Editing](Editing), [Serialization](Serialization), [Tokenizer](Tokenizer), [Thread safety and memory safety](Thread-safety-and-memory-safety). This page has the calls side by side for all of them.
+Each box is a page in the sidebar: [Parsing](Parsing), [Selectors](Selectors), [The document tree](The-document-tree), [Editing](Editing), [Serialization](Serialization), [Tokenizer](Tokenizer), [Thread safety and memory safety](Thread-safety-and-memory-safety), [Python](Python). This page has the calls side by side for all of them.
 
 ## What changes in how you think about it
 

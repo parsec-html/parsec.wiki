@@ -1,4 +1,4 @@
-Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer and encoding tests, the tree-construction tests now kept in web-platform-tests, and the web-platform-tests encoding data. All of them run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
+Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer and encoding tests, the tree-construction tests now kept in web-platform-tests, and the web-platform-tests encoding data and URL tests. All of them run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
 
 On this page: [The results](#the-results) · [Counts from CI](#counts-from-ci) · [Running them](#running-them) · [Other tests](#other-tests) · [Coverage](#coverage) · [What isn't run yet](#what-isnt-run-yet) · [Next to Lexbor](#next-to-lexbor)
 
@@ -16,6 +16,12 @@ Every number on this page is what the test runners print, on `main`. CI writes t
 | WPT ISO-2022-JP decoder | the same | 38 | 0 | 0 |
 | WPT GB18030 and GBK decoders | the same | 357 | 0 | 0 |
 | WPT legacy multi-byte pages | the same | 62,352 | 0 | 0 |
+| WPT URL parsing | `crates/parsec-url/tests/wpt/urltestdata.json`, web-platform-tests at commit [`6dac967`](https://github.com/web-platform-tests/wpt/tree/6dac9676f582f047bf6056e84c053ceebb2c212a/url/resources) | 839 | 65 | 0 |
+| WPT URL origins | the same file's `origin` fields | 410 | 11 | 0 |
+| WPT URL setters | `setters_tests.json`, same commit | 263 | 21 | 0 |
+| WPT ToASCII | `toascii.json`, same commit | 240 | 21 | 522 |
+| WPT IDNA | `IdnaTestV2.json`, same commit | 1,918 | 757 | 1 |
+| WPT IDNA, removed cases | `IdnaTestV2-removed.json`, same commit | 20 | 0 | 0 |
 
 The runners print exactly this:
 
@@ -29,11 +35,19 @@ wpt-encoding-iso-2022-jp: 38 passed, 0 failed
 wpt-encoding-gb18030: 357 passed, 0 failed
 wpt-encoding-legacy-multi-byte: 62352 passed, 0 failed
 encoding-legacy-multi-byte-encoder: 53813 passed, 0 failed
+urltestdata.json: 839 passed, 65 failed, 0 skipped
+urltestdata.json origin: 410 passed, 11 failed, 0 skipped
+setters_tests.json: 263 passed, 21 failed, 0 skipped
+toascii.json: 240 passed, 21 failed, 522 skipped (the <a> and <area> halves test HTML elements, not URL parsing)
+IdnaTestV2.json: 1918 passed, 757 failed, 1 skipped (an empty input can't go through new URL())
+IdnaTestV2-removed.json: 20 passed, 0 failed, 0 skipped
 ```
 
 The encoding suites, what each case checks and why one html5lib case is skipped are on [Encoding](Encoding#conformance). The last line isn't a WPT count: it's an encoder round trip over the same pages, since WPT's own encoder tests need a browser.
 
-What those counts count is worth spelling out, because it differs between the two.
+The URL suites are the only ones with failures, and every one is the `url` crate, which `parsec-url` is built on, trailing changes the URL Standard made this year: 795 of the 875 are a single IDNA rule from June 2026. Each failing case is named in `crates/parsec-url/tests/wpt/known-failures.txt`, and the run fails if that list and the results disagree in either direction. [URL](URL#conformance) has what each suite counts and why each case fails.
+
+What the HTML counts count is worth spelling out, because it differs between the two.
 
 ### Tokenizer: 7,042 runs
 
@@ -60,7 +74,7 @@ The runner (`crates/parsec/tests/tree.rs`) parses each case with `parse` or, for
 
 ## Counts from CI
 
-You don't have to take this page's word for the numbers. With `CONFORMANCE_DIR` set, the tokenizer and tree-construction runners each write their counts to `<suite>.json` in that directory, and CI sets it on every run.
+You don't have to take this page's word for the numbers. With `CONFORMANCE_DIR` set, the tokenizer, tree-construction and URL runners each write their counts to `<suite>.json` in that directory, and CI sets it on every run.
 
 Each file holds one suite. This is the tokenizer's, from CI:
 
@@ -77,7 +91,7 @@ Each file holds one suite. This is the tokenizer's, from CI:
 
 | Field | What it is |
 |---|---|
-| `suite` | `html5lib-tokenizer` or `html5lib-tree-construction`, which is also the file's name. |
+| `suite` | `html5lib-tokenizer`, `html5lib-tree-construction`, or one of the URL suites: `wpt-url-parsing`, `wpt-url-origin`, `wpt-url-setters`, `wpt-url-toascii`, `wpt-url-idna` and `wpt-url-idna-removed`. It's also the file's name. |
 | `passed`, `failed`, `skipped` | The counts the runner prints. |
 | `skipped_because` | Why the skipped ones can't run here, in words. |
 | `test_data_commit` | Which version of the suite ran: the `COMMIT` file beside the test data if there is one, else the commit checked out there, else `unknown`. |
@@ -96,7 +110,7 @@ CONFORMANCE_DIR=out cargo test
 cat out/*.json
 ```
 
-A relative `CONFORMANCE_DIR` is read from where each test runs, which for Cargo is the crate's directory, so `out` lands in `crates/parsec/out`. Give an absolute path to put it anywhere else.
+A relative `CONFORMANCE_DIR` is read from where each test runs, which for Cargo is the crate's directory, so `out` lands in `crates/parsec/out` and `crates/parsec-url/out`. Give an absolute path to put it anywhere else.
 
 > [!NOTE]
 > With `TREE_TEST` set, the tree-construction runner runs only some files, so it doesn't write `html5lib-tree-construction.json`: a partial count would look like a regression.
@@ -124,6 +138,7 @@ cargo test --test tokenizer -- --nocapture
 cargo test --test tree -- --nocapture
 cargo test -p parsec-html-encoding --test html5lib -- --nocapture
 cargo test -p parsec-html-encoding --test wpt -- --nocapture
+cargo test -p parsec-url --test wpt -- --nocapture
 ```
 
 Two environment variables help when a tree-construction case fails:
@@ -181,7 +196,9 @@ Coverage in CI was added by [@foothillsdigital](https://github.com/foothillsdigi
 | Parse errors in both suites | Errors aren't reported yet. | [#7](https://github.com/parsec-html/parsec/issues/7) |
 | WPT `css/selectors` | No runner yet. | [#19](https://github.com/parsec-html/parsec/issues/19) |
 | WPT encoding cases that need a browser | XMLHttpRequest, form submission, `TextDecoder`'s API. | |
-| WPT URL; `css-parsing-tests` | Those modules don't exist yet. | [#26](https://github.com/parsec-html/parsec/issues/26), [#28](https://github.com/parsec-html/parsec/issues/28) |
+| `css-parsing-tests` | That module doesn't exist yet. | [#28](https://github.com/parsec-html/parsec/issues/28) |
+| WPT `url/resources/percent-encoding.json` | It needs the legacy encodings. | [#25](https://github.com/parsec-html/parsec/issues/25) |
+| WPT `urltestdata-javascript-only.json` | Every case is a lone surrogate, which only JavaScript strings hold. | |
 
 ## Next to Lexbor
 
