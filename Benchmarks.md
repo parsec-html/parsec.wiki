@@ -1,4 +1,4 @@
-Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. On the links in those pages, its URL parser is 1.3 times as fast as Lexbor's, and Ada's is 1.25 times as fast as Parsec's. It's ahead on all eight hostile inputs too, and they're in the tables below with the rest.
+Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. On the links in those pages, its URL parser is 1.3 times as fast as Lexbor's, and Ada's is 1.25 times as fast as Parsec's. On real stylesheets it tokenizes 1.75 times as fast as Lexbor's CSS module and parses 1.3 times as fast; Servo's cssparser parses a third faster than Parsec. It's ahead on all eight hostile inputs too, and they're in the tables below with the rest.
 
 > [!NOTE]
 > These are one machine's numbers: an Apple M2 Max (12 cores, 32 GB), macOS 26.7, Rust 1.100, on 15 November 2026, Parsec at the commit that added `bench/` for the parse tables, and with netweir-html at 6034a8e synced in for the selector table. Run it on yours: it takes about five minutes.
@@ -196,6 +196,49 @@ URLs, median of 30 passes: ns per URL (URLs that parsed)
 
 To run only this table: `cargo run --release --manifest-path bench/Cargo.toml -- urls`. It needs the real pages and the `bench/ada` submodule, and a C++20 compiler.
 
+## CSS
+
+Tokenizing and parsing stylesheets, against Lexbor's CSS module and Servo's [cssparser](https://crates.io/crates/cssparser) 0.38, run with `parsec-html-bench css` and at the end of a full run. Ten sheets, 1.87 MB: the `<style>` elements of each real page with more than a kilobyte of them, taken together as one sheet per page (five pages), and the five stylesheets in [`bench/stylesheets.txt`](https://github.com/parsec-html/parsec/blob/main/bench/stylesheets.txt), Bootstrap 5.3.3 plain and minified, Bulma 1.0.2, Font Awesome 6.6.0 and normalize.css 8.0.1, fetched by `bench/fetch-pages.sh` and checked against their SHA-256.
+
+- **Tokenizing** is every token in the sheet, comments skipped: Parsec's `Tokenizer`, Lexbor's `lxb_css_syntax_token` and `lxb_css_syntax_token_consume` in a loop (in `bench/src/lexbor_css.c`, because reading a token's type needs Lexbor's struct layout), and cssparser's `next_including_whitespace` into every nested block.
+- **Parsing** is the whole sheet with every block's contents parsed into declarations and nested rules, all kept until the clock stops. For Parsec that's `parse_stylesheet` and then `contents` on every block, depth first. For Lexbor it's `lxb_css_stylesheet_parse`, with the parser and its selectors module made once; it also parses each selector and the values of the 105 properties it knows, which is more work than a syntax parse. cssparser builds nothing of its own, so it's given the least a caller would: `StyleSheetParser` and `RuleBodyParser`, keeping each prelude and declaration value as its tokens.
+
+A time is the median of 30 runs after one warm-up; freeing isn't timed. MB/s is the sheet's size over that median.
+
+| All ten, MB/s | Parsec | Lexbor | cssparser | Parsec vs Lexbor | Parsec vs cssparser |
+|---|---:|---:|---:|---:|---:|
+| Tokenizing | 378 | 217 | 291 | 1.75× | 1.30× |
+| Parsing | 148 | 115 | 196 | 1.29× | 0.76× |
+
+That's the second of two runs on 18 November 2026, both with the one-minute load under 2.5; the first gave 382, 219 and 321 MB/s tokenizing and 148, 113 and 197 parsing. Parsec is ahead of Lexbor on every sheet, at both: 1.2 to 2.7 times tokenizing, 1.1 to 1.65 times parsing. It tokenizes faster than cssparser on every sheet, and parses at three quarters of its speed. That gap is the cost of keeping each block as a tree with spans and parsing its contents from there; [CSS](CSS#speed) says what's next.
+
+<details>
+<summary>The raw output of the second run</summary>
+
+```text
+Lexbor 3.0.1, html5ever 0.40.1, Ada 4.0.0, Parsec cbacc59; macos aarch64, 12 threads available
+
+
+CSS: 10 stylesheets, 1.87 MB, MB/s (median of 30)
+                                       KB    Parsec   Lexbor cssparser   vs L   vs c    Parsec   Lexbor cssparser   vs L   vs c
+                                                            tokenize                                       parse                    
+  wikipedia-html <style>               21       401      214       352  1.87x  1.14x       140      115       178  1.22x  0.79x
+  wikipedia-population <style>         32       468      233       380  2.01x  1.23x       140      115       211  1.21x  0.66x
+  bbc-news <style>                     71       406      193       337  2.11x  1.21x       133      107       165  1.24x  0.80x
+  nytimes <style>                      43       382      193       325  1.98x  1.18x       135      103       177  1.31x  0.77x
+  reddit-programming <style>          284       273      227       237  1.20x  1.15x       117      108       157  1.09x  0.75x
+  bootstrap.css                       281       373      192       331  1.94x  1.13x       144      111       193  1.30x  0.74x
+  bootstrap-min.css                   233       390      235       344  1.66x  1.14x       146      113       188  1.29x  0.77x
+  bulma.css                           763       444      227       289  1.96x  1.54x       181      138       234  1.31x  0.77x
+  fontawesome.css                     133       322      187       245  1.72x  1.31x       114       69       164  1.65x  0.69x
+  normalize.css                         6       792      292       512  2.71x  1.55x       273      195       362  1.40x  0.76x
+  all stylesheets                    1866       378      217       291  1.75x  1.30x       148      115       196  1.29x  0.76x
+```
+
+</details>
+
+To run only this table: `cargo run --release --manifest-path bench/Cargo.toml -- css`. It needs the real pages and the stylesheets from `bench/fetch-pages.sh`.
+
 ## Running it
 
 ```sh
@@ -205,7 +248,7 @@ bench/fetch-pages.sh
 cargo run --release --manifest-path bench/Cargo.toml
 ```
 
-You need CMake and a C compiler for Lexbor, and a C++20 compiler for Ada. Name pages to run only those, by any part of their name: `cargo run --release --manifest-path bench/Cargo.toml -- wikipedia "shop 1 MB"`. Run it on a quiet machine: a build or a browser in the background moves these numbers by a fifth or more.
+You need CMake and a C compiler for Lexbor, and a C++20 compiler for Ada. `bench/fetch-pages.sh` fetches the stylesheets for the CSS table too. Name pages to run only those, by any part of their name: `cargo run --release --manifest-path bench/Cargo.toml -- wikipedia "shop 1 MB"`. Run it on a quiet machine: a build or a browser in the background moves these numbers by a fifth or more.
 
 The table's first line names the versions and the machine. `bench/fetch-pages.sh --print` prints the hashes of what it downloaded, for adding a page to `bench/pages.txt`.
 

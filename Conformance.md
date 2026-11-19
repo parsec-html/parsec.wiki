@@ -1,4 +1,4 @@
-Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer and encoding tests, the tree-construction tests now kept in web-platform-tests, and the web-platform-tests encoding data and URL tests. All of them run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
+Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer and encoding tests, the tree-construction tests now kept in web-platform-tests, the web-platform-tests encoding data and URL tests, and css-parsing-tests and the CSS tokenizer tests. All of them run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
 
 On this page: [The results](#the-results) · [Counts from CI](#counts-from-ci) · [Running them](#running-them) · [Other tests](#other-tests) · [Coverage](#coverage) · [What isn't run yet](#what-isnt-run-yet) · [Next to Lexbor](#next-to-lexbor)
 
@@ -22,6 +22,9 @@ Every number on this page is what the test runners print, on `main`. CI writes t
 | WPT ToASCII | `toascii.json`, same commit | 240 | 21 | 522 |
 | WPT IDNA | `IdnaTestV2.json`, same commit | 1,918 | 757 | 1 |
 | WPT IDNA, removed cases | `IdnaTestV2-removed.json`, same commit | 20 | 0 | 0 |
+| css-parsing-tests | `crates/parsec-css/tests/css-parsing-tests`, CourtBouillon/css-parsing-tests at commit [`203ce36`](https://github.com/CourtBouillon/css-parsing-tests/tree/203ce36bffd617db7f118c551e32794561fb273d) | 293 | 12 | 8,061 |
+| css-parsing-tests `<urange>` | `crates/parsec-css/tests/urange`, from rust-cssparser at commit [`4765111`](https://github.com/servo/rust-cssparser/tree/4765111c002e247c9c9e2cccefd239ddd5c46b38/src/css-parsing-tests) | 12 | 0 | 0 |
+| CSS tokenizer tests | `crates/parsec-css/tests/css-tokenizer-tests`, romainmenke/css-tokenizer-tests at commit [`0db1d12`](https://github.com/romainmenke/css-tokenizer-tests/tree/0db1d128d02f0e3e38c9271f377eb8d70f280813) | 287 | 0 | 0 |
 
 The runners print exactly this:
 
@@ -41,11 +44,16 @@ setters_tests.json: 263 passed, 21 failed, 0 skipped
 toascii.json: 240 passed, 21 failed, 522 skipped (the <a> and <area> halves test HTML elements, not URL parsing)
 IdnaTestV2.json: 1918 passed, 757 failed, 1 skipped (an empty input can't go through new URL())
 IdnaTestV2-removed.json: 20 passed, 0 failed, 0 skipped
+css-parsing-tests: 293 passed, 12 failed, 8061 skipped (CSS Color)
+urange: 12 passed, 0 failed
+css-tokenizer-tests: 287 passed, 0 failed
 ```
 
 The encoding suites, what each case checks and why one html5lib case is skipped are on [Encoding](Encoding#conformance). The last line isn't a WPT count: it's an encoder round trip over the same pages, since WPT's own encoder tests need a browser.
 
-The URL suites are the only ones with failures, and every one is the `url` crate, which `parsec-url` is built on, trailing changes the URL Standard made this year: 795 of the 875 are a single IDNA rule from June 2026. Each failing case is named in `crates/parsec-url/tests/wpt/known-failures.txt`, and the run fails if that list and the results disagree in either direction. [URL](URL#conformance) has what each suite counts and why each case fails.
+The CSS suite's 12 failures are all cases where the current CSS Syntax draft parses differently from the older one css-parsing-tests was written for: nine expect a unicode-range token outside a `unicode-range` descriptor, one has U+0080 as an ident code point, and two are `parse a declaration` before nesting made it stop at `;`. They're listed in the runner with their reasons, and the 8,061 skipped are the suite's CSS Color files, which wait for typed values. [CSS](CSS#conformance) has the details.
+
+Every one of the URL suites' failures is the `url` crate, which `parsec-url` is built on, trailing changes the URL Standard made this year: 795 of the 875 are a single IDNA rule from June 2026. Each failing case is named in `crates/parsec-url/tests/wpt/known-failures.txt`, and the run fails if that list and the results disagree in either direction. [URL](URL#conformance) has what each suite counts and why each case fails.
 
 What the HTML counts count is worth spelling out, because it differs between the two.
 
@@ -74,7 +82,7 @@ The runner (`crates/parsec/tests/tree.rs`) parses each case with `parse` or, for
 
 ## Counts from CI
 
-You don't have to take this page's word for the numbers. With `CONFORMANCE_DIR` set, the tokenizer, tree-construction and URL runners each write their counts to `<suite>.json` in that directory, and CI sets it on every run.
+You don't have to take this page's word for the numbers. With `CONFORMANCE_DIR` set, the tokenizer, tree-construction, encoding, URL and CSS runners each write their counts to `<suite>.json` in that directory, and CI sets it on every run.
 
 Each file holds one suite. This is the tokenizer's, from CI:
 
@@ -91,7 +99,7 @@ Each file holds one suite. This is the tokenizer's, from CI:
 
 | Field | What it is |
 |---|---|
-| `suite` | `html5lib-tokenizer`, `html5lib-tree-construction`, or one of the URL suites: `wpt-url-parsing`, `wpt-url-origin`, `wpt-url-setters`, `wpt-url-toascii`, `wpt-url-idna` and `wpt-url-idna-removed`. It's also the file's name. |
+| `suite` | `html5lib-tokenizer`, `html5lib-tree-construction`, one of the URL suites (`wpt-url-parsing`, `wpt-url-origin`, `wpt-url-setters`, `wpt-url-toascii`, `wpt-url-idna` and `wpt-url-idna-removed`), or one of the CSS ones (`css-parsing-tests`, `css-parsing-tests-urange` and `css-tokenizer-tests`). It's also the file's name. |
 | `passed`, `failed`, `skipped` | The counts the runner prints. |
 | `skipped_because` | Why the skipped ones can't run here, in words. |
 | `test_data_commit` | Which version of the suite ran: the `COMMIT` file beside the test data if there is one, else the commit checked out there, else `unknown`. |
@@ -139,6 +147,7 @@ cargo test --test tree -- --nocapture
 cargo test -p parsec-html-encoding --test html5lib -- --nocapture
 cargo test -p parsec-html-encoding --test wpt -- --nocapture
 cargo test -p parsec-url --test wpt -- --nocapture
+cargo test -p parsec-html-css -- --nocapture
 ```
 
 Two environment variables help when a tree-construction case fails:
@@ -165,6 +174,7 @@ The WPT encoding files in `crates/parsec-encoding/tests/wpt` are copied the same
 ## Other tests
 
 - `crates/parsec/tests/css.rs`: 24 tests for the selector engine, covering every feature in [Selectors](Selectors), the selectors that must be refused, and the nesting limit.
+- In `crates/parsec-css`, 12 unit tests and 9 doctests: borrowing and escapes, CR LF and NUL, a million nested brackets parsed and dropped on an ordinary stack, spans, block contents parsed later matching parsing at once, and serialization. Its suite runner also serializes every suite input and parses it back.
 - 49 unit tests inside `crates/parsec/src`: the budget, the depth limit, linear memory on a known hostile input, serialization on a small stack, edits that keep strings in place, the tokenizer's fast path against its state machine, and more.
 
 ## Coverage
@@ -196,7 +206,7 @@ Coverage in CI was added by [@foothillsdigital](https://github.com/foothillsdigi
 | Parse errors in both suites | Errors aren't reported yet. | [#7](https://github.com/parsec-html/parsec/issues/7) |
 | WPT `css/selectors` | No runner yet. | [#19](https://github.com/parsec-html/parsec/issues/19) |
 | WPT encoding cases that need a browser | XMLHttpRequest, form submission, `TextDecoder`'s API. | |
-| `css-parsing-tests` | That module doesn't exist yet. | [#28](https://github.com/parsec-html/parsec/issues/28) |
+| css-parsing-tests' `color_*` files | They test CSS Color, which needs typed values. | [#29](https://github.com/parsec-html/parsec/issues/29) |
 | WPT `url/resources/percent-encoding.json` | It needs the legacy encodings. | [#25](https://github.com/parsec-html/parsec/issues/25) |
 | WPT `urltestdata-javascript-only.json` | Every case is a lone surrogate, which only JavaScript strings hold. | |
 

@@ -2,6 +2,15 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 
 ## Unreleased
 
+### CSS Syntax
+
+[PR #87](https://github.com/parsec-html/parsec/pull/87), for [#28](https://github.com/parsec-html/parsec/issues/28). A new package, `parsec-html-css` (crate `parsec_css`):
+
+- The CSS Syntax Level 3 tokenizer and parser, from the current editor's draft: `parse_stylesheet`, `parse_block_contents` with nesting, `parse_declaration_list`, `parse_rule`, `parse_declaration`, the component value entry points, and `SimpleBlock::contents` for a block you already have.
+- A byte span on every token, function, block, rule and declaration, and `LineIndex` for lines and columns.
+- An+B, `<urange>`, `@charset` decoding through encoding_rs, and serialization that parses back to the same values.
+- css-parsing-tests, its `<urange>` cases and the CSS tokenizer tests in `cargo test`, with counts in CI's summary; a fuzz target in the nightly run; and a `css` mode in `bench/` against Lexbor's CSS module and Servo's cssparser. [CSS](CSS) has the counts and the numbers.
+
 ### A C API
 
 [PR #78](https://github.com/parsec-html/parsec/pull/78), for [#20](https://github.com/parsec-html/parsec/issues/20), [#21](https://github.com/parsec-html/parsec/issues/21) and [#22](https://github.com/parsec-html/parsec/issues/22). It adds:
