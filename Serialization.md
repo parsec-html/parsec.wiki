@@ -108,9 +108,24 @@ let doc = parsec::parse("<p>a<b>b</b>c<!--no--></p><script>x=1</script>", false)
 assert_eq!(doc.text(doc.root()), "abcx=1");
 ```
 
+## Options
+
+`SerializeOptions` changes how a node is written. `Document::serialize_with(id, &options)` writes the node and everything in it, `inner_html_with` only its children. `SerializeOptions::default()` gives exactly what `outer_html` and `inner_html` give, byte for byte, and they're the same code.
+
+```rust
+use parsec::SerializeOptions;
+
+let doc = parsec::parse("<ul><li>one<li>two</ul>", false);
+let pretty = SerializeOptions { pretty: true, ..SerializeOptions::default() };
+println!("{}", doc.serialize_with(doc.root(), &pretty));
+```
+
+- `pretty` puts an element's children one to a line, indented, but only where that can't change the page: every child is a block, an element that's never rendered (`head`, `meta`, `script`, `template`), a comment, a doctype or whitespace. Inline content, custom and foreign elements, and everything inside `pre`, `textarea`, `title`, `script`, `style` and the other raw-text elements are written exactly as they are. Whatever you pretty-print parses back to the same tree, apart from whitespace-only text. Lexbor's pretty output is a debugging view that quotes text and pads comments, so it doesn't parse back to the page.
+- `html5test` writes the `| <html>` dump that the tree-construction tests use, with namespaces, sorted attributes and template contents.
+- The rest are html5lib's serializer options, and the html5lib serializer suite runs against them in `cargo test` (229 passed, 1 skipped): `quote_char`, `quote_attr_values`, `use_best_quote_char`, `minimize_boolean_attributes`, `use_trailing_solidus`, `escape_rcdata`, `omit_optional_tags` (the HTML Standard's optional-tag rules; a start tag with attributes is never dropped), `strip_whitespace`, `inject_meta_charset` and `full_doctype`.
+
 ## What's not here yet
 
-- Pretty-printed output, and the html5lib tree format the tree-construction tests use. Planned in [#9](https://github.com/parsec-html/parsec/issues/9), with the html5lib serializer tests.
 - Serializing straight to a `Write` or a `fmt::Formatter` without building a `String`.
 - XML serialization. An `Ns::Xml` tree is written with the HTML rules above.
 

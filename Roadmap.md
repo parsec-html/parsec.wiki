@@ -59,7 +59,7 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 - [#6](https://github.com/parsec-html/parsec/issues/6) Chunked input that builds exactly the same tree
 - [#7](https://github.com/parsec-html/parsec/issues/7) Report parse errors with their spec names, line and column
 - [#8](https://github.com/parsec-html/parsec/issues/8) Source positions on every node and attribute
-- [#9](https://github.com/parsec-html/parsec/issues/9) Pretty-printed and html5lib-format serialization
+- ✅ [#9](https://github.com/parsec-html/parsec/issues/9) Pretty-printed and html5lib-format serialization: merged in [#93](https://github.com/parsec-html/parsec/pull/93)
 - ✅ [#10](https://github.com/parsec-html/parsec/issues/10) A depth limit alongside the time budget: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
 - ✅ [#11](https://github.com/parsec-html/parsec/issues/11) Documents that are Send and Sync, checked at compile time: merged in Netweir and synced in [#65](https://github.com/parsec-html/parsec/pull/65)
 - [#12](https://github.com/parsec-html/parsec/issues/12) Node handles that know when their node was removed

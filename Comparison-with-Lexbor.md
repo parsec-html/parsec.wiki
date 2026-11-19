@@ -53,7 +53,7 @@ Parsec today:
 - `<select>` selectedness and `<selectedcontent>`.
 - A time budget, a size cap, and a depth limit that flattens the tree as Chromium does ([Limits and hostile input](Limits-and-hostile-input)).
 
-Planned: chunked input that builds exactly the tree whole input does ([#6](https://github.com/parsec-html/parsec/issues/6)); parse errors with spec names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)); source positions on every node and attribute ([#8](https://github.com/parsec-html/parsec/issues/8)), which Lexbor users have asked for ([lexbor#374](https://github.com/lexbor/lexbor/issues/374), [lexbor#388](https://github.com/lexbor/lexbor/issues/388)); pretty-printing and the html5lib serializer format ([#9](https://github.com/parsec-html/parsec/issues/9)).
+Planned: chunked input that builds exactly the tree whole input does ([#6](https://github.com/parsec-html/parsec/issues/6)); parse errors with spec names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)); source positions on every node and attribute ([#8](https://github.com/parsec-html/parsec/issues/8)), which Lexbor users have asked for ([lexbor#374](https://github.com/lexbor/lexbor/issues/374), [lexbor#388](https://github.com/lexbor/lexbor/issues/388)). Pretty-printing, the html5lib tree format and html5lib's serializer options shipped in [#93](https://github.com/parsec-html/parsec/pull/93) ([Serialization](Serialization#options)).
 
 On hostile input: Lexbor's own issue [#340](https://github.com/lexbor/lexbor/issues/340) shows inputs of a few hundred kilobytes taking seconds, minutes, or all of a machine's memory, and Lexbor offers no limit. Parsec is linear on the eight inputs in its hostile suite, deeply nested `<div>`s among them, has a time budget for whatever else turns up, and has a depth limit that keeps the tree as shallow as you choose.
 
@@ -71,7 +71,7 @@ Lexbor's [selectors module](https://github.com/lexbor/lexbor/blob/145872a2e5d6c2
 
 Parsec today: Level 4 selectors, `:scope` included, matched as a browser would on a static page, with the full list on [Selectors](Selectors). `:lang()` and `:dir()` match from the markup, the form pseudo-classes (`:default`, `:indeterminate`, `:valid`, `:invalid`, `:in-range`, `:out-of-range`) from the controls' attributes, and `:target`, `:target-within` and `:local-link` once you pass the page's URL to `select_with` or `matches_with`. Lexbor parses all of these and never matches them. `select_iter` and `select_first` stop at the first match, as Lexbor's option does, and `specificity` gives a selector's specificity.
 
-Planned, in milestone [M3](https://github.com/parsec-html/parsec/milestone/4): `:blank` and `:defined` ([#13](https://github.com/parsec-html/parsec/issues/13)); namespace prefixes, the column combinator and `:nth-col()` ([#17](https://github.com/parsec-html/parsec/issues/17)); the WPT selector tests that don't need layout ([#19](https://github.com/parsec-html/parsec/issues/19)).
+Planned, in milestone [M3](https://github.com/parsec-html/parsec/milestone/4): namespace prefixes, the column combinator and `:nth-col()` ([#17](https://github.com/parsec-html/parsec/issues/17)); the WPT selector tests that don't need layout ([#19](https://github.com/parsec-html/parsec/issues/19)).
 
 On speed, Parsec's matcher runs the 32-selector battery over 13 real pages 3.2 times as fast as Lexbor's, ahead on every selector; [Benchmarks](Benchmarks#selectors) has the table.
 
