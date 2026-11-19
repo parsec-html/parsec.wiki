@@ -504,7 +504,7 @@ Everything not listed above is an error from `SelectorList::parse`. Some of thes
 | Selector | Status | Lexbor |
 |---|---|---|
 | A pseudo-element anywhere but the end, `::before a`, or an unknown one, `::nope` | Refused. Known pseudo-elements (`::before`, `::after`, `::marker`, `::part()`, `::slotted()` and the rest, and the legacy `:before`, `:after`, `:first-line` and `:first-letter`) parse, as `querySelector` has them, and match nothing, since they aren't elements. | Parsed, never match |
-| A namespace prefix such as `svg\|rect` | Refused unless declared; declaring prefixes comes with [#17](https://github.com/parsec-html/parsec/issues/17). `*\|` and `\|` work now. | Not supported |
+| A namespace prefix such as `svg\|rect` that isn't declared | Refused. Declare prefixes, and a default namespace, with `SelectorList::parse_with` and `ParseOptions`, as `@namespace` rules would; `*\|` and `\|` need no declaring. | Not supported |
 | `:current`, `:past`, `:future`, `:fullscreen`, `:host`, `:open`, `:modal`, `:popover-open` and other pseudo-classes not on this page | Refused. | `:current`, `:past`, `:future`, `:fullscreen` parsed, never match |
 | `:lexbor-contains()` | Refused; it's Lexbor's own extension. Filter on [`text`](Serialization#text) instead. | Matches |
 | `[a!=b]`, an unknown attribute flag, an unquoted value that isn't an identifier | Refused. | Not checked |

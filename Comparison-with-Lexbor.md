@@ -71,7 +71,7 @@ Lexbor's [selectors module](https://github.com/lexbor/lexbor/blob/145872a2e5d6c2
 
 Parsec today: Level 4 selectors, `:scope` included, matched as a browser would on a static page, with the full list on [Selectors](Selectors). `:lang()` and `:dir()` match from the markup, the form pseudo-classes (`:default`, `:indeterminate`, `:valid`, `:invalid`, `:in-range`, `:out-of-range`) from the controls' attributes, and `:target`, `:target-within` and `:local-link` once you pass the page's URL to `select_with` or `matches_with`. Lexbor parses all of these and never matches them. `select_iter` and `select_first` stop at the first match, as Lexbor's option does, and `specificity` gives a selector's specificity.
 
-Planned, in milestone [M3](https://github.com/parsec-html/parsec/milestone/4): namespace prefixes, the column combinator and `:nth-col()` ([#17](https://github.com/parsec-html/parsec/issues/17)); the WPT selector tests that don't need layout ([#19](https://github.com/parsec-html/parsec/issues/19)).
+Milestone [M3](https://github.com/parsec-html/parsec/milestone/4) is done: declared namespace prefixes, the column combinator and `:nth-col()` ([#17](https://github.com/parsec-html/parsec/issues/17)), and every WPT selector case that runs without a browser passing ([#19](https://github.com/parsec-html/parsec/issues/19), [Conformance](Conformance)).
 
 On speed, Parsec's matcher runs the 32-selector battery over 13 real pages 3.2 times as fast as Lexbor's, ahead on every selector; [Benchmarks](Benchmarks#selectors) has the table.
 

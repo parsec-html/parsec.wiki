@@ -74,7 +74,7 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 - ✅ [#14](https://github.com/parsec-html/parsec/issues/14) Match `:lang()` and `:dir()`: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
 - ✅ [#15](https://github.com/parsec-html/parsec/issues/15) Match the form pseudo-classes Lexbor can't: merged in Netweir and synced in [#65](https://github.com/parsec-html/parsec/pull/65)
 - ✅ [#16](https://github.com/parsec-html/parsec/issues/16) Match `:target` and `:local-link` given a URL: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
-- [#17](https://github.com/parsec-html/parsec/issues/17) Namespace prefixes, the column combinator and `:nth-col()`
+- ✅ [#17](https://github.com/parsec-html/parsec/issues/17) Namespace prefixes, the column combinator and `:nth-col()`
 - ✅ [#18](https://github.com/parsec-html/parsec/issues/18) Lazy queries that stop at the first match (and specificity): merged in Netweir and synced in [#70](https://github.com/parsec-html/parsec/pull/70)
 - ✅ [#19](https://github.com/parsec-html/parsec/issues/19) Run the web-platform-tests selector cases that don't need layout: merged in [#105](https://github.com/parsec-html/parsec/pull/105), every runnable case passing
 
