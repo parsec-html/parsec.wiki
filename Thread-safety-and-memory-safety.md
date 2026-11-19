@@ -137,6 +137,8 @@ Why it's sound:
 
 Everything else (the [arena](Glossary#arena), the [spans](Glossary#span), the tokenizer's slices of the input) is index arithmetic on vectors and strings, checked by the compiler and, where indexes are computed, bounds-checked at run time.
 
+The [C API](C-API), in `crates/parsec-capi`, is the other place with `unsafe`, and it's all at the boundary with C: reading the pointers and lengths C passes in, writing through its out pointers, and turning handles back into the documents and selectors they stand for. Each block says what it relies on beside it. Past the boundary it calls the same safe code Rust does, and every node number is checked against the document before it's used. CI runs the C test under AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer.
+
 ### Dependencies
 
 Parsec has two dependencies: `memchr`, for fast byte searches, and `url`, which `:valid` and `:invalid` use to check an `<input type=url>`. `memchr` uses `unsafe` internally for its SIMD code, so "one `unsafe` block" describes Parsec's own code, not everything it links. The test-only dependency, `serde_json`, reads the html5lib test files and isn't part of the library. CI runs `cargo deny` on licences, bans, sources and advisories.

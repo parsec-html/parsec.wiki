@@ -31,7 +31,7 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | Encodings | 40, Shift_JIS wrong for lead bytes 0xE1 to 0xFB in 3.0.1 | 40, through encoding_rs, passing the WPT encoding data | | ✅ |
 | URL | Yes; no WPT count published | Yes, `parsec-url` on Servo's `url` crate; 3,690 of 4,565 WPT cases pass | Unicode normalization, and a parser of its own | ✅ 📋 |
 | CSS parser, CSSOM | Yes | No | [#28](https://github.com/parsec-html/parsec/issues/28), [#29](https://github.com/parsec-html/parsec/issues/29), [#30](https://github.com/parsec-html/parsec/issues/30) | 📋 |
-| C API | Yes, it's C | No | [#20](https://github.com/parsec-html/parsec/issues/20), [#21](https://github.com/parsec-html/parsec/issues/21) | 📋 |
+| C API | Yes, it's C; structs exposed, packages x86-64 only | Opaque handles and error codes; shared and static libraries, pkg-config and CMake; packages for Linux, macOS and Windows on x86-64 and ARM | | ✅ |
 | Python | Through selectolax, maintained by others | Yes: `bindings/python`, selectolax's API, free-threaded too ([Python](Python)) | Wheels on PyPI with 0.1.0 ([#23](https://github.com/parsec-html/parsec/issues/23)) | ✅ 📋 |
 | WebAssembly | WASM build | No | Built here ([#24](https://github.com/parsec-html/parsec/issues/24)) | 📋 |
 
@@ -113,9 +113,9 @@ Parsec uses Rust's standard library and allocator, and runs its CI on Linux, mac
 
 Lexbor builds with CMake, as shared or static libraries per module, with pkg-config files and a single-header amalgamation; it has a WebAssembly build through Emscripten and fuzzers for each module<sup>[18](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/CMakeLists.txt#L54-L72),[19](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/wasm),[20](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/test/fuzzers/lexbor)</sup>. Its CI runs on Ubuntu only<sup>[21](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/.github/workflows/cmake.yml)</sup>, and its official binary packages are x86-64 only<sup>[22](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#binary-packages)</sup>. The bindings people use, selectolax, nokolexbor, lazy_html and PHP's, are maintained by others.
 
-Parsec today: a Rust crate, a fuzz target run nightly, and CI on three operating systems.
+Parsec today: a Rust crate; a [C API](C-API), as shared and static libraries with a header cbindgen generates, pkg-config and CMake files, and a package per platform built for each release, Linux, macOS (universal) and Windows on x86-64 and ARM; a fuzz target run nightly; and CI on three operating systems, with the C test under AddressSanitizer and UndefinedBehaviorSanitizer on Linux. [Moving from Lexbor](Moving-from-Lexbor) maps Lexbor's calls to Parsec's.
 
-Planned, in [M4](https://github.com/parsec-html/parsec/milestone/5): a C API with a generated header, pkg-config and CMake files ([#20](https://github.com/parsec-html/parsec/issues/20)); prebuilt libraries for Linux, macOS and Windows on x86-64 and ARM ([#21](https://github.com/parsec-html/parsec/issues/21)); wheels on PyPI for the Python package, which is on `main` and runs on free-threaded Python ([#23](https://github.com/parsec-html/parsec/issues/23), [Python](Python)); WebAssembly on npm ([#24](https://github.com/parsec-html/parsec/issues/24)); and a guide for moving from Lexbor ([#22](https://github.com/parsec-html/parsec/issues/22)), which [Moving from Lexbor](Moving-from-Lexbor) starts.
+Planned, in [M4](https://github.com/parsec-html/parsec/milestone/5): wheels on PyPI for the Python package, which is on `main` and runs on free-threaded Python ([#23](https://github.com/parsec-html/parsec/issues/23), [Python](Python)), and WebAssembly on npm ([#24](https://github.com/parsec-html/parsec/issues/24)).
 
 ### What neither has: XPath
 

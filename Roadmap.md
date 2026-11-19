@@ -82,9 +82,9 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 
 [Milestone](https://github.com/parsec-html/parsec/milestone/5). How Lexbor's users, and the bindings built on it, can switch.
 
-- [#20](https://github.com/parsec-html/parsec/issues/20) A C API with a generated header
-- [#21](https://github.com/parsec-html/parsec/issues/21) Prebuilt C libraries for Linux, macOS and Windows
-- [#22](https://github.com/parsec-html/parsec/issues/22) A guide for moving from Lexbor (started at [Moving from Lexbor](Moving-from-Lexbor))
+- ✅ [#20](https://github.com/parsec-html/parsec/issues/20) A C API with a generated header: see [C API](C-API)
+- ✅ [#21](https://github.com/parsec-html/parsec/issues/21) Prebuilt C libraries for Linux, macOS and Windows: built by `release-capi.yml` for each release
+- ✅ [#22](https://github.com/parsec-html/parsec/issues/22) A guide for moving from Lexbor: [Moving from Lexbor](Moving-from-Lexbor)
 - [#23](https://github.com/parsec-html/parsec/issues/23) A Python package: on `main` as [`bindings/python`](Python); positions and the PyPI release to come
 - [#24](https://github.com/parsec-html/parsec/issues/24) WebAssembly for npm
 

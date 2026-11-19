@@ -46,11 +46,11 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | ✅ | Bytes in, encoding sniffed | `parse_bytes` finds the encoding from the BOM, the HTTP charset, the `<meta>` prescan or a fallback, and reparses once if a later `<meta>` disagrees with a guess. Passes the html5lib `encoding/` cases. See [Encoding](Encoding). |
 | ✅ | Every encoding the web uses | Decoding and encoding through encoding_rs, Firefox's implementation, passing the web-platform-tests encoding data. See [Encoding](Encoding#decoding-and-encoding-text-yourself). |
 | ✅ | WHATWG URL | `parsec-url`: every getter and setter of `URL`, `URLSearchParams`, IDNA and Punycode, with the web-platform-tests URL counts published. See [URL](URL). |
+| ✅ | A C API | Shared and static libraries, `parsec.h`, pkg-config and CMake files, with prebuilt packages for Linux, macOS and Windows, x86-64 and ARM, built for each release. Opaque handles, node numbers that can't dangle, and error codes. See [C API](C-API). |
 | ✅ | Limits you choose | A time budget per parse, a maximum tree depth, and a fixed cap on input size. See [Limits and hostile input](Limits-and-hostile-input). |
 | 📋 | Chunked input | [#6](https://github.com/parsec-html/parsec/issues/6) |
 | 📋 | Parse errors | [#7](https://github.com/parsec-html/parsec/issues/7) |
 | 📋 | Source positions | [#8](https://github.com/parsec-html/parsec/issues/8) |
-| 📋 | A C API | [#20](https://github.com/parsec-html/parsec/issues/20) |
 | ✅ | A Python package | selectolax's API, documents shared across threads, free-threaded Python with the GIL off; pytest checks it in CI. See [Python](Python). Positions and wheels on PyPI come later ([#23](https://github.com/parsec-html/parsec/issues/23)). |
 | 📋 | WebAssembly on npm | [#24](https://github.com/parsec-html/parsec/issues/24) |
 | 📋 | XPath | [#31](https://github.com/parsec-html/parsec/issues/31) |
@@ -80,6 +80,7 @@ Reference
 - [Tokenizer](Tokenizer): `Tokenizer`, `Sink`, `TextMode`, `Tag`, `Attrs`, `Doctype`, `preprocess`.
 - [URL](URL): `parsec-url`'s `Url`, `SearchParams`, IDNA and Punycode, its WPT counts, and every case it fails.
 - [Python](Python): `parsec_html`, the selectolax-style package: `HTMLParser`, `Node`, `Attributes`, threads, and what differs from selectolax.
+- [C API](C-API): `parsec.h`, linking with CMake or pkg-config, ownership and strings, every function and status code.
 
 How it works
 - [Architecture](Architecture): the arena, [spans](Glossary#span) into the source, the tokenizer and tree builder, the [adoption agency](Glossary#adoption-agency), [foreign content](Glossary#foreign-content).
@@ -90,7 +91,7 @@ How it works
 
 Coming from Lexbor
 - [Comparison with Lexbor](Comparison-with-Lexbor)
-- [Moving from Lexbor](Moving-from-Lexbor): Lexbor's C calls next to Parsec's Rust ones.
+- [Moving from Lexbor](Moving-from-Lexbor): Lexbor's C calls next to Parsec's, in C and in Rust.
 
 The project
 - [Contributing](Contributing): the Netweir sync, building, testing, fuzzing, the CLA.
