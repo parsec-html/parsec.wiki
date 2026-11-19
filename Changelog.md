@@ -2,6 +2,16 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 
 ## Unreleased
 
+### CSS: style ranges and container query units
+
+[PR #109](https://github.com/parsec-html/parsec/pull/109), part of [#100](https://github.com/parsec-html/parsec/issues/100). In `parsec-html-css`:
+
+- Range syntax in `style()` queries: `style(--gap > 1em)`, `style(10px <= --gap < 2em)`, with each value substituted, typed and computed on the container.
+- `cqw`, `cqh`, `cqi`, `cqb`, `cqmin` and `cqmax` at computed-value time, each axis from its nearest size container, and from the small viewport when there's none. They work in `@container` preludes too.
+- Size queries compute `calc()` with `em` and `rem` in it against the container, and `vw` against the viewport rather than the container.
+- `ContainerQuery::evaluate` takes a `QueryLengths` (font size, viewport, container units, writing mode) and a callback for style range values, in place of the font size alone.
+- WPT cascade and at-rules: 1,198 of 1,345, from 1,141.
+
 ### XPath, positions and parse errors from Python, C and JavaScript
 
 [PR #108](https://github.com/parsec-html/parsec/pull/108), for [#23](https://github.com/parsec-html/parsec/issues/23):

@@ -68,7 +68,15 @@ Each element is computed after its parent, per §4.4:
 
 `@container card (width > 400px) { … }` applies when the element's nearest container named `card` whose `container-type` covers the axes the query asks about (`size` for heights, `inline-size` or `size` for widths) is wider than 400px. A container needs a box: one with `display: none` or `contents` is passed over. `container_sizes` says how big each container is, with its computed values to hand, so you can read `width` and `height` off them or give sizes from your own layout. A comma-separated list holds if any query does.
 
-The query is a media condition over the size features (`width`, `height`, `inline-size`, `block-size`, `aspect-ratio`, `orientation`, with `min-`, `max-` and ranges), three-valued as in media queries, and `style()` queries on the container's custom properties: `style(--theme: dark)`, `style(--accent)`, and those joined with `not`, `and` and `or`. Every element is a container for `style()`. A `style()` with anything in it that isn't a property's feature is unknown, as browsers have it; range syntax inside `style()` isn't read yet. Container query units (`cqw` and the rest) aren't worked out from the container either: they need its size at computed-value time.
+The query is a media condition over the size features (`width`, `height`, `inline-size`, `block-size`, `aspect-ratio`, `orientation`, with `min-`, `max-` and ranges), three-valued as in media queries, and `style()` queries on the container's custom properties: `style(--theme: dark)`, `style(--accent)`, ranges, and those joined with `not`, `and` and `or`. Every element is a container for `style()`. A `style()` with anything in it that isn't a property's feature is unknown, as browsers have it.
+
+A range compares two or three values, `style(--gap > 1em)` or `style(10px <= --gap < 2em)`, with the comparisons all one way when there are three. Each value can be a custom property's name, which stands for its value on the container, or any value with `var()` in it. Every value is then read as a number, percentage, length, angle, time, frequency or resolution and computed on the container, so `em` is the container's. If one can't be read that way, or two being compared are of different types, the range is false rather than unknown, as CSS Conditional 5 §6.2 says. A unitless zero is a length when the other side is one, so `style(0 < 3px)` holds.
+
+Lengths in a size query are relative to the container too: `em` is its font size, and `calc(10px + 10em)` adds the two once both are pixels.
+
+## Container query units
+
+`cqw`, `cqh`, `cqi`, `cqb`, `cqmin` and `cqmax` are worked out at computed-value time. Each one uses the nearest ancestor that's a size container on its axis: `size` contains both axes, and `inline-size` contains the container's own inline axis, which is its height if its writing mode is vertical. `cqi` and `cqb` follow the writing mode of the element that uses them. So `cqi` and `cqb` on one element can come from two different containers, and `cqmin` and `cqmax` take the smaller and the larger of those two. With no container on an axis, the unit is the small viewport's, which here is the environment's `width` or `height`. Inside a `@container` prelude, the units are the container's own: `(width = 50cqw)` compares the container's width with its own nearest container's. The sizes come from `container_sizes`. If it gives no size for a container, the units look past that container to the next one out.
 
 `parsec_css::rules::ContainerQuery` parses and evaluates a query on its own, and writes it back as `conditionText` does.
 
@@ -104,7 +112,7 @@ Three more suites from web-platform-tests, all at the same pinned commit ([`1a2a
 |---|---|---:|---:|---:|
 | Media queries | `tests/wpt-media`, from `css/mediaqueries` | 1,370 | 0 | 14 |
 | Computed values | `tests/wpt-computed`, from `css/*/parsing` and `css/*/inheritance*`, with the files | 11,287 | 754 | 357 |
-| Cascade and at-rules | `tests/wpt-cascade`, from `css/css-cascade`, `css/css-conditional/container-queries`, `css/css-properties-values-api` and `css/css-counter-styles/counter-style-at-rule`, with the files and what they import | 1,141 | 204 | 195 |
+| Cascade and at-rules | `tests/wpt-cascade`, from `css/css-cascade`, `css/css-conditional/container-queries`, `css/css-properties-values-api` and `css/css-counter-styles/counter-style-at-rule`, with the files and what they import | 1,198 | 147 | 195 |
 
 ```text
 wpt media queries: 1370 passed, 0 failed, 14 skipped
@@ -115,9 +123,9 @@ wpt computed values: 11287 passed, 754 failed, 357 skipped
   computed: 10835 passed, 728 failed
   inherited: 230 passed, 9 failed
   initial: 222 passed, 17 failed
-wpt cascade: 1141 passed, 204 failed, 195 skipped
+wpt cascade: 1198 passed, 147 failed, 195 skipped
   css-cascade: 281 passed, 12 failed
-  css-conditional: 561 passed, 169 failed
+  css-conditional: 618 passed, 112 failed
   css-counter-styles: 200 passed, 0 failed
   css-properties-values-api: 99 passed, 23 failed
 ```
@@ -141,16 +149,18 @@ The computed values' 754, by what's behind them. [#92](https://github.com/parsec
 | Colour corners | 121 cases: hue powerlessness at the thresholds browsers use, mixes whose colours are mixes, and `color-layers()`. |
 | Values the parser rejects | Everything [CSS values](CSS-values#what-fails-and-why) rejects can't compute either. |
 
-The cascade and at-rule tests' 204:
+The cascade and at-rule tests' 147. [#100](https://github.com/parsec-html/parsec/issues/100) took 57 off the list: 39 style ranges (one more is `style(--foo: bar;)`, now unknown as it should be), 12 container query units in `@container` preludes, and 6 size queries with `calc()` mixing `px` and `em` or `rem`:
 
 | Cases | What | Why |
 |---:|---|---|
-| 70 | `style()` queries | Range syntax inside `style()` (`style(--a > 10px)`, 27 of them), and queries on registered properties, on colours, and on values with `var()` |
-| 40 | Shadow DOM and pseudo-elements | Containers across shadow trees and `::slotted`, and `::before` and the like as containers or in them |
+| 31 | `style()` queries | Queries on registered properties, on colours, and on values with `var()`, which need the queried value computed as the property would compute it |
+| 27 | Shadow DOM | Containers and `@scope` across shadow trees, `:host`, `::slotted` and tree-scoped container names. The tests use declarative shadow roots (`<template shadowrootmode>`), and Parsec's tree builder doesn't attach them yet: [The document tree](The-document-tree) has no shadow roots |
+| 13 | Pseudo-elements | `::before`, `::after`, `::marker`, `::first-line`, `::first-letter` and `::backdrop` as containers or styled inside one; `Styler` styles elements, not pseudo-elements |
 | 23 | `@property` | Animating registered properties, unit cycles through `font-size`, and `initial-value`s with blocks in them |
-| 20 | Container query units | `cqw` and the rest, which need the container's size at computed-value time |
+| 6 | Container query units in animations | `@keyframes` with `cqw` and the rest, sampled part-way through: there's no animation here |
+| 2 | An auto-sized container's units | `container-units-auto.html`: the container's height is 0 under size containment, but its width is `auto`, so the runner can't give its size without layout |
 | 19 | Containers that layout decides | Fragmentation, multicol, grid items, an ancestor with `display: none`, and containment that doesn't take |
-| 13 | Unknown features | Queries where browsers find a feature unknown that this finds known, or the other way |
+| 7 | Unknown features | Queries where browsers find a feature unknown that this finds known, or the other way |
 | 4 | `@scope` | `@starting-style` in a scope, and `@import … scope()` with `&` rules in the imported sheet |
 | 6 | `var()` in a size query | Substituted against the container |
 | 6 | `revert-rule` | The tentative keyword |

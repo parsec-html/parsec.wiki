@@ -31,7 +31,7 @@ Every number on this page is what the test runners print, on `main`. CI writes t
 | WPT CSS parsing | `crates/parsec-css/tests/wpt-values`, the static cases of web-platform-tests' `css/*/parsing` at commit [`1a2a0c5`](https://github.com/web-platform-tests/wpt/tree/1a2a0c5b99c748d173acff45965fa74921e091d7) | 14,758 | 135 | 129 |
 | WPT media queries | `crates/parsec-css/tests/wpt-media`, the static cases of `css/mediaqueries`, mostly the Mozilla suite, at the same commit | 1,370 | 0 | 14 |
 | WPT computed values | `crates/parsec-css/tests/wpt-computed`, `test_computed_value`, the colour tests and the inheritance tests of `css/*/parsing` and `css/*/inheritance*`, with the files, at the same commit | 11,287 | 754 | 357 |
-| WPT cascade and at-rules | `crates/parsec-css/tests/wpt-cascade`, the static cases of `css/css-cascade`, `css/css-conditional/container-queries`, `css/css-properties-values-api` and `css/css-counter-styles/counter-style-at-rule`, with the files, at the same commit | 1,141 | 204 | 195 |
+| WPT cascade and at-rules | `crates/parsec-css/tests/wpt-cascade`, the static cases of `css/css-cascade`, `css/css-conditional/container-queries`, `css/css-properties-values-api` and `css/css-counter-styles/counter-style-at-rule`, with the files, at the same commit | 1,198 | 147 | 195 |
 
 The runners print exactly this:
 
@@ -68,7 +68,7 @@ wpt computed values: 10974 passed, 1067 failed, 357 skipped
   computed: 10525 passed, 1038 failed
   inherited: 229 passed, 10 failed
   initial: 220 passed, 19 failed
-wpt cascade: 1141 passed, 204 failed, 195 skipped
+wpt cascade: 1198 passed, 147 failed, 195 skipped
 ```
 
 The encoding suites, what each case checks and why one html5lib case is skipped are on [Encoding](Encoding#conformance). The last line isn't a WPT count: it's an encoder round trip over the same pages, since WPT's own encoder tests need a browser.
