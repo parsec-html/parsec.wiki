@@ -26,10 +26,10 @@ Every number on this page is what the test runners print, on `main`. CI writes t
 | css-parsing-tests | `crates/parsec-css/tests/css-parsing-tests`, CourtBouillon/css-parsing-tests at commit [`203ce36`](https://github.com/CourtBouillon/css-parsing-tests/tree/203ce36bffd617db7f118c551e32794561fb273d) | 5,096 | 3,270 | 0 |
 | css-parsing-tests `<urange>` | `crates/parsec-css/tests/urange`, from rust-cssparser at commit [`4765111`](https://github.com/servo/rust-cssparser/tree/4765111c002e247c9c9e2cccefd239ddd5c46b38/src/css-parsing-tests) | 12 | 0 | 0 |
 | CSS tokenizer tests | `crates/parsec-css/tests/css-tokenizer-tests`, romainmenke/css-tokenizer-tests at commit [`0db1d12`](https://github.com/romainmenke/css-tokenizer-tests/tree/0db1d128d02f0e3e38c9271f377eb8d70f280813) | 287 | 0 | 0 |
-| WPT CSS parsing | `crates/parsec-css/tests/wpt-values`, the static cases of web-platform-tests' `css/*/parsing` at commit [`1a2a0c5`](https://github.com/web-platform-tests/wpt/tree/1a2a0c5b99c748d173acff45965fa74921e091d7) | 13,907 | 986 | 129 |
+| WPT CSS parsing | `crates/parsec-css/tests/wpt-values`, the static cases of web-platform-tests' `css/*/parsing` at commit [`1a2a0c5`](https://github.com/web-platform-tests/wpt/tree/1a2a0c5b99c748d173acff45965fa74921e091d7) | 14,758 | 135 | 129 |
 | WPT media queries | `crates/parsec-css/tests/wpt-media`, the static cases of `css/mediaqueries`, mostly the Mozilla suite, at the same commit | 1,370 | 0 | 14 |
-| WPT computed values | `crates/parsec-css/tests/wpt-computed`, `test_computed_value`, the colour tests and the inheritance tests of `css/*/parsing` and `css/*/inheritance*`, with the files, at the same commit | 10,974 | 1,067 | 357 |
-| WPT cascade | `crates/parsec-css/tests/wpt-cascade`, the static cases of `css/css-cascade`, with the files, at the same commit | 104 | 19 | 10 |
+| WPT computed values | `crates/parsec-css/tests/wpt-computed`, `test_computed_value`, the colour tests and the inheritance tests of `css/*/parsing` and `css/*/inheritance*`, with the files, at the same commit | 11,287 | 754 | 357 |
+| WPT cascade and at-rules | `crates/parsec-css/tests/wpt-cascade`, the static cases of `css/css-cascade`, `css/css-conditional/container-queries`, `css/css-properties-values-api` and `css/css-counter-styles/counter-style-at-rule`, with the files, at the same commit | 1,141 | 204 | 195 |
 
 The runners print exactly this:
 
@@ -57,7 +57,7 @@ css-parsing-tests: 5096 passed, 3270 failed, 0 skipped
   488 color cases fail because the draft now writes a legacy color with `none` in its own function
 urange: 12 passed, 0 failed
 css-tokenizer-tests: 287 passed, 0 failed
-wpt css parsing: 13907 passed, 986 failed, 129 skipped
+wpt css parsing: 14758 passed, 135 failed, 129 skipped
   invalid: 4920 passed, 150 failed
   shorthand: 227 passed, 167 failed
   valid: 8760 passed, 669 failed
@@ -66,7 +66,7 @@ wpt computed values: 10974 passed, 1067 failed, 357 skipped
   computed: 10525 passed, 1038 failed
   inherited: 229 passed, 10 failed
   initial: 220 passed, 19 failed
-wpt cascade: 104 passed, 19 failed, 10 skipped
+wpt cascade: 1141 passed, 204 failed, 195 skipped
 ```
 
 The encoding suites, what each case checks and why one html5lib case is skipped are on [Encoding](Encoding#conformance). The last line isn't a WPT count: it's an encoder round trip over the same pages, since WPT's own encoder tests need a browser.
@@ -75,9 +75,9 @@ The CSS suite's 12 failures are all cases where the current CSS Syntax draft par
 
 The suite's `color_*` files, skipped until typed values, now run: 4,803 of their 8,061 cases pass, and the runner checks each of the other 3,258 against one of four ways CSS Color has changed since the suite was written, counting it under that, so an unexplained failure fails the run. 2,760 are lightness and chroma, which the current draft clamps when parsing and the suite doesn't. [CSS values](CSS-values#conformance) has the details.
 
-The WPT CSS parsing cases are every `test_valid_value`, `test_invalid_value` and `test_shorthand_value` call in `css/*/parsing/*.html`, extracted by running each file in a Node sandbox: 14,893 cases from 777 files. The 986 failures are listed in `known-failures.txt`, and the run fails if anything else fails or a listed case passes. 508 of them parse but are written differently from a property's own canonical form, 161 are valid values the data's grammars are behind on, and 150 invalid values pass rules the specs give in prose. The 129 skipped are tests in files that otherwise run that need a DOM or computed values. [CSS values](CSS-values#what-fails-and-why) breaks them all down.
+The WPT CSS parsing cases are every `test_valid_value`, `test_invalid_value` and `test_shorthand_value` call in `css/*/parsing/*.html`, extracted by running each file in a Node sandbox: 14,893 cases from 777 files. The 135 failures are listed in `known-failures.txt`, and the run fails if anything else fails or a listed case passes. 73 are shorthands, CSS Gaps' `repeat()` lists the most of them; 55 are values the current drafts don't have or rule out; 6 are legacy quirks; and one canonical form is a test at odds with its neighbours. The 129 skipped are tests in files that otherwise run that need a DOM or computed values. [CSS values](CSS-values#what-fails-and-why) breaks them all down.
 
-The media query, computed-value and cascade cases are extracted the same way, each with its own probe in the sandbox, and the computed and cascade runners parse the vendored test file itself with Parsec for its elements and `<style>`. All 1,370 media query cases pass. Of the computed values, 1,067 fail, most of them values that need layout (`grid-template-columns` as track sizes, `transform-origin` as pixels) or a property's own computed form not done yet; the cascade's 19 are `@scope` and the tentative `revert-rule`. [Cascade](Cascade#what-fails-and-why) has them.
+The media query, computed-value and cascade cases are extracted the same way, each with its own probe in the sandbox, and the computed and cascade runners parse the vendored test file itself with Parsec for its elements and `<style>`. All 1,370 media query cases pass. Of the computed values, 754 fail, most of them values that need layout (`grid-template-columns` as track sizes, `transform-origin` as pixels) or a property's own computed form not done yet; the cascade's 204 are mostly `style()` container queries, shadow DOM and container query units. [Cascade](Cascade#what-fails-and-why) has them.
 
 The URL suites don't fail any more. They used to: `parsec-url` was built on the `url` crate, which fails 875 of the 4,565 URL cases, 795 of them one IDNA rule from June 2026. Its own parser passes them all ([#82](https://github.com/parsec-html/parsec/issues/82)), so the known-failures list is gone and any URL failure fails the run. The normalization count is the 20,171 lines of NormalizationTest.txt, each checked ten ways, plus one for the file's rule that every code point it doesn't list stays as it is. [URL](URL#conformance) has what each suite counts.
 

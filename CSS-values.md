@@ -63,20 +63,22 @@ or `InvalidValue` if it doesn't match, or the property isn't one. `Display` writ
 
 A `Component` is one typed value: `Keyword` (lowercase), `Ident` (a `<custom-ident>`, as written), `Number { value, integer }`, `Percentage`, `Dimension(value, Unit)`, `Math`, `Color`, `String`, `Url`, `Literal` (`,` and `/`), `Function { name, arguments }`, `Block` and `Parens` for `[ … ]` and `( … )`, and `Tokens` for the parts a grammar takes as `<declaration-value>`.
 
-The matcher reads the grammar as Values 4 §2 writes it: juxtaposition, `&&`, `||`, `|`, brackets, `*`, `+`, `?`, `{A,B}`, `#`, `#{A,B}` and `!`, ranges like `<length [0,∞]>`, `<'property'>` references, functions, and literal `,` and `/`. It backtracks, so `<length>{1,4}` or `a || b || c` find a way through the input if there is one, and it leaves out a comma next to an optional term that matched nothing, which is how `linear-gradient(red, blue)` matches `[ <angle> || … ]? , <color-stop-list>`. A step budget (200,000 steps a value) keeps a hostile value from taking exponential time; past it, the value is invalid.
+The matcher reads the grammar as Values 4 §2 writes it: juxtaposition, `&&`, `||`, `|`, brackets, `*`, `+`, `?`, `{A,B}`, `#`, `#{A,B}` and `!`, ranges like `<length [0,∞]>`, `<'property'>` references, functions, and literal `,` and `/`. It backtracks, so `<length>{1,4}` or `a || b || c` find a way through the input if there is one. Commas follow §2.6 exactly: one is left out with the optional terms beside it when everything before it, or after it, or between it and the next comma matched nothing, so `linear-gradient(red, blue)` matches `[ <angle> || … ]? , <color-stop-list>`, and `linear-gradient(, red, blue)` and `cursor: url(x) pointer` don't. A step budget (200,000 steps a value) keeps a hostile value from taking exponential time; past it, the value is invalid.
 
-When it writes a value back:
+What the specs say in prose rather than in the grammar is checked after the match, in `values/restrict.rs`: the names a `<custom-ident>` can't be (`none` as a counter, `span` and `auto` as grid lines, `will-change` and `all` in `will-change`, generic families and `revert-rule` in a family name), counts (`steps(0)`, `symbols(numeric "a")`), a font feature's four printable letters, `grid-template-areas`' rectangles, and SVG path data in `path()`, which `values/path.rs` parses by SVG 2's grammar and writes back as browsers do (`M10,10h80z` as `M 10 10 h 80 Z`). Where webref's grammar is behind its spec, `scripts/properties.js` writes the spec's in, each with where it comes from: `<timeline-range-name>`'s keywords, `line-clamp`, `column-width`, `circle()` and `ellipse()`'s radii, a cursor's `image-set()`, `light-dark()` images, a transition's duration that can't be negative.
+
+When it writes a value back, it's in the shortest form CSSOM gives a specified value, which is what WPT checks:
 
 - keywords are lowercase, numbers have six significant figures, units are lowercase, strings are in double quotes and `url()`s quoted;
-- what matched a `||` or `&&` group is written in the grammar's order, which is CSSOM's canonical order: `text-decoration-line: blink underline` is `underline blink`;
-- a box shorthand leaves out what repeats: `margin: 1px 2px 1px 2px` is `1px 2px`, and a pair like `place-items: center center` is `center`;
-- `normal` in a `||` group is left out, as the shortest serialization has it: `font: normal bold 12px/normal serif` is `bold 12px serif`;
-- gradients leave out their default interpolation (`in srgb` with legacy colors, `in oklab` otherwise) and `shorter hue`, write `xyz` as `xyz-d65`, and drop `ellipse` before two sizes; `color-mix()` and `palette-mix()` fill in or leave out their percentages as CSS Color 5 says;
-- a few properties have shortest forms of their own, written in: `display` (`inline flex` is `inline-flex`, `block flow list-item` is `list-item`), `white-space` (`preserve nowrap` is `pre`), and `flex` (`1` is `1 1 0%`, and `expand` gives its longhands `1`, `1` and `0%` where they're left out, as `white-space`'s legacy keywords give theirs), and `first baseline` is `baseline`.
+- what matched a `||` or `&&` group is written in the grammar's order, which is CSSOM's canonical order: `text-decoration-line: blink underline` is `underline blink`; `hanging-punctuation`, `word-space-transform` and `position-try`'s flips keep the order they were written in, which matters to them;
+- in a shorthand's `||` group, a longhand at its initial value is left out, and if that's all of it, the first longhand's initial value is what's written: `column-rule: currentcolor hidden medium` is `hidden`, `text-decoration: solid` is `none`, `columns: auto 3` is `3`; a last `/` part at its initial value goes too, as `font`'s `/ normal`;
+- a box shorthand leaves out what repeats, at any depth: `margin: 1px 2px 1px 2px` is `1px 2px`, `border-radius: 1px 1px 1px 1px / 1px 1px 2% 1px` is `1px / 1px 1px 2%`, `place-items: center center` is `center`;
+- types and functions have forms of their own wherever they appear: a position is always two parts or more, across first (`left` is `left center`, `top left` is `left top`); `repeat no-repeat` is `repeat-x`; `circle(closest-side)` is `circle()`; `polygon(nonzero, …)` and a `round 0` corner are left out; `scale(250%)` is `scale(2.5)`, `rotate(0)` is `rotate(0deg)`; `grayscale(300%)` is `grayscale(100%)`; `steps(2, end)` is `steps(2)` and `step-start` is `steps(1, start)`; `counter(x, decimal)` is `counter(x)`; gradients and `color-mix()` leave out their defaults as CSS Images 4 and Color 5 say;
+- and 65 properties have rules of their own, in `values/canonical.rs`: `opacity: 50%` is `0.5`, `scale: 100% 100%` is `1`, `rotate: 0 1 0 90deg` is `y 90deg`, `translate: 1px 0px` is `1px`, `counter-reset: x` is `x 0`, `grid-area: a / b / a / b` is `a / b`, `list-style`, `mask` and `line-clamp` as browsers write them, `animation-name: "x"` as `x`, `font-family: "New Century Schoolbook"` unquoted, and `display: inline flex` as `inline-flex`, among the rest.
 
 A keyword the grammar has elsewhere is taken as that keyword, not as a `<custom-ident>`, where the value can be read that way (Values 4 §4.2): `grid-column: span 2` is `span` and 2, not a line named `span`, and `font-family: Monospace` is the generic family `monospace`.
 
-Other properties' own canonical forms, where browsers leave out or rewrite more (`scale: 100% 100%` as `1`, `rotate: 0 0 1 400grad` as `400grad`), aren't done; they're most of the serialization failures below.
+`expand` splits shorthands by the longhands their grammar names, by position (sides, `a / b`), and, for the lists of layers in `background`, `mask`, `transition` and `animation`, layer by layer, giving each run of values to the longhand that takes it; a longhand that's itself a shorthand (`border-width` in `border`) is followed by its own longhands. `mask` and `border` reset `mask-border` and `border-image` as their specs say.
 
 ## Numbers, units and math
 
@@ -171,7 +173,7 @@ Two suites run in `cargo test` for values, both pinned with their commit and lic
 | Suite | Data | Passed | Failed |
 |---|---|---:|---:|
 | css-parsing-tests' `color_*` files | `tests/css-parsing-tests`, at [`203ce36`](https://github.com/CourtBouillon/css-parsing-tests/tree/203ce36bffd617db7f118c551e32794561fb273d) | 4,803 | 3,258, each checked against a change to CSS Color |
-| web-platform-tests' CSS parsing tests | `tests/wpt-values`, at [`1a2a0c5`](https://github.com/web-platform-tests/wpt/tree/1a2a0c5b99c748d173acff45965fa74921e091d7) | 13,907 | 986, listed |
+| web-platform-tests' CSS parsing tests | `tests/wpt-values`, at [`1a2a0c5`](https://github.com/web-platform-tests/wpt/tree/1a2a0c5b99c748d173acff45965fa74921e091d7) | 14,758 | 135, listed |
 
 ```text
 css-parsing-tests: 5096 passed, 3270 failed, 0 skipped
@@ -179,10 +181,10 @@ css-parsing-tests: 5096 passed, 3270 failed, 0 skipped
   4 color cases fail because light-dark() is a pair of colors in the suite, and a color here
   2760 color cases fail because the draft now clamps lightness and chroma when parsing them
   488 color cases fail because the draft now writes a legacy color with `none` in its own function
-wpt css parsing: 13907 passed, 986 failed, 129 skipped
-  invalid: 4920 passed, 150 failed
-  shorthand: 227 passed, 167 failed
-  valid: 8760 passed, 669 failed
+wpt css parsing: 14758 passed, 135 failed, 129 skipped
+  invalid: 5054 passed, 16 failed
+  shorthand: 321 passed, 73 failed
+  valid: 9383 passed, 46 failed
 ```
 
 (The css-parsing-tests line counts the syntax cases on [CSS](CSS#conformance) too: 293 passed and 12 failed of them.)
@@ -191,7 +193,7 @@ wpt css parsing: 13907 passed, 986 failed, 129 skipped
 
 **WPT's CSS parsing tests** are the ones every browser runs: `css/*/parsing/*.html`, which call `test_valid_value(property, value, serialized)`, `test_invalid_value(property, value)` and `test_shorthand_value(shorthand, value, longhands)`. They're JavaScript, so `scripts/wpt-values-cases.js` runs each file's scripts in a Node sandbox with no DOM, where those helpers record what the test expects instead of setting a style; the same approach as Netweir's selector tests. Anything else a file does throws there and is counted as skipped, with why: 442 files have nothing static to check, most of them computed-value tests, which are #30's. 777 files give 14,893 cases, in `tests/wpt-values/cases.json`.
 
-A valid case passes when the value parses for the property, writes back exactly as the test expects (or as one of the forms it allows), and what it wrote parses back to itself, which the test checks too. Colors that WPT compares with a tolerance are compared to within 0.01, as it does. An invalid case passes when the value doesn't parse; a shorthand case when each longhand it names comes out as expected.
+A valid case passes when the value parses for the property, writes back exactly as the test expects (or as one of the forms it allows), and what it wrote parses back to itself, which the test checks too. Colors that WPT compares with a tolerance are compared to within 0.01, as it does, reading `1em` as the number 1 and a unit rather than an exponent. An invalid case passes when the value doesn't parse; a shorthand case when each longhand it names comes out as expected, a longhand named by a legacy alias (`grid-row-gap`) read as the property it aliases.
 
 Every case that fails today is in `tests/wpt-values/known-failures.txt`, one JSON array a line. The run fails if anything else fails, or if a listed case starts to pass, so the list only shrinks. `UPDATE_KNOWN_FAILURES=1 cargo test -p parsec-html-css --test wpt_values` rewrites it, and `scripts/fetch-wpt-values.sh COMMIT` moves the suite to another commit.
 
@@ -203,15 +205,14 @@ cargo test -p parsec-html-css -- --nocapture
 
 ## What fails, and why
 
-The 986 WPT failures, by kind:
+The 135 WPT failures, by kind. Of the 508 canonical forms that failed before [#92](https://github.com/parsec-html/parsec/issues/92), one is left, and it's a test that disagrees with its neighbours.
 
 | Cases | What | Why |
 |---:|---|---|
-| 508 | Valid values that parse, but are written differently | A property's own canonical form that isn't done: `mask` and `grid-template` leaving out defaults, `scale: 100% 100%` as `1`, `rotate: 0 0 1 400grad` as `400grad`, `transform: scale(50%)` as `scale(0.5)`, `skew(0)` as `skew(0deg)`; and 48 colors, mostly `color-layers()` and a relative color whose origin is a mix. Each is a rule of that property's, not of the grammar |
-| 161 | Valid values rejected | The data's grammar is behind the spec: `animation-range`'s `cover 0%`, `line-clamp`, `font-synthesis`'s `oblique-only`, `text-spacing`; or a type the data defines only in prose |
-| 150 | Invalid values accepted | Rules the specs write in prose, not in the grammar: `will-change` refusing its own name and `auto` in a list, `content`'s counters refusing `none`, `color-scheme`'s `only` and `normal` alone, `font-language-override`'s four letters, grid lines refusing `span` as a name |
-| 92 | Shorthands not split | The grammar doesn't show which part goes to which longhand (CSS Gaps' `repeat()` lists in `column-rule`, `border-radius`'s slashes, `background` layers), and `expand` won't guess |
-| 75 | Shorthands split with a longhand that differs | A property's own rule for a left-out value: CSS Gaps' `rule-inset` and the like, `border-image` |
+| 73 | Shorthands | CSS Gaps' `repeat()` lists in `column-rule`, `row-rule` and `rule` (39), which would need each `repeat()` split across three longhands; `rule-inset` and its column and row forms (17); `grid` and `grid-template` in their areas form (9); `animation` (3), where webref now makes `animation-delay` a shorthand and the tests expect `animation-range` reset; `background: border-area` (2) and one two-layer `background` with every part given (1); `place-items`' `safe normal` (2) |
+| 55 | WPT ahead of the drafts | Values the current editor's drafts don't have, or rule out: `safe normal` in `align-items` and `justify-items` (8), `baseline last` refused though `<baseline-position>` is `[ first \| last ]? && baseline` (5), `image-orientation` without angles (5), `font-synthesis: oblique-only` (9), `text-spacing` and `text-spacing-trim` (10), `text-autospace-size` (4), `quotes: match-parent` (2, the draft has `bikeshed-this`), `light-dark()` in `cursor` (4), `scroll-marker-group` in a fixed order (2), and one each of `opacity: auto`, `ruby-overhang: none`, `scroll-snap-stop: before`, `text-emphasis-position: auto`, `font-palette: --` and `mask: margin-box` |
+| 6 | Legacy quirks | `-webkit-perspective: 1000` and `perspective(1000)` taking a unitless length (4), and CSS 2's `clip: rect(1px, 2px, 3px, 4px)` with commas (2) |
+| 1 | A canonical form | `image-resolution: snap -8dpcm from-image` is expected as written, where every other `image-resolution` case expects the grammar's order |
 
 Nothing in that list is a crash, a hang or a case the runner skips; every one is a case it ran and got a different answer for.
 
@@ -221,15 +222,23 @@ Timed in `bench/`, which also times the syntax parser (see [CSS](CSS#speed) and 
 
 | All ten, MB/s | Parsec | Lexbor 3.0.1 | Parsec vs Lexbor |
 |---|---:|---:|---:|
-| Parse, every value typed | 120 | 116 | 1.04× |
+| Parse, every value typed | 145 | 114 | 1.26× |
 
-That's the second of two runs on 18 November 2026, each started with the one-minute load under 2.4; the first gave 124 to 113, 1.10 times. It's 33,155 declaration values, every one typed for its property. Sheet by sheet it's a mix, from 0.70 times Lexbor's speed (the New York Times' and Wikipedia's `<style>` elements, where most declarations are short and Parsec's per-value matching costs more than the parse) to 1.17 times (Bulma) in this run, 1.34 in the first.
+That's the second of two runs on 19 November 2026, each started with the one-minute load under 2.1; the first gave 143 to 115, 1.24 times. It's 33,134 declaration values, every one typed for its property (21 fewer than before [#92](https://github.com/parsec-html/parsec/issues/92), the ones its prose restrictions now refuse). Parsec is ahead on every sheet in both runs, from 1.04 times Lexbor's speed on the New York Times' `<style>` elements, where most declarations are short, to 1.9 times on Font Awesome. Before #92 the short-declaration sheets were the slow ones, 0.70 times.
 
-It isn't quite the same work. Lexbor types the 105 properties it knows and keeps the rest as text; Parsec types all 822, custom properties kept as tokens, so where a sheet uses properties Lexbor doesn't know, Parsec is doing more. Lexbor's parse also reads every selector, which Parsec's doesn't. Getting here took profiling with `sample`: a property's grammar, its types and its references are looked up once and cached in the grammar, property names go through a hash table, and a value with no whitespace in it is matched where it lies, without copying.
+It isn't quite the same work. Lexbor types the 105 properties it knows and keeps the rest as text; Parsec types all 822, custom properties kept as tokens, so where a sheet uses properties Lexbor doesn't know, Parsec is doing more. Lexbor's parse also reads every selector, which Parsec's doesn't.
+
+What made the short sheets fast, found with `sample`, in the order it mattered:
+
+- A keyword alone, `display: none`, is most declarations. Each property's keywords are parsed the long way once, the first time the property is seen, and after that a lone keyword is a table lookup; an identifier that's no keyword of a property that takes no names is refused without the matcher.
+- A value of one token, `1px` or `#fff`, is matched against the grammar's plain alternatives directly, through `||` groups, repeats and longhand references, without the backtracking matcher.
+- Each type and longhand reference knows what kinds of token its grammar can start with, so `background: #fff` doesn't try `<position>` and `<image>` at `#fff`.
+- The canonical forms work on the match as it lies for the common shapes, alternatives side by side and longhands of values, and give it back untouched when nothing changes; only the rest builds a tree. `font-family` has a matcher of its own, since a long list of names took the backtracking matcher a while.
+- Property names are looked up in an open-addressed table hashed on their first and last eight bytes.
 
 ## Fuzzing
 
-The `parse` fuzz target in `crates/parsec-css/fuzz` now also types every declaration's value for its property, writes it, parses what it wrote, splits every shorthand, and resolves the custom properties of whatever it generated against each other, then substitutes them. It ran clean for five minutes twice locally, 1.1 million inputs and then 600,000 on the final code.
+The `parse` fuzz target in `crates/parsec-css/fuzz` now also types every declaration's value for its property, writes it, parses what it wrote, splits every shorthand, and resolves the custom properties of whatever it generated against each other, then substitutes them. It ran clean for five minutes twice locally, 1.1 million inputs and then 600,000 on the final code. With #92 it also parses every declaration's value as the properties with canonical forms and shorthands of their own (`font`, `background`, `mask`, `grid`, `animation`, `transition`, `clip-path`, `offset`, `grid-template-areas` and others) and splits them, and ran clean for five minutes twice, 276,444 and 233,969 inputs.
 
 ```sh
 cd crates/parsec-css

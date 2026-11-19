@@ -242,9 +242,9 @@ The same sheets parsed with `parse_stylesheet_deep` and then every declaration's
 
 | All ten, MB/s | Parsec | Lexbor | Parsec vs Lexbor |
 |---|---:|---:|---:|
-| Parse, every value typed | 120 | 116 | 1.04× |
+| Parse, every value typed | 145 | 114 | 1.26× |
 
-Second of two runs on 18 November 2026, each started with the one-minute load under 2.4; the first gave 124 to 113 (1.10×). By sheet it runs from 0.70× (Wikipedia's and the New York Times' `<style>` elements) to 1.17× (Bulma). Parsec types all 822 properties where Lexbor types 105, and Lexbor also parses selectors; [CSS values](CSS-values#speed) has more.
+Second of two runs on 19 November 2026, each started with the one-minute load under 2.1; the first gave 143 to 115 (1.24×). Parsec is ahead on every sheet in both, from 1.04× (the New York Times' `<style>`) to 1.9× (Font Awesome). Before [#92](https://github.com/parsec-html/parsec/issues/92) it was 0.70× to 1.17×; [CSS values](CSS-values#speed) says what changed. Parsec types all 822 properties where Lexbor types 105, and Lexbor also parses selectors.
 
 <details>
 <summary>The raw output of the second run</summary>
@@ -252,25 +252,25 @@ Second of two runs on 18 November 2026, each started with the one-minute load un
 ```text
 CSS with typed values, MB/s (median of 30)
                                        KB    Parsec   Lexbor   vs L
-  wikipedia-html <style>               21        79      108  0.73x
-  wikipedia-population <style>         32       123      113  1.08x
-  bbc-news <style>                     71        88      107  0.82x
-  nytimes <style>                      43        74      107  0.70x
-  reddit-programming <style>          284       109      108  1.01x
-  bootstrap.css                       281       125      115  1.09x
-  bootstrap-min.css                   233       116      117  0.99x
-  bulma.css                           763       161      138  1.17x
-  fontawesome.css                     133        67       68  0.98x
-  normalize.css                         6       224      187  1.20x
-  all stylesheets                    1866       120      116  1.04x
-  (33155 declaration values parsed and typed by Parsec)
+  wikipedia-html <style>               21       118      113  1.05x
+  wikipedia-population <style>         32       174      116  1.50x
+  bbc-news <style>                     71       115      109  1.06x
+  nytimes <style>                      43       112      107  1.04x
+  reddit-programming <style>          284       118      107  1.10x
+  bootstrap.css                       281       135      107  1.26x
+  bootstrap-min.css                   233       125      117  1.07x
+  bulma.css                           763       183      136  1.34x
+  fontawesome.css                     133       134       70  1.90x
+  normalize.css                         6       302      178  1.69x
+  all stylesheets                    1866       145      114  1.26x
+  (33134 declaration values parsed and typed by Parsec)
 ```
 
 </details>
 
 ### The cascade
 
-The same run then styles each of the 13 real pages: parsed, then every element's computed values from the HTML user agent stylesheet and the page's own `<style>` elements (`<link>`ed sheets aren't fetched), median of five. Lexbor has no computed values to compare with. All 13 take 2,766 ms, the HTML spec's 337,200 elements 1,972 of them; reddit's 284 KB of `<style>` costs 196 ms for 1,280 elements. [Cascade](Cascade#speed) has the table.
+The same run then styles each of the 13 real pages: parsed, then every element's computed values from the HTML user agent stylesheet and the page's own `<style>` elements (`<link>`ed sheets aren't fetched), median of five. Lexbor has no computed values to compare with. All 13 take 2,311 ms, the HTML spec's 337,200 elements 1,594 of them; reddit's 284 KB of `<style>` costs 191 ms for 1,280 elements. [Cascade](Cascade#speed) has the table.
 
 To run only this table: `cargo run --release --manifest-path bench/Cargo.toml -- css`. It needs the real pages and the stylesheets from `bench/fetch-pages.sh`.
 

@@ -55,8 +55,8 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | 📋 | WebAssembly on npm | [#24](https://github.com/parsec-html/parsec/issues/24) |
 | 📋 | XPath | [#31](https://github.com/parsec-html/parsec/issues/31) |
 | ✅ | CSS Syntax | `parsec-html-css`: the tokenizer, every parser entry point of the current draft with nesting, An+B, `<urange>` and serialization, with a byte span on every rule, declaration and token. Passes css-parsing-tests but for 12 cases that predate the draft, and every CSS tokenizer test. See [CSS](CSS). |
-| ✅ | Typed CSS values | Every property in the specs (822, generated from w3c/webref), each value parsed against its grammar; units, math functions, CSS Color 4 and most of 5; shorthands into longhands; custom properties and `var()`. 13,907 of WPT's 14,893 static CSS parsing cases pass. See [CSS values](CSS-values). |
-| ✅ | The cascade, media queries, computed values | Origins, layers, specificity, `!important` and `style=""` on a Parsec document; `@media` and `@supports` against an environment you give; computed values as `getComputedStyle()` writes them. All 1,370 of WPT's media query cases pass, and 10,974 of its 12,041 computed-value cases. See [Cascade](Cascade). |
+| ✅ | Typed CSS values | Every property in the specs (822, generated from w3c/webref), each value parsed against its grammar; units, math functions, CSS Color 4 and most of 5; shorthands into longhands; custom properties and `var()`. Each value written in the shortest form CSSOM gives it. 14,758 of WPT's 14,893 static CSS parsing cases pass. See [CSS values](CSS-values). |
+| ✅ | The cascade, media queries, computed values | Origins, layers, specificity, `!important` and `style=""` on a Parsec document; `@media` and `@supports` against an environment you give; `@scope`, `@container` against sizes you give, `@import` through your fetch, `@property`; `@keyframes` and `@counter-style` parsed; computed values as `getComputedStyle()` writes them. All 1,370 of WPT's media query cases pass, and 11,287 of its 12,041 computed-value cases. See [Cascade](Cascade). |
 
 The marks mean the same on every page of this wiki:
 

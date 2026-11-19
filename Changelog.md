@@ -2,6 +2,29 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 
 ## Unreleased
 
+### CSS: the cascade's other at-rules
+
+[PR #99](https://github.com/parsec-html/parsec/pull/99), for [#95](https://github.com/parsec-html/parsec/issues/95). In `parsec-html-css`:
+
+- `@scope`, with scoping proximity in the cascade order, `:scope` and `&` inside, limits, and implicit roots.
+- `@container`, size and `style()` queries, against the sizes `Styler::container_sizes` gives.
+- `@import`, through the fetch `Styler::fetch` gives, with `layer()`, `scope()`, `supports()` and media.
+- `@property`: registered custom properties take their syntax, inheritance and initial value from it.
+- `parsec_css::rules`: `Keyframes`, `CounterStyle`, `PropertyRule`, `Syntax`, `ContainerQuery`, `ScopeBounds` and `Import`, parsed and written back; `Styler::at_rules()` gives the winning `@keyframes`, `@counter-style` and `@property` of each name.
+- `@supports at-rule(…)`.
+- WPT: the cascade runner now also runs css-conditional's container queries, css-properties-values-api and css-counter-styles' `@counter-style` syntax tests, and the `<template>`-based `@scope` tests: 1,141 of 1,345.
+
+### CSS values in their canonical forms
+
+[PR #98](https://github.com/parsec-html/parsec/pull/98), for [#92](https://github.com/parsec-html/parsec/issues/92). In `parsec_css::values`:
+
+- Values are written in the shortest form CSSOM gives them, for 65 properties and the types and functions they share (positions, `repeat-style`, basic shapes, transform and filter functions, easing functions, counters, SVG path data), and a shorthand's longhands at their initial values are left out.
+- The specs' prose restrictions are checked: the names a `<custom-ident>` can't be, `steps()` and `symbols()` counts, font feature tags, `grid-template-areas`' rectangles, path data. Commas are left out only where Values 4 §2.6 says.
+- `expand` splits lists of layers (`background`, `mask`, `transition`, `animation`) layer by layer, follows a longhand that's a shorthand with its own longhands, and fills in `mask-border` and `border-image` for `mask` and `border`.
+- `sibling-index()` and `sibling-count()` in math functions.
+- WPT CSS parsing: 14,758 of 14,893 pass, from 13,907; computed values 11,287 of 12,041, from 10,974.
+- Typed values are at least level with Lexbor on every sheet in `bench -- css`: a keyword alone is looked up, one-token values skip the matcher, a grammar's alternatives that can't start with the next token aren't tried, and canonical forms need no tree for the common shapes.
+
 ### CSS: the cascade, media queries and computed values
 
 [PR #94](https://github.com/parsec-html/parsec/pull/94), for [#30](https://github.com/parsec-html/parsec/issues/30). New in `parsec-html-css`:
