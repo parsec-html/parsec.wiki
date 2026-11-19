@@ -16,6 +16,8 @@ Every number on this page is what the test runners print, on `main`. CI writes t
 | WPT ISO-2022-JP decoder | the same | 38 | 0 | 0 |
 | WPT GB18030 and GBK decoders | the same | 357 | 0 | 0 |
 | WPT legacy multi-byte pages | the same | 62,352 | 0 | 0 |
+| WPT DOM selector suite | `crates/parsec/tests/wpt-selectors`, web-platform-tests at commit [`1a2a0c5`](https://github.com/web-platform-tests/wpt/tree/1a2a0c5b99c748d173acff45965fa74921e091d7/dom/nodes): `querySelectorAll`, `matches` and `closest` over `selectors.js` | 1,719 | 0 | 8 |
+| WPT `css/selectors`, static cases | the same commit; cases a browser isn't needed for, extracted by `scripts/wpt-selectors-cases.js` | 461 | 0 | 668 |
 | WPT URL parsing | `crates/parsec-url/tests/wpt/urltestdata.json`, web-platform-tests at commit [`6dac967`](https://github.com/web-platform-tests/wpt/tree/6dac9676f582f047bf6056e84c053ceebb2c212a/url/resources) | 904 | 0 | 0 |
 | WPT URL origins | the same file's `origin` fields | 421 | 0 | 0 |
 | WPT URL setters | `setters_tests.json`, same commit | 284 | 0 | 0 |

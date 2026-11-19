@@ -113,7 +113,7 @@ pub struct SelectorError {
 }
 ```
 
-Why a selector didn't parse, in words: `"pseudo-elements can't be selected"`, `":nope isn't supported"`, `"an attribute selector without its ]"`. It implements `Display` (the reason) and `std::error::Error`. The wording is for people; don't match on it.
+Why a selector didn't parse, in words: `":nope isn't supported"`, `"a pseudo-element must end the selector"`, `"an attribute selector without its ]"`. It implements `Display` (the reason) and `std::error::Error`. The wording is for people; don't match on it.
 
 ```rust
 use parsec::css::SelectorList;
@@ -140,14 +140,14 @@ assert!(SelectorList::parse("ul").unwrap().select(&doc, ul).is_empty());
 assert!(direct.matches(&doc, found[0], Some(ul)));
 assert!(!direct.matches(&doc, found[0], None));
 
-let err = SelectorList::parse("a::before").unwrap_err();
-assert_eq!(err.reason, "pseudo-elements can't be selected");
+let err = SelectorList::parse("a:nope").unwrap_err();
+assert_eq!(err.reason, ":nope isn't supported");
 ```
 
 ## Syntax
 
 - Lists: `a, b`. An empty list, an empty entry (`a,,b`), a leading comma (`, a`) and a trailing one (`a,`) are errors.
-- Combinators: descendant (whitespace), child `>`, next-sibling `+`, subsequent-sibling `~`. The column combinator `||` is refused ([#17](https://github.com/parsec-html/parsec/issues/17)).
+- Combinators: descendant (whitespace), child `>`, next-sibling `+`, subsequent-sibling `~`. The column combinator `||`, `col || td`, finds the cells under a `<col>` by the table model (see `:nth-col()` below).
 - Whitespace is space, tab, line feed, carriage return and form feed.
 - Comments `/* ... */` are skipped, but treated as whitespace, so `a/**/.b` reads as `a .b` rather than `a.b`.
 - Escapes work in names and strings: `#a\:b`, `.w-1\/2`, `#\39 lives`. A hex escape takes up to six digits and one following whitespace character; zero, surrogates and values past U+10FFFF become U+FFFD. A backslash before a newline is an error in a name; in a string it continues the line.
@@ -283,6 +283,8 @@ Only elements count as siblings; text and comments between them don't.
 | `:nth-child(An+B)`, `:nth-last-child(An+B)` | The An+B-th child, counting from the start or end. | Matches |
 | `:nth-child(An+B of S)`, `:nth-last-child(An+B of S)` | Counting only siblings that match the selector list `S`. | Matches |
 | `:nth-of-type(An+B)`, `:nth-last-of-type(An+B)` | Counting siblings of the same type. `of S` is an error here, as in the spec. | Matches |
+| `:nth-col(An+B)`, `:nth-last-col(An+B)` | Table cells in the An+B-th column, from the start or the end. Columns come from the HTML table model, so `colspan`, `rowspan` (`rowspan=0` too) and `colgroup` spans count, and a cell spanning several columns matches if any of them does. A table is laid out once per query, and stays linear however it's built. | Parsed, never matches |
+| `:heading`, `:heading(1, 3)` | `h1` to `h6`, of any level or of the levels listed, from the Selectors 5 draft. | Not checked |
 
 An+B accepts `odd`, `even`, an integer, and `An+B` forms such as `n`, `-n+2`, `2n + 1` and `3n-1`. A and B must fit in an `i32`. Parsec is looser than CSS about spaces: `2 n` and `+ 5` are accepted where a browser would refuse them. `:nth-child(0)` is valid and matches nothing.
 
@@ -323,6 +325,8 @@ These follow the HTML Standard's definitions, read from attributes, because the 
 | `:read-write` | An `input` whose type is text-like (`text`, `search`, `url`, `tel`, `email`, `password`, `date`, `month`, `week`, `time`, `datetime-local`, `number`, or missing) and that is neither `readonly` nor disabled; a `textarea` that is neither; any other element inside a `contenteditable` that isn't `"false"`. | Matches |
 | `:read-only` | Every element that isn't `:read-write`. | Matches |
 | `:placeholder-shown` | An `input` with `placeholder` and an empty or missing `value`; a `textarea` with `placeholder` and no text. | Matches |
+| `:blank` | The current Selectors draft's: an `input` a person types text into (text, search, url, tel, email, password or number) with no `value`, or a `textarea` with no text. | Matches elements Lexbor counts as empty ([selectors.c](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1740)) |
+| `:defined` | Everything but an HTML element with a custom element's name, or with `is=`: a parsed page defines no custom elements. | Not checked |
 
 </details>
 
@@ -499,10 +503,8 @@ Everything not listed above is an error from `SelectorList::parse`. Some of thes
 
 | Selector | Status | Lexbor |
 |---|---|---|
-| Pseudo-elements: `::before`, `::text`, `::attr()`, `::slotted()` and every other `::x` | Refused; selectors find elements, not parts of them. | Parsed, never matches |
-| Legacy single-colon pseudo-elements: `:before`, `:after`, `:first-line`, `:first-letter` | Refused as unknown pseudo-classes. | Not checked |
-| `:blank`, `:defined` | Planned, [#13](https://github.com/parsec-html/parsec/issues/13). | `:blank` matches elements Lexbor counts as empty ([selectors.c](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/source/lexbor/selectors/selectors.c#L1740)); `:defined` not checked |
-| `:nth-col()`, `:nth-last-col()`, the column combinator `\|\|`, namespace prefixes such as `svg\|rect` | Planned, [#17](https://github.com/parsec-html/parsec/issues/17). | `\|\|` and the column pseudo-classes parsed, never match |
+| A pseudo-element anywhere but the end, `::before a`, or an unknown one, `::nope` | Refused. Known pseudo-elements (`::before`, `::after`, `::marker`, `::part()`, `::slotted()` and the rest, and the legacy `:before`, `:after`, `:first-line` and `:first-letter`) parse, as `querySelector` has them, and match nothing, since they aren't elements. | Parsed, never match |
+| A namespace prefix such as `svg\|rect` | Refused unless declared; declaring prefixes comes with [#17](https://github.com/parsec-html/parsec/issues/17). `*\|` and `\|` work now. | Not supported |
 | `:current`, `:past`, `:future`, `:fullscreen`, `:host`, `:open`, `:modal`, `:popover-open` and other pseudo-classes not on this page | Refused. | `:current`, `:past`, `:future`, `:fullscreen` parsed, never match |
 | `:lexbor-contains()` | Refused; it's Lexbor's own extension. Filter on [`text`](Serialization#text) instead. | Matches |
 | `[a!=b]`, an unknown attribute flag, an unquoted value that isn't an identifier | Refused. | Not checked |
