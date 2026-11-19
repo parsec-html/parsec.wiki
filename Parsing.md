@@ -321,6 +321,26 @@ assert_eq!(parsed.document.text(parsed.document.root()), "Привет");
 
 The order is the HTML Standard's: a byte order mark, then the `charset` from HTTP if you pass it in `Options::transport`, then the `<meta>` prescan of the first 1,024 bytes, then the fallback, windows-1252 unless you pick another. If the parser meets a `<meta>` naming a different encoding than a guess, the page is decoded and parsed once more in that encoding. You get the document, the encoding and its confidence. [Encoding](Encoding) has the details, the options and the conformance counts.
 
+## Parse errors
+
+The parser recovers from every error the way a browser does, so a page always gives a tree. Ask for `Options { errors: true, .. }` and it also tells you what it recovered from: `doc.errors()` lists each one as a `SyntaxError` with its `code`, the name the HTML Standard and html5lib use, its byte `offset` in the string you passed, and its 1-based `line` and `column`.
+
+```rust
+use parsec::Options;
+
+let html = "<p>one\n<p>two</b>\0";
+let doc = parsec::parse_with(html, Options { errors: true, ..Options::default() }).unwrap();
+for e in doc.errors() {
+    println!("{}:{} {} (byte {})", e.line, e.column, e.code, e.offset);
+}
+// 1:1 expected-doctype-but-got-start-tag (byte 0)
+// 2:7 unexpected-end-tag (byte 13)
+// 2:11 unexpected-null-character (byte 17)
+// 2:11 invalid-codepoint-in-body (byte 17)
+```
+
+Tokenizer errors carry the spec's names and sit on the character that caused them; tree-construction errors sit at the start of the token. They're off by default: with them on, the 8.6 MB of the bench pages parse in about 19.6 ms instead of 13.6. html5lib's tokenizer error cases run in `cargo test` and all 7,042 match exactly, code, line and column; for tree construction the suite only lists counts, and those match on 1,802 of 1,967 cases ([Conformance](Conformance)). Lexbor reports errors as pointers into its own buffer, with no line or column.
+
 ## Source positions
 
 Ask for them with `Options { spans: true, .. }` and every node and attribute the parser read from your input knows where it was. They're off by default, so a plain parse costs what it always did; with them on, the 8.6 MB of the bench pages parse in 15.2 ms instead of 13.5.

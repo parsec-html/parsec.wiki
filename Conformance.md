@@ -89,7 +89,7 @@ What the HTML counts count is worth spelling out, because it differs between the
 
 The suite has 14 `.test` files holding 6,820 tests. A test can list several initial states (data, PLAINTEXT, [RCDATA](Glossary#text-modes), [RAWTEXT](Glossary#text-modes), script data, [CDATA section](Glossary#cdata-section)), and the runner runs it once per state, which makes 7,046 runs. 7,042 pass. The other 4 are skipped: they're `doubleEscaped` tests whose input contains a lone surrogate, which a Rust `&str` can't hold, so there's no way to give them to Parsec.
 
-The runner (`crates/parsec/tests/tokenizer.rs`) preprocesses each input, sets the initial state and `lastStartTag` where the test gives them, collects tokens through a `Sink`, merges adjacent character tokens as the suite's README says, and compares with the expected output. It doesn't check the `errors` field: the tokenizer recovers from parse errors as the spec says but doesn't report them yet ([#7](https://github.com/parsec-html/parsec/issues/7)).
+The runner (`crates/parsec/tests/tokenizer.rs`) preprocesses each input, sets the initial state and `lastStartTag` where the test gives them, collects tokens through a `Sink`, merges adjacent character tokens as the suite's README says, and compares with the expected output. With `Options::errors` on it also checks the `errors` field, code, line and column, exactly: all 7,042 cases match ([Parsing](Parsing#parse-errors)).
 
 ### Tree construction: 3,898 runs of 1,967 cases
 
@@ -232,7 +232,6 @@ Coverage in CI was added by [@foothillsdigital](https://github.com/foothillsdigi
 | Suite | Why not | Issue |
 |---|---|---|
 | html5lib `serializer/` | Needs the serializer options those tests use. | [#9](https://github.com/parsec-html/parsec/issues/9) |
-| Parse errors in both suites | Errors aren't reported yet. | [#7](https://github.com/parsec-html/parsec/issues/7) |
 | WPT `css/selectors` | No runner yet. | [#19](https://github.com/parsec-html/parsec/issues/19) |
 | WPT encoding cases that need a browser | XMLHttpRequest, form submission, `TextDecoder`'s API. | |
 | WPT `url/resources/percent-encoding.json` | It needs the legacy encodings. | [#25](https://github.com/parsec-html/parsec/issues/25) |

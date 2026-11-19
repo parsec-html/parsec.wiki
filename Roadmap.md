@@ -57,7 +57,7 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 
 - ✅ [#5](https://github.com/parsec-html/parsec/issues/5) Parse bytes, sniffing the encoding as browsers do: merged in [#79](https://github.com/parsec-html/parsec/pull/79), described on [Encoding](Encoding)
 - [#6](https://github.com/parsec-html/parsec/issues/6) Chunked input that builds exactly the same tree
-- [#7](https://github.com/parsec-html/parsec/issues/7) Report parse errors with their spec names, line and column
+- ✅ [#7](https://github.com/parsec-html/parsec/issues/7) Report parse errors with their spec names, line and column: merged in [#106](https://github.com/parsec-html/parsec/pull/106)
 - [#8](https://github.com/parsec-html/parsec/issues/8) Source positions on every node and attribute
 - ✅ [#9](https://github.com/parsec-html/parsec/issues/9) Pretty-printed and html5lib-format serialization: merged in [#93](https://github.com/parsec-html/parsec/pull/93)
 - ✅ [#10](https://github.com/parsec-html/parsec/issues/10) A depth limit alongside the time budget: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
