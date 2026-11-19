@@ -125,7 +125,7 @@ Every string in a node is a `Span { start: u32, end: u32 }`, and two high bits s
 
 When the tree builder stores a string, it checks whether the string is a slice of `src` by comparing pointers. If it is (most text, most attribute values, most names on a typical page), the span points straight into the source and nothing is copied. That's also why offsets have to fit in 30 bits, and why [`MAX_INPUT`](Parsing#max_input) is 2²⁹ bytes, leaving headroom for `buf`.
 
-These [spans](Glossary#span) are also the start of source positions: a text node that came straight from the input already knows its byte range. Exposing positions for every node and attribute is planned in [#8](https://github.com/parsec-html/parsec/issues/8).
+These [spans](Glossary#span) are also the start of source positions: a text node that came straight from the input already knows its byte range. With `Options::spans`, every node and attribute gets one too ([Parsing](Parsing#source-positions)).
 
 ## Selectors
 

@@ -22,7 +22,7 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | Bytes in, encoding sniffed | Yes | Yes, `parse_bytes`, with the late-`<meta>` reparse | | ✅ |
 | Chunked input | Yes | No | [#6](https://github.com/parsec-html/parsec/issues/6) | 📋 |
 | Parse errors | With spec ids, as pointers | No | With names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)) | 📋 |
-| Source positions on nodes | No | No | [#8](https://github.com/parsec-html/parsec/issues/8) | 📋 |
+| Source positions on nodes | No | Yes, every node and attribute, with line and column ([Parsing](Parsing#source-positions)) | | ✅ |
 | Limits on hostile input | None ([lexbor#340](https://github.com/lexbor/lexbor/issues/340)) | Time budget, size cap, depth limit | | ✅ |
 | Thread-safe documents | No ([lexbor#105](https://github.com/lexbor/lexbor/issues/105)) | `Send` and `Sync` today, not yet promised | Promised and checked at compile time ([#11](https://github.com/parsec-html/parsec/issues/11)) | 📋 |
 | Node lifetime | Raw pointers ([lexbor#132](https://github.com/lexbor/lexbor/issues/132)) | Indexes that can't dangle | Indexes that know when their node was removed ([#12](https://github.com/parsec-html/parsec/issues/12)) | 📋 |
@@ -53,7 +53,7 @@ Parsec today:
 - `<select>` selectedness and `<selectedcontent>`.
 - A time budget, a size cap, and a depth limit that flattens the tree as Chromium does ([Limits and hostile input](Limits-and-hostile-input)).
 
-Planned: chunked input that builds exactly the tree whole input does ([#6](https://github.com/parsec-html/parsec/issues/6)); parse errors with spec names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)); source positions on every node and attribute ([#8](https://github.com/parsec-html/parsec/issues/8)), which Lexbor users have asked for ([lexbor#374](https://github.com/lexbor/lexbor/issues/374), [lexbor#388](https://github.com/lexbor/lexbor/issues/388)). Pretty-printing, the html5lib tree format and html5lib's serializer options shipped in [#93](https://github.com/parsec-html/parsec/pull/93) ([Serialization](Serialization#options)).
+Planned: chunked input that builds exactly the tree whole input does ([#6](https://github.com/parsec-html/parsec/issues/6)); parse errors with spec names, line and column ([#7](https://github.com/parsec-html/parsec/issues/7)). Source positions on every node and attribute, which Lexbor users have asked for ([lexbor#374](https://github.com/lexbor/lexbor/issues/374), [lexbor#388](https://github.com/lexbor/lexbor/issues/388)), shipped in [#102](https://github.com/parsec-html/parsec/pull/102). Pretty-printing, the html5lib tree format and html5lib's serializer options shipped in [#93](https://github.com/parsec-html/parsec/pull/93) ([Serialization](Serialization#options)).
 
 On hostile input: Lexbor's own issue [#340](https://github.com/lexbor/lexbor/issues/340) shows inputs of a few hundred kilobytes taking seconds, minutes, or all of a machine's memory, and Lexbor offers no limit. Parsec is linear on the eight inputs in its hostile suite, deeply nested `<div>`s among them, has a time budget for whatever else turns up, and has a depth limit that keeps the tree as shallow as you choose.
 
