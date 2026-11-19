@@ -1,6 +1,6 @@
-Parsec's Python package is `parsec-html`, and the module you import is `parsec_html`. Its API is selectolax's, so moving over is mostly a change of import, and it adds what selectolax can't do: one parsed page shared by many threads, free-threaded Python with the GIL off, and selectors selectolax can't run, such as `:lang()`, `:dir()` and `:valid`.
+Parsec's Python package is `parsec-html`, and the module you import is `parsec_html`. Its API is selectolax's, so moving over is mostly a change of import, and it adds what selectolax can't do: one parsed page shared by many threads, free-threaded Python with the GIL off, selectors selectolax can't run, such as `:lang()`, `:dir()` and `:valid`, XPath 1.0 that answers the way lxml's does, where every node was written in your input, and the parse errors.
 
-On this page: [Install](#install) · [A first page](#a-first-page) · [Threads](#threads) · [Moving from selectolax](#moving-from-selectolax) · [HTMLParser](#htmlparser) · [Node](#node) · [Attributes](#attributes) · [Errors](#errors) · [Speed](#speed) · [Wheels](#wheels) · [Working on it](#working-on-it)
+On this page: [Install](#install) · [A first page](#a-first-page) · [Threads](#threads) · [Moving from selectolax](#moving-from-selectolax) · [HTMLParser](#htmlparser) · [Node](#node) · [Attributes](#attributes) · [XPath](#xpath) · [Positions](#positions) · [Parse errors](#parse-errors) · [Errors](#errors) · [Speed](#speed) · [Wheels](#wheels) · [Working on it](#working-on-it)
 
 ## Install
 
@@ -77,13 +77,14 @@ These were checked against selectolax 1.0.2 by running the same calls through bo
 | Class names | `LexborHTMLParser`, `LexborNode`, `LexborAttributes` | `HTMLParser`, `Node`, `Attributes` |
 | `:lang()`, `:dir()`, `:valid`, `:in-range`, `:scope` | `SelectolaxError`: "Can't parse CSS selector" | match |
 
-Not there yet: `clone()`, `raw_html`, `raw_value`, `html_pretty` and `inner_html_pretty`, `select()` and its filters, `scripts_contain`, `script_srcs_contain`, `template_fragments`, `text_lexbor`, `mem_id`, `tag_id`, `parser.inner_html`, the `:lexbor-contains()` pseudo-class, and `create_tag()` and `extract_html_comment()` at module level. Source positions come with [#8](https://github.com/parsec-html/parsec/issues/8), and XPath with [#31](https://github.com/parsec-html/parsec/issues/31).
+Not there yet: `clone()`, `raw_html`, `raw_value`, `html_pretty` and `inner_html_pretty`, `select()` and its filters, `scripts_contain`, `script_srcs_contain`, `template_fragments`, `text_lexbor`, `mem_id`, `tag_id`, `parser.inner_html`, the `:lexbor-contains()` pseudo-class, and `create_tag()` and `extract_html_comment()` at module level.
 
 ## HTMLParser
 
 ```python
 HTMLParser(html, is_fragment=False, fragment_tag="div", fragment_namespace="html",
-           scripting=False, budget=None, max_depth=None, url=None)
+           scripting=False, budget=None, max_depth=None, url=None,
+           positions=False, errors=False)
 ```
 
 | Argument | |
@@ -95,6 +96,8 @@ HTMLParser(html, is_fragment=False, fragment_tag="div", fragment_namespace="html
 | `budget` | give up after this many seconds and raise `TimeoutError`; see [Limits and hostile input](Limits-and-hostile-input) |
 | `max_depth` | keep the tree at most this deep, as Chromium does at 512 |
 | `url` | the page's address, so `:target` and `:local-link` match |
+| `positions` | record where each node and attribute was written; see [Positions](#positions) |
+| `errors` | keep the parse errors, for `errors`; see [Parse errors](#parse-errors) |
 
 | Member | Gives |
 |---|---|
@@ -107,6 +110,9 @@ HTMLParser(html, is_fragment=False, fragment_tag="div", fragment_namespace="html
 | `css_matches(selector)` | whether anything matches |
 | `any_css_matches(selectors)` | whether any of them matches anything |
 | `tags(name)` | every element of that name |
+| `xpath(query, **variables)` | an XPath 1.0 query from the document node; see [XPath](#xpath) |
+| `errors` | the [parse errors](#parse-errors), a list of `ParseError` |
+| `line_col(offset)` | the `(line, column)` of an offset into the input, counted as `source_range` counts |
 | `create_node(tag)` | a new element, not yet in the tree |
 | `merge_text_nodes()` | joins each run of adjacent text nodes into one |
 | `strip_tags(tags, recursive=False)` | removes every element matching each selector in `tags`, contents and all |
@@ -131,6 +137,8 @@ A node is its parser plus a position in the tree, so it stays valid after any ed
 | `iter(include_text=False, skip_empty=False)` | the children: elements only, unless `include_text`, which adds text and comments |
 | `traverse(include_text=False, skip_empty=False)` | the node and everything under it, in tree order, filtered the same way |
 | `css(query)`, `css_first(...)`, `css_matches(...)`, `any_css_matches(...)` | as on the parser, but under this node, and counting the node itself, as selectolax does |
+| `xpath(query, **variables)` | an XPath query with this node as the context, as lxml's `element.xpath()` |
+| `source_range`, `end_tag_range`, `position`, `attribute_range(name)` | where the node was written; see [Positions](#positions) |
 | `decompose()`, `remove()` | take the node out of the tree; it stays readable |
 | `unwrap(delete_empty=False)` | replaces the element with its contents; an empty one stays unless `delete_empty` |
 | `unwrap_tags(...)`, `strip_tags(...)` | as on the parser, under this node |
@@ -145,14 +153,84 @@ To insert markup rather than text, parse it and pass the node: `div.insert_child
 
 `node.attrs` reads and writes the element's attributes: `attrs["class"]`, `attrs["data-x"] = "1"` (`None` sets it empty), `del attrs["hidden"]`, `"id" in attrs`, `len(attrs)`, iteration over the names, `keys()`, `values()`, `items()`, `get(key, default=None)`, and `sget(key, default="")`. On HTML elements names are looked up in lowercase, as `getAttribute` does. A missing key raises `KeyError`.
 
+## XPath
+
+`xpath()` runs XPath 1.0, on the parser from the document node and on a node from that node, and gives back what lxml gives back, so code written for lxml or parsel ports as it is:
+
+```python
+page.xpath("//li[@class='item']/a/text()")    # ['Kettle', 'Toaster']
+page.xpath("//li/@data-sku")                   # ['A1', 'B2']
+page.xpath("count(//li)")                      # 2.0
+page.xpath("boolean(//table)")                 # False
+item.xpath("string(span[@class='price'])")     # '£24'
+page.xpath("//li[@data-sku=$sku]", sku="B2")   # [<Node li>]
+```
+
+| The query gives | You get |
+|---|---|
+| a node-set | a `list` in document order: elements, comments and the document as `Node`s, text nodes and attributes as `str` |
+| a string | `str` |
+| a number | `float` |
+| a boolean | `bool` |
+
+Keyword arguments bind `$variables`: a `str`, `bytes`, `int`, `float` or `bool`. A query that doesn't parse, or uses a `$variable` you didn't pass, raises `XPathError`, a `ValueError`. Names match as lxml matches them in HTML, lowercase and in no namespace: `//div` finds every div, `//DIV` none. A `<template>`'s contents aren't in the tree a query walks. The [XPath](XPath) page has the engine's limits; a query that would run for hours stops with an `XPathError`.
+
+The first query after the page changes indexes it, once, and later queries reuse the index until the next edit. The index lives on the parser, so threads share it, and a query lets go of the GIL while it runs, as `css()` does. A node you've removed can still be queried: its subtree is a tree of its own, so `//li` from it finds the `li`s under it.
+
+What's different from lxml: no `namespaces=` (HTML names have no prefixes), no `smart_strings` (a string is a plain `str`, without `.getparent()`), and no compiled `etree.XPath` object; each call compiles its query, which takes microseconds.
+
+## Positions
+
+Parse with `positions=True` and every node the parser read knows where it was in your input:
+
+```python
+src = "<p class=note>Hi</p>\n<div>x</div>"
+page = HTMLParser(src, positions=True)
+p = page.css_first("p")
+p.source_range                 # (0, 14): the start tag, <p class=note>
+p.end_tag_range                # (16, 20): </p>
+p.attribute_range("class")     # (3, 13)
+page.css_first("div").position # (2, 1)
+src[slice(*p.source_range)]    # '<p class=note>'
+```
+
+| Member | Gives |
+|---|---|
+| `source_range` | `(start, end)` of an element's start tag, from `<` to `>`, or of a whole text node, comment or doctype |
+| `end_tag_range` | `(start, end)` of the end tag that closed the element, or `None` if it had none |
+| `attribute_range(name)` | `(start, end)` of one attribute, from its name to the end of its value; the name is looked up as `attrs` looks it up |
+| `position` | the `(line, column)` of `source_range`'s start |
+| `HTMLParser.line_col(offset)` | the `(line, column)` of any offset, in the same units |
+
+Ranges index the input as you passed it, as a `(start, end)` pair like `re.Match.span()` gives, so slicing it gives the source: code point indexes into a `str` (`src[start:end]`, `café` and emoji included), byte offsets into `bytes` (`data[start:end]`, even when some of those bytes weren't UTF-8 and were read as U+FFFD). Lines and columns count from 1, as editors and lxml's `sourceline` do, and a column counts characters. Each `(line, column)` is worked out from the input when you ask, so it costs a pass over the text before it.
+
+The parser itself counts UTF-8 bytes. For a `str` with anything beyond ASCII, the package keeps a copy of the text and, on the first range you read, a table of code points per 64 bytes, so each conversion after that looks at 64 bytes at most. ASCII text and `bytes` need neither, and nothing is kept without `positions=True` or `errors=True`.
+
+Everything is `None` without `positions=True`, and for nodes nobody wrote: the `<html>`, `<head>`, `<body>` and `<tbody>` the parser implied, and anything an edit made. Without it the parse is as fast as ever; with it, each node keeps a few bytes more.
+
+## Parse errors
+
+Parse with `errors=True` and `parser.errors` lists the parse errors the parser recovered from, in source order. Each is a `ParseError` (a record, not an exception: the page still parsed):
+
+```python
+page = HTMLParser("<p>a\n</b>", errors=True)
+for e in page.errors:
+    print(e)          # 1:1: expected-doctype-but-got-start-tag
+                      # 2:1: unexpected-end-tag
+page.errors[1].code, page.errors[1].offset   # ('unexpected-end-tag', 5)
+```
+
+`code` is the HTML Standard's name for the error (`eof-in-tag`, `duplicate-attribute`), or, for one tree construction finds, which the standard leaves unnamed, the name html5lib uses. `offset` indexes the input as [`source_range`](#positions) does, so `src[e.offset:]` starts where the error was found; `line` and `column` count from 1. Without `errors=True` the list is empty. [Parsing](Parsing) has the detail.
+
 ## Errors
 
 | Raised | When |
 |---|---|
 | `parsec_html.SelectorError` (a `ValueError`) | a selector doesn't parse; the message says where |
+| `parsec_html.XPathError` (a `ValueError`) | an XPath query doesn't parse, uses a `$variable` you didn't pass, or runs past the work limit |
 | `TimeoutError` | a parse ran past its `budget` |
 | `ValueError` | input over 512 MiB; an edit that would put a node inside itself; `css_first(strict=True)` with more than one match |
-| `TypeError` | `html` that isn't `str` or `bytes`; inserting something that isn't text or a `Node` |
+| `TypeError` | `html` that isn't `str` or `bytes`; inserting something that isn't text or a `Node`; an XPath variable that isn't a string, number or bool |
 
 ## Speed
 

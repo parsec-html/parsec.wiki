@@ -34,6 +34,14 @@ A `<template>`'s contents are a separate fragment in Parsec's tree, so a query d
 
 libxml2's `test/XPath/expr` suite runs in `cargo test`: 231 passed, 0 failed, 12 skipped. The skipped ones test libxml2's own extensions, number literals with an exponent, which XPath 1.0 doesn't have. The suite is vendored in `crates/parsec-xpath/tests/libxml2` with its MIT licence and the commit it came from. libxml2's node-set tests (`test/XPath/tests`) need XML documents and libxml2's dump format, so they aren't run yet.
 
+## From Python, C and JavaScript
+
+Each binding keeps the index for you: it's built by the first query after a change and reused until the next. Every node without a parent is a root of it, so a query can start in a removed subtree too.
+
+- Python: `page.xpath(query, **variables)` and `node.xpath(...)`, which answer as lxml's do. See [Python](Python#xpath).
+- C: `parsec_xpath_compile`, `parsec_xpath_evaluate` and a result object. See [C API](C-API#xpath).
+- JavaScript: `doc.xpath(expr)` and `node.xpath(expr)`. See [WASM](WASM#xpath).
+
 ## See also
 
 - [Selectors](Selectors), for CSS selectors over the same tree.

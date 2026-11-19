@@ -33,9 +33,9 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | CSS Syntax parser | Yes; its own tests, no outside suite | Yes, `parsec-html-css`: the current draft with nesting, spans on every rule and declaration, css-parsing-tests in `cargo test` | | ✅ |
 | Typed property values | Yes, 105 properties | Yes, all 822 in the specs, generated from w3c/webref; `calc()` and the other math functions, CSS Color 4 and 5, shorthands, custom properties and `var()`; WPT's parsing cases in `cargo test`, 99% passing | | ✅ |
 | Cascade, media queries, computed values | Partly: its style module attaches styles; no media queries or computed values | Yes, `parsec_css::cascade`: origins, layers, `!important`, `style=""`, inheritance, `revert`, `var()`; media queries against an environment you give; WPT's counts in `cargo test` | | ✅ |
-| C API | Yes, it's C; structs exposed, packages x86-64 only | Opaque handles and error codes; shared and static libraries, pkg-config and CMake; packages for Linux, macOS and Windows on x86-64 and ARM | | ✅ |
-| Python | Through selectolax, maintained by others | Yes: `bindings/python`, selectolax's API, free-threaded too ([Python](Python)) | Wheels on PyPI with 0.1.0 ([#23](https://github.com/parsec-html/parsec/issues/23)) | ✅ 📋 |
-| WebAssembly | WASM build | No | Built here ([#24](https://github.com/parsec-html/parsec/issues/24)) | 📋 |
+| C API | Yes, it's C; structs exposed, packages x86-64 only | Opaque handles and error codes; shared and static libraries, pkg-config and CMake; packages for Linux, macOS and Windows on x86-64 and ARM; XPath, source positions and parse errors | | ✅ |
+| Python | Through selectolax, maintained by others; no XPath or positions | Yes: `bindings/python`, selectolax's API, free-threaded too, with XPath as lxml answers it, positions and parse errors ([Python](Python)) | Wheels on PyPI with 0.1.0 | ✅ 📋 |
+| WebAssembly | WASM build | Yes: `bindings/wasm`, the npm package with TypeScript types, XPath, spans and parse errors ([WASM](WASM)) | On npm with 0.1.0 | ✅ 📋 |
 
 The last column uses the marks from [Home](Home#what-works-today-and-whats-next): ✅ shipped and checked by `cargo test`, 🚧 in progress, 📋 planned. A row with both has a part of each. Thread-safe documents and node lifetime get no ✅ yet: what Parsec does today there is true of the code, but no test checks it.
 
@@ -119,7 +119,9 @@ Lexbor builds with CMake, as shared or static libraries per module, with pkg-con
 
 Parsec today: a Rust crate; a [C API](C-API), as shared and static libraries with a header cbindgen generates, pkg-config and CMake files, and a package per platform built for each release, Linux, macOS (universal) and Windows on x86-64 and ARM; a fuzz target run nightly; and CI on three operating systems, with the C test under AddressSanitizer and UndefinedBehaviorSanitizer on Linux. [Moving from Lexbor](Moving-from-Lexbor) maps Lexbor's calls to Parsec's.
 
-Planned, in [M4](https://github.com/parsec-html/parsec/milestone/5): wheels on PyPI for the Python package, which is on `main` and runs on free-threaded Python ([#23](https://github.com/parsec-html/parsec/issues/23), [Python](Python)), and WebAssembly on npm ([#24](https://github.com/parsec-html/parsec/issues/24)).
+The Python package ([Python](Python)) runs on free-threaded Python, and the WebAssembly package ([WASM](WASM)) in Node and browsers. Both, and the C API, have XPath, source positions and parse errors, which no Lexbor binding has ([#23](https://github.com/parsec-html/parsec/issues/23)).
+
+Planned, with 0.1.0: the Python wheels on PyPI and the package on npm.
 
 ### What Lexbor doesn't have: XPath
 

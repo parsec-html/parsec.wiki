@@ -85,8 +85,8 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 - ✅ [#20](https://github.com/parsec-html/parsec/issues/20) A C API with a generated header: see [C API](C-API)
 - ✅ [#21](https://github.com/parsec-html/parsec/issues/21) Prebuilt C libraries for Linux, macOS and Windows: built by `release-capi.yml` for each release
 - ✅ [#22](https://github.com/parsec-html/parsec/issues/22) A guide for moving from Lexbor: [Moving from Lexbor](Moving-from-Lexbor)
-- [#23](https://github.com/parsec-html/parsec/issues/23) A Python package: on `main` as [`bindings/python`](Python); positions and the PyPI release to come
-- [#24](https://github.com/parsec-html/parsec/issues/24) WebAssembly for npm
+- ✅ [#23](https://github.com/parsec-html/parsec/issues/23) A Python package: [`bindings/python`](Python), with XPath, positions and parse errors, which the C API and WebAssembly got too; merged in [#108](https://github.com/parsec-html/parsec/pull/108); wheels go to PyPI with 0.1.0
+- ✅ [#24](https://github.com/parsec-html/parsec/issues/24) WebAssembly for npm: [`bindings/wasm`](WASM), merged in [#97](https://github.com/parsec-html/parsec/pull/97)
 
 ## M5. Encoding
 

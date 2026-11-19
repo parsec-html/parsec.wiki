@@ -49,10 +49,10 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | ✅ | A C API | Shared and static libraries, `parsec.h`, pkg-config and CMake files, with prebuilt packages for Linux, macOS and Windows, x86-64 and ARM, built for each release. Opaque handles, node numbers that can't dangle, and error codes. See [C API](C-API). |
 | ✅ | Limits you choose | A time budget per parse, a maximum tree depth, and a fixed cap on input size. See [Limits and hostile input](Limits-and-hostile-input). |
 | 📋 | Chunked input | [#6](https://github.com/parsec-html/parsec/issues/6) |
-| 📋 | Parse errors | [#7](https://github.com/parsec-html/parsec/issues/7) |
-| 📋 | Source positions | [#8](https://github.com/parsec-html/parsec/issues/8) |
-| ✅ | A Python package | selectolax's API, documents shared across threads, free-threaded Python with the GIL off; pytest checks it in CI. See [Python](Python). Positions and wheels on PyPI come later ([#23](https://github.com/parsec-html/parsec/issues/23)). |
-| 📋 | WebAssembly on npm | [#24](https://github.com/parsec-html/parsec/issues/24) |
+| ✅ | Parse errors | With the HTML Standard's names, byte offset, line and column. See [Parsing](Parsing#parse-errors). |
+| ✅ | Source positions | A byte range for every node and attribute, with line and column. See [Parsing](Parsing#source-positions). |
+| ✅ | A Python package | selectolax's API, documents shared across threads, free-threaded Python with the GIL off, plus XPath that answers as lxml's does, positions and parse errors; pytest checks it in CI. See [Python](Python). Wheels go to PyPI with 0.1.0. |
+| ✅ | WebAssembly | The npm package `parsec-html`, with TypeScript types, XPath, spans and parse errors; tested in Node and Firefox. See [WASM](WASM). It goes to npm with 0.1.0. |
 | ✅ | XPath | XPath 1.0 in `parsec-xpath`, shared with Netweir, passing libxml2's expression tests; a work limit stops queries that stay quadratic. See [XPath](XPath). |
 | ✅ | CSS Syntax | `parsec-html-css`: the tokenizer, every parser entry point of the current draft with nesting, An+B, `<urange>` and serialization, with a byte span on every rule, declaration and token. Passes css-parsing-tests but for 12 cases that predate the draft, and every CSS tokenizer test. See [CSS](CSS). |
 | ✅ | Typed CSS values | Every property in the specs (822, generated from w3c/webref), each value parsed against its grammar; units, math functions, CSS Color 4 and most of 5; shorthands into longhands; custom properties and `var()`. Each value written in the shortest form CSSOM gives it. 14,758 of WPT's 14,893 static CSS parsing cases pass. See [CSS values](CSS-values). |

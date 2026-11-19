@@ -2,6 +2,14 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 
 ## Unreleased
 
+### XPath, positions and parse errors from Python, C and JavaScript
+
+[PR #108](https://github.com/parsec-html/parsec/pull/108), for [#23](https://github.com/parsec-html/parsec/issues/23):
+
+- Python: `HTMLParser(html, positions=True, errors=True)`; `xpath(query, **variables)` on the parser and on nodes, giving what lxml gives; `Node.source_range`, `end_tag_range`, `attribute_range(name)` and `position`; `HTMLParser.line_col(offset)`; `HTMLParser.errors`, a list of `ParseError`; and `XPathError`, a `ValueError`. Offsets index what you passed: code points into a `str`, bytes into `bytes`. See [Python](Python).
+- C: the `PARSEC_SPANS` and `PARSEC_ERRORS` flags; `parsec_node_span`, `parsec_end_span`, `parsec_attr_span` and `parsec_line_col`; `parsec_errors_count` and `parsec_errors_get`, which fill a `parsec_syntax_error`; `parsec_xpath_compile`, `_free` and `_evaluate`, and the `parsec_xpath_result_*` calls; and the status `PARSEC_ERR_XPATH`. All additions: nothing that was in `parsec.h` changed. Offsets are UTF-8 bytes, as C passes them in. See [C API](C-API).
+- WebAssembly: `parse(html, { spans, errors })`; `doc.xpath()` and `node.xpath()`; `node.span`, `endSpan` and `attributeSpan(name)`, each a `Span`; `doc.errors`, an array of `ParseError`. Offsets index the JavaScript string, in UTF-16 units. The `.wasm` grew from 739 KB to 869 KB. See [WASM](WASM).
+
 ### CSS: the cascade's other at-rules
 
 [PR #99](https://github.com/parsec-html/parsec/pull/99), for [#95](https://github.com/parsec-html/parsec/issues/95). In `parsec-html-css`:

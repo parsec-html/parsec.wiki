@@ -111,7 +111,7 @@ Use `parse_with` with a `budget`, and check sizes before you parse. [Limits and 
 
 ## Can I get line and column numbers?
 
-Not yet. Parse errors with positions are [#7](https://github.com/parsec-html/parsec/issues/7), and positions on nodes and attributes are [#8](https://github.com/parsec-html/parsec/issues/8).
+Yes, for nodes, attributes and parse errors. Parse with `Options { spans: true, .. }` and `Document::span`, `end_span`, `attr_span` and `line_col` say where each was written; with `errors: true`, `Document::errors()` lists the parse errors with line and column. [Parsing](Parsing) has both. They're in the [Python](Python#positions), [C](C-API#source-positions) and [WASM](WASM#spans) bindings too.
 
 ## Can I stream a page in as it downloads?
 
@@ -119,7 +119,7 @@ Not yet; the whole input has to be in memory. Chunked input is [#6](https://gith
 
 ## Is there XPath?
 
-Not yet: [#31](https://github.com/parsec-html/parsec/issues/31), which brings Netweir's XPath 1.0 engine over. There's no XML parser either; `Ns::Xml` is for trees you build yourself.
+Yes, XPath 1.0, in `parsec-xpath` ([XPath](XPath)), and from Python (`page.xpath("//a/@href")`, answering as lxml does), C (`parsec_xpath_evaluate`) and JavaScript (`doc.xpath()`). There's no XML parser; `Ns::Xml` is for trees you build yourself.
 
 ## Can I use it from C, Python or JavaScript?
 

@@ -1,6 +1,6 @@
-Parsec's C API is a shared or static library, `libparsec`, with one header, `parsec.h`. It covers what bindings to Lexbor use most: parsing a document or a fragment, selectors, walking the tree, attributes, text, editing and serializing. The code is in `crates/parsec-capi`, and the header is generated from it by cbindgen and checked in.
+Parsec's C API is a shared or static library, `libparsec`, with one header, `parsec.h`. It covers what bindings to Lexbor use most: parsing a document or a fragment, selectors, walking the tree, attributes, text, editing and serializing. It also has what Lexbor's C API doesn't: XPath 1.0, where each node and attribute was written, and parse errors with line and column. The code is in `crates/parsec-capi`, and the header is generated from it by cbindgen and checked in.
 
-On this page: [Getting it](#getting-it) · [A first program](#a-first-program) · [Linking](#linking) · [The rules](#the-rules) · [Parsing](#parsing) · [The tree](#the-tree) · [Attributes](#attributes) · [Text and markup](#text-and-markup) · [Selectors](#selectors) · [Editing](#editing) · [Status codes](#status-codes) · [Threads](#threads) · [What isn't in it yet](#what-isnt-in-it-yet) · [How it's tested](#how-its-tested)
+On this page: [Getting it](#getting-it) · [A first program](#a-first-program) · [Linking](#linking) · [The rules](#the-rules) · [Parsing](#parsing) · [The tree](#the-tree) · [Attributes](#attributes) · [Text and markup](#text-and-markup) · [Selectors](#selectors) · [XPath](#xpath) · [Source positions](#source-positions) · [Parse errors](#parse-errors) · [Editing](#editing) · [Status codes](#status-codes) · [Threads](#threads) · [What isn't in it yet](#what-isnt-in-it-yet) · [How it's tested](#how-its-tested)
 
 > [!NOTE]
 > Parsec isn't released, so the API can still change before 0.1.0. Coming from Lexbor? [Moving from Lexbor](Moving-from-Lexbor) has each Lexbor call next to this API's.
@@ -119,7 +119,7 @@ On macOS the shared library's install name is `@rpath/libparsec.dylib`, so give 
 
 These hold for every function, and the top of `parsec.h` says them too.
 
-**Handles are opaque.** A `parsec_document` comes from `parsec_parse`, `parsec_parse_with` or `parsec_parse_fragment`, and goes back with `parsec_document_free`. A `parsec_selector` comes from `parsec_selector_compile` and goes back with `parsec_selector_free`. No struct's layout is part of the API.
+**Handles are opaque.** A `parsec_document` comes from `parsec_parse`, `parsec_parse_with` or `parsec_parse_fragment`, and goes back with `parsec_document_free`. A `parsec_selector` comes from `parsec_selector_compile` and goes back with `parsec_selector_free`. A `parsec_xpath` comes from `parsec_xpath_compile` and goes back with `parsec_xpath_free`, and a `parsec_xpath_result` from `parsec_xpath_evaluate` goes back with `parsec_xpath_result_free`. No handle's layout is part of the API; the one struct you see inside is `parsec_syntax_error`.
 
 **NULL is safe.** Pass NULL for a handle and you get `PARSEC_ERR_NULL`, or NULL, `PARSEC_NO_NODE`, 0 or false, whichever the function returns. The free functions ignore NULL.
 
@@ -132,7 +132,9 @@ These hold for every function, and the top of `parsec.h` says them too.
 | Returned as | From | Ends with a NUL | Valid until | Free with |
 |---|---|---|---|---|
 | `const char *` with `*len` | `parsec_node_name`, `parsec_node_value`, `parsec_doctype_public_id`, `parsec_doctype_system_id`, `parsec_attr_get`, `parsec_attr_at` | no | the document is next changed or freed | nothing; it belongs to the document |
-| `char *` with `*len` | `parsec_inner_html`, `parsec_outer_html`, `parsec_text`, and `parsec_selector_compile`'s message | yes, after `*len` bytes | you free it | `parsec_string_free` |
+| `const char *` with `*len` | `parsec_xpath_result_string` | no | the result is freed | nothing; it belongs to the result |
+| `const char *` with `code_len` | a `parsec_syntax_error`'s `code` | no | always: it's static | nothing |
+| `char *` with `*len` | `parsec_inner_html`, `parsec_outer_html`, `parsec_text`, and the message from `parsec_selector_compile`, `parsec_xpath_compile` or `parsec_xpath_evaluate` | yes, after `*len` bytes | you free it | `parsec_string_free` |
 
 A borrowed string's `len` pointer is required, since there's no NUL to find its end by; with a NULL `len` you get NULL. An owned string's `len` may be NULL. Free an owned string with `parsec_string_free` only, not `free()`: the library has its own allocator, and on Windows a different C runtime too.
 
@@ -144,7 +146,7 @@ A borrowed string's `len` pointer is required, since there's no NUL to find its 
 
 | Function | Does |
 |---|---|
-| `parsec_status parsec_parse(const char *html, size_t len, uint32_t flags, parsec_document **out)` | Parses a whole document. `flags` is 0 or `PARSEC_SCRIPTING`. |
+| `parsec_status parsec_parse(const char *html, size_t len, uint32_t flags, parsec_document **out)` | Parses a whole document. `flags` is 0, or any of `PARSEC_SCRIPTING`, `PARSEC_SPANS` and `PARSEC_ERRORS` or'd together. |
 | `parsec_status parsec_parse_with(const char *html, size_t len, uint32_t flags, uint64_t budget_us, uint32_t max_depth, parsec_document **out)` | The same, with a time budget in microseconds and a tree depth limit; 0 is none for either. |
 | `parsec_status parsec_parse_fragment(const char *html, size_t len, parsec_ns ns, const char *context, size_t context_len, uint32_t flags, parsec_document **out)` | Parses as the contents of an element named `context` in `ns`, as `innerHTML` does. |
 | `void parsec_document_free(parsec_document *doc)` | Frees the document, every node in it, and every string borrowed from it. |
@@ -152,7 +154,7 @@ A borrowed string's `len` pointer is required, since there's no NUL to find its 
 
 Bad markup never fails a parse; the parser repairs it as a browser does. What fails is input over 512 MiB (`PARSEC_ERR_TOO_LARGE`), a budget running out (`PARSEC_ERR_TIMEOUT`), and bad arguments. On any error `*out` is set to NULL.
 
-`PARSEC_SCRIPTING` parses as a browser with JavaScript on, where `<noscript>` holds raw text. The budget's clock is read every 4,096 tokenizer steps, so a small input finishes whatever the budget; it's there to bound slow parses. Past `max_depth` open elements a new node goes beside the current one instead of inside it, as Chromium does at 512. [Limits and hostile input](Limits-and-hostile-input) explains both.
+`PARSEC_SCRIPTING` parses as a browser with JavaScript on, where `<noscript>` holds raw text. `PARSEC_SPANS` records where each node and attribute was written ([Source positions](#source-positions)), and `PARSEC_ERRORS` keeps the parse errors ([Parse errors](#parse-errors)); the fragment parser takes both too. Any other bit is `PARSEC_ERR_INVALID`. The budget's clock is read every 4,096 tokenizer steps, so a small input finishes whatever the budget; it's there to bound slow parses. Past `max_depth` open elements a new node goes beside the current one instead of inside it, as Chromium does at 512. [Limits and hostile input](Limits-and-hostile-input) explains both.
 
 A fragment is a document of its own. Its root, node 0, is a fragment node (`PARSEC_NODE_FRAGMENT`) whose children are what was parsed:
 
@@ -259,6 +261,98 @@ Don't change the document from inside the callback. Collect the nodes, then chan
 
 Everything [Selectors](Selectors) lists works here, except `:target` and `:local-link`, which need the page's URL and have no C function to take it yet, so they match nothing. A selector Parsec doesn't support, such as a pseudo-element or Lexbor's `:lexbor-contains()`, is refused with `PARSEC_ERR_SELECTOR` rather than quietly matching nothing.
 
+## XPath
+
+| Function | Does |
+|---|---|
+| `parsec_status parsec_xpath_compile(const char *expr, size_t len, parsec_xpath **out, char **message)` | Compiles an XPath 1.0 expression. On `PARSEC_ERR_XPATH`, `*message` (if `message` isn't NULL) says what's wrong; free it with `parsec_string_free`. |
+| `void parsec_xpath_free(parsec_xpath *xpath)` | Frees it. |
+| `parsec_status parsec_xpath_evaluate(doc, xpath, parsec_node context, parsec_xpath_result **out, char **message)` | Evaluates it with `context` as the context node (`parsec_root()` for the document) into a result. Fails with `PARSEC_ERR_XPATH`, and a message, for a `$variable` or a query past the work limit. |
+| `void parsec_xpath_result_free(parsec_xpath_result *result)` | Frees a result. |
+| `parsec_xpath_type parsec_xpath_result_type(result)` | `PARSEC_XPATH_NODES`, `PARSEC_XPATH_STRING`, `PARSEC_XPATH_NUMBER` or `PARSEC_XPATH_BOOLEAN`; 0 for NULL. |
+| `size_t parsec_xpath_result_count(result)` | How many items a node-set holds; 0 for any other result. |
+| `parsec_status parsec_xpath_result_item(result, size_t index, parsec_node *node, uint32_t *attr)` | The `index`th item, in document order. A node comes back in `*node` with `*attr` set to `PARSEC_NO_ATTR`; an attribute as its element in `*node` and its place among the element's attributes in `*attr`, ready for `parsec_attr_at`. `PARSEC_ERR_INVALID` past the last item or on a result that isn't a node-set. |
+| `const char *parsec_xpath_result_string(result, size_t *len)` | A string result, borrowed from the result; NULL for any other. |
+| `double parsec_xpath_result_number(result)` | A number result; NaN for any other. |
+| `bool parsec_xpath_result_boolean(result)` | A boolean result; false for any other. |
+
+```c
+parsec_xpath *x;
+parsec_xpath_compile("//a[@rel='next']/@href", 22, &x, NULL);
+parsec_xpath_result *r;
+if (parsec_xpath_evaluate(doc, x, parsec_root(), &r, NULL) == PARSEC_OK) {
+    for (size_t i = 0; i < parsec_xpath_result_count(r); i++) {
+        parsec_node el;
+        uint32_t attr;
+        parsec_xpath_result_item(r, i, &el, &attr);
+        const char *v;
+        size_t vlen;
+        parsec_attr_at(doc, el, attr, NULL, NULL, &v, &vlen);
+        printf("next: %.*s\n", (int) vlen, v);
+    }
+    parsec_xpath_result_free(r);
+}
+parsec_xpath_free(x);
+```
+
+Names match as lxml matches them in HTML, lowercase and in no namespace: `//div` finds every div and `//DIV` none. A result is a copy, so it stays valid after the document changes or is freed; its node numbers mean what they meant when it was made. The C API binds no `$variables` and no namespace prefixes, so a query with a variable fails when evaluated.
+
+The first query after a change indexes the document, which costs about a pass over it, and later queries reuse the index until the next change. Like any read, `parsec_xpath_evaluate` may run on many threads at once, and a compiled `parsec_xpath` may be shared by them. A query can start at a node you've removed: its subtree is a tree of its own, so `//li` from it finds the `li`s under it. The engine, its limits and its conformance are on [XPath](XPath).
+
+## Source positions
+
+With `PARSEC_SPANS`, the parser records where each node and attribute was written, as byte offsets into the input you gave it:
+
+| Function | Does |
+|---|---|
+| `bool parsec_node_span(doc, node, size_t *start, size_t *end)` | Where the node was written: an element's start tag from `<` to `>`, or the whole of a text node, comment, doctype or processing instruction. |
+| `bool parsec_end_span(doc, node, size_t *start, size_t *end)` | Where the end tag that closed an element was written. |
+| `bool parsec_attr_span(doc, node, size_t index, size_t *start, size_t *end)` | Where the `index`th attribute (as `parsec_attr_at` counts) was written, from its name to the end of its value. |
+| `parsec_status parsec_line_col(doc, size_t offset, size_t *line, size_t *column)` | The line and column of any byte offset, both from 1, the column in characters. |
+
+The span functions return false, leaving `*start` and `*end` alone, when there's nothing to give: the document was parsed without `PARSEC_SPANS`, the parser implied the node (an `<html>`, `<head>`, `<body>` or `<tbody>` nobody wrote), an edit made it, it had no end tag, or the handle or node is bad. Either out pointer may be NULL. `parsec_line_col` reads the input up to `offset` each time, so call it when you report, not in a loop over every node.
+
+```c
+parsec_parse(html, len, PARSEC_SPANS, &doc);
+size_t start, end, line, col;
+if (parsec_node_span(doc, el, &start, &end)) {
+    parsec_line_col(doc, start, &line, &col);
+    printf("%zu:%zu: %.*s\n", line, col, (int) (end - start), html + start);
+}
+```
+
+[Parsing](Parsing#source-positions) has what each kind of node's span covers.
+
+## Parse errors
+
+With `PARSEC_ERRORS`, the parser keeps each parse error it recovered from:
+
+| Function | Does |
+|---|---|
+| `size_t parsec_errors_count(doc)` | How many there were; 0 without `PARSEC_ERRORS`. |
+| `parsec_status parsec_errors_get(doc, size_t index, parsec_syntax_error *out)` | The `index`th, in source order. `PARSEC_ERR_INVALID` past the last. |
+
+```c
+typedef struct {
+    const char *code;   /* "unexpected-end-tag": static, code_len bytes, no NUL */
+    size_t code_len;
+    size_t offset;      /* bytes into the input */
+    size_t line;        /* from 1 */
+    size_t column;      /* from 1, in characters */
+} parsec_syntax_error;
+```
+
+```c
+parsec_parse(html, len, PARSEC_ERRORS, &doc);
+for (size_t i = 0; i < parsec_errors_count(doc); i++) {
+    parsec_syntax_error e;
+    parsec_errors_get(doc, i, &e);
+    printf("%zu:%zu: %.*s\n", e.line, e.column, (int) e.code_len, e.code);
+}
+```
+
+The codes are the HTML Standard's names (`eof-in-tag`, `duplicate-attribute`), and for the errors tree construction finds, which the standard leaves unnamed, html5lib's (`unexpected-end-tag`). Lexbor gives its errors as pointers into the input; these come with the line and column worked out. [Parsing](Parsing#parse-errors) has the list.
+
 ## Editing
 
 | Function | Does |
@@ -297,12 +391,13 @@ Edits work on the tree; they don't rerun the parser, so a `<tr>` you put straigh
 | `PARSEC_ERR_NOT_A_CHILD` | 10 | `before` isn't a child of the parent. |
 | `PARSEC_ERR_NOT_INSERTABLE` | 11 | A document or fragment node can't be inserted. |
 | `PARSEC_ERR_PANIC` | 12 | A bug in Parsec, caught before it reached C. |
+| `PARSEC_ERR_XPATH` | 13 | The XPath expression doesn't parse, or couldn't be evaluated: it uses a `$variable`, or ran past the work limit. |
 
 `parsec_status_message(status)` gives each one as a static, NUL-terminated sentence, and `parsec_version()` gives the library's version the same way.
 
 ## Threads
 
-Any number of threads may read one document at once: every function that takes a `const parsec_document *`, which includes selecting and serializing. A selector may be used from any number of threads at once. A function that takes a non-const `parsec_document *` changes the document and needs it to itself, so lock around edits if other threads read the same document. Documents and selectors may be freed on a different thread from the one that made them.
+Any number of threads may read one document at once: every function that takes a `const parsec_document *`, which includes selecting, XPath and serializing. A selector or a compiled XPath may be used from any number of threads at once. A function that takes a non-const `parsec_document *` changes the document and needs it to itself, so lock around edits if other threads read the same document. Documents and selectors may be freed on a different thread from the one that made them.
 
 That's the C side of what Rust checks at compile time: both types are `Send` and `Sync`. [Thread safety and memory safety](Thread-safety-and-memory-safety) has more.
 
@@ -312,7 +407,7 @@ Some of the Rust API has no C function yet: matching `:target` and `:local-link`
 
 ## How it's tested
 
-`crates/parsec-capi/tests/capi.c` calls every function: it parses, selects, walks, edits and serializes, and it tries each error path a binding could hit, NULL handles and out-of-range node numbers among them.
+`crates/parsec-capi/tests/capi.c` calls every function: it parses, selects, walks, edits and serializes, runs XPath before and after an edit, reads spans and parse errors, and it tries each error path a binding could hit, NULL handles and out-of-range node numbers among them.
 
 - `cargo test` builds it with your C compiler and runs it, on Linux and macOS.
 - CI's `capi` job builds the package with `package.sh` on Linux, macOS (universal) and Windows, then builds the test through `find_package(parsec)` twice, against the shared and the static library, and runs both.
