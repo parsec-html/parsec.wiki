@@ -19,7 +19,7 @@ The marks are the ones used across this wiki: ✅ shipped and checked by `cargo 
 | ✅ | [M5. Encoding](#m5-encoding) | The WHATWG Encoding Standard |
 | ✅ | [M6. URL](#m6-url) | WHATWG URL |
 | 🚧 | [M7. CSS](#m7-css) | A CSS parser and computed values |
-| 📋 | [M8. XPath](#m8-xpath) | XPath 1.0 |
+| ✅ | [M8. XPath](#m8-xpath) | XPath 1.0 |
 | 📋 | [0.1.0](#010) | The first release |
 
 The milestones run in order, and the release doesn't wait for all of them:
@@ -116,7 +116,7 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 
 [Milestone](https://github.com/parsec-html/parsec/milestone/9). XPath 1.0 over Parsec's tree, shared with Netweir.
 
-- [#31](https://github.com/parsec-html/parsec/issues/31) XPath 1.0 over Parsec's tree
+- ✅ [#31](https://github.com/parsec-html/parsec/issues/31) XPath 1.0 over Parsec's tree: merged in [#104](https://github.com/parsec-html/parsec/pull/104), described on [XPath](XPath)
 
 ## 0.1.0
 

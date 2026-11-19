@@ -3,7 +3,7 @@ Parsec's aim is to be the parser Lexbor's users would pick instead. That only wo
 On this page:
 
 - [The short version](#the-short-version)
-- [Module by module](#module-by-module): [html](#html), [dom](#dom), [selectors](#selectors), [css and style](#css-and-style), [encoding](#encoding), [url, punycode, unicode](#url-punycode-unicode), [ns and tag](#ns-and-tag), [core, ports, engine, utils](#core-ports-engine-utils), [Builds, bindings and tooling](#builds-bindings-and-tooling), [What neither has: XPath](#what-neither-has-xpath)
+- [Module by module](#module-by-module): [html](#html), [dom](#dom), [selectors](#selectors), [css and style](#css-and-style), [encoding](#encoding), [url, punycode, unicode](#url-punycode-unicode), [ns and tag](#ns-and-tag), [core, ports, engine, utils](#core-ports-engine-utils), [Builds, bindings and tooling](#builds-bindings-and-tooling), [What Lexbor doesn't have: XPath](#what-lexbor-doesnt-have-xpath)
 - [Safety](#safety)
 - [Speed](#speed)
 - [Sources](#sources)
@@ -27,7 +27,7 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | Thread-safe documents | No ([lexbor#105](https://github.com/lexbor/lexbor/issues/105)) | `Send` and `Sync` today, not yet promised | Promised and checked at compile time ([#11](https://github.com/parsec-html/parsec/issues/11)) | 📋 |
 | Node lifetime | Raw pointers ([lexbor#132](https://github.com/lexbor/lexbor/issues/132)) | Indexes that can't dangle | Indexes that know when their node was removed ([#12](https://github.com/parsec-html/parsec/issues/12)) | 📋 |
 | CSS selectors | Level 4; many pseudo-classes parse and never match | Level 4, including `:scope`, `:lang()`, `:dir()` and the form validity pseudo-classes, and `:target` and `:local-link` given a URL; lazy queries and specificity | The rest a static page can decide ([M3](https://github.com/parsec-html/parsec/milestone/4)) | ✅ 📋 |
-| XPath | No | No | [#31](https://github.com/parsec-html/parsec/issues/31) | 📋 |
+| XPath | No | Yes, XPath 1.0 ([XPath](XPath)) | | ✅ |
 | Encodings | 40, Shift_JIS wrong for lead bytes 0xE1 to 0xFB in 3.0.1 | 40, through encoding_rs, passing the WPT encoding data | | ✅ |
 | URL | Yes; no WPT count published | Yes, `parsec-url`, a parser of its own: all 4,565 WPT cases pass, and Unicode normalization passes all of NormalizationTest | | ✅ |
 | CSS Syntax parser | Yes; its own tests, no outside suite | Yes, `parsec-html-css`: the current draft with nesting, spans on every rule and declaration, css-parsing-tests in `cargo test` | | ✅ |
@@ -121,9 +121,9 @@ Parsec today: a Rust crate; a [C API](C-API), as shared and static libraries wit
 
 Planned, in [M4](https://github.com/parsec-html/parsec/milestone/5): wheels on PyPI for the Python package, which is on `main` and runs on free-threaded Python ([#23](https://github.com/parsec-html/parsec/issues/23), [Python](Python)), and WebAssembly on npm ([#24](https://github.com/parsec-html/parsec/issues/24)).
 
-### What neither has: XPath
+### What Lexbor doesn't have: XPath
 
-Lexbor has no XPath and no XML parser ([lexbor#23](https://github.com/lexbor/lexbor/issues/23)); nokolexbor ported libxml2's XPath to get one ([nokolexbor](https://github.com/serpapi/nokolexbor)). Parsec doesn't have it yet either. Netweir has an XPath 1.0 engine, and moving it onto Parsec's tree is [#31](https://github.com/parsec-html/parsec/issues/31), in milestone [M8](https://github.com/parsec-html/parsec/milestone/9).
+Lexbor has no XPath and no XML parser ([lexbor#23](https://github.com/lexbor/lexbor/issues/23)); nokolexbor ported libxml2's XPath to get one ([nokolexbor](https://github.com/serpapi/nokolexbor)). Parsec has one: `parsec-xpath`, XPath 1.0 over Parsec's own tree, shared with Netweir. It passes libxml2's expression tests, and a work limit stops the queries that would be quadratic. See [XPath](XPath).
 
 ## Safety
 

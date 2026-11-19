@@ -22,6 +22,7 @@
 - [Editing](Editing)
 - [Serialization](Serialization)
 - [Selectors](Selectors)
+- [XPath](XPath)
 - [Tokenizer](Tokenizer)
 - [URL](URL)
 - [CSS](CSS)
