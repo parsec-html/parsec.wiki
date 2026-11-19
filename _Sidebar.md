@@ -22,6 +22,7 @@
 - [Editing](Editing)
 - [Serialization](Serialization)
 - [Selectors](Selectors)
+- [Shadow DOM](Shadow-DOM)
 - [XPath](XPath)
 - [Tokenizer](Tokenizer)
 - [URL](URL)

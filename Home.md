@@ -48,6 +48,7 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | ✅ | WHATWG URL | `parsec-url`: every getter and setter of `URL`, `URLSearchParams`, IDNA, Punycode and Unicode normalization, in a parser of its own that passes all 4,565 web-platform-tests URL cases and beats Ada on real links. See [URL](URL). |
 | ✅ | A C API | Shared and static libraries, `parsec.h`, pkg-config and CMake files, with prebuilt packages for Linux, macOS and Windows, x86-64 and ARM, built for each release. Opaque handles, node numbers that can't dangle, and error codes. See [C API](C-API). |
 | ✅ | Limits you choose | A time budget per parse, a maximum tree depth, and a fixed cap on input size. See [Limits and hostile input](Limits-and-hostile-input). |
+| ✅ | Declarative shadow DOM | `<template shadowrootmode>` attaches a shadow root as browsers do, with slots, the flat tree, `:host` and `::slotted()`; all 7,590 WPT declarative shadow DOM cases pass. See [Shadow DOM](Shadow-DOM). |
 | ✅ | Chunked input | `Parser::feed` and `finish` build exactly the tree the whole page would, tested at every cut of every test input. See [Parsing](Parsing#chunked-input). |
 | ✅ | Parse errors | With the HTML Standard's names, byte offset, line and column. See [Parsing](Parsing#parse-errors). |
 | ✅ | Source positions | A byte range for every node and attribute, with line and column. See [Parsing](Parsing#source-positions). |
