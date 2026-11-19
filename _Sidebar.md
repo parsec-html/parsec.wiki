@@ -30,6 +30,7 @@
 - [C API](C-API)
 - [Limits and hostile input](Limits-and-hostile-input)
 - [Python](Python)
+- [WebAssembly](WASM)
 
 </details>
 
