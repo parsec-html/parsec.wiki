@@ -290,7 +290,6 @@ Parsec takes text, not bytes. Here's what that means in practice.
 - A leading [byte order mark](Glossary#byte-order-mark) is dropped from a whole page, as a browser drops it while decoding. A fragment keeps it, as `innerHTML` would.
 - Line endings. The spec's input preprocessing turns every `\r\n` and every lone `\r` into `\n`, and Parsec does that before tokenizing. Text you read back has `\n` only. An input with no `\r` at all skips the rewrite.
 - NUL characters follow the spec: dropped from text in the body, turned into U+FFFD in foreign content, attribute values and comments.
-- Whole input only. There's no streaming or chunked API yet ([#6](https://github.com/parsec-html/parsec/issues/6)); the whole page has to be in memory.
 
 > [!NOTE]
 > `parse` and `parse_with` remove one U+FEFF at the very start of the string, so a page that begins with a BOM before its doctype parses in the mode its doctype gives, with nothing stray in the body. `parse_fragment` and `parse_fragment_with` leave it in, as text.
@@ -320,6 +319,24 @@ assert_eq!(parsed.document.text(parsed.document.root()), "Привет");
 ```
 
 The order is the HTML Standard's: a byte order mark, then the `charset` from HTTP if you pass it in `Options::transport`, then the `<meta>` prescan of the first 1,024 bytes, then the fallback, windows-1252 unless you pick another. If the parser meets a `<meta>` naming a different encoding than a guess, the page is decoded and parsed once more in that encoding. You get the document, the encoding and its confidence. [Encoding](Encoding) has the details, the options and the conformance counts.
+
+## Chunked input
+
+`Parser` parses a page as it arrives: `feed` each piece as it comes in, then `finish`. The tree is exactly the one the whole page would give, whatever the pieces are.
+
+```rust
+use parsec::{Options, Parser};
+
+let mut parser = Parser::new(Options::default());
+for chunk in ["<ul><li>one<l", "i>two</u", "l>"] {
+    parser.feed(chunk);
+}
+let doc = parser.finish().unwrap();
+```
+
+`Parser::fragment(ns, context, options)` does the same for markup inside an element. The tokenizer keeps its place mid-token, as offsets into the source so far, and waits only where what comes next decides what it reads; a CR at the end of a piece waits for the next one, in case an LF follows. `parse_with` is a `Parser` fed once. A budget counts only the time spent inside `feed` and `finish`, not the time spent waiting for input. Pieces are `&str`: bytes, with their encoding still to be found, go through `parsec_encoding::ByteParser` ([Encoding](Encoding)).
+
+The guarantee is tested, not just designed for: `tests/chunks.rs` cuts every html5lib tokenizer and tree-construction input in two at every character boundary, 205,527 cuts, and in random pieces 86,000 more times, and compares the nodes, links, attributes, spans and errors with a one-shot parse. None differ. Feeding 4 KB pieces runs at about 93% of a one-shot parse's speed.
 
 ## Parse errors
 

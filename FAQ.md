@@ -115,7 +115,7 @@ Yes, for nodes, attributes and parse errors. Parse with `Options { spans: true, 
 
 ## Can I stream a page in as it downloads?
 
-Not yet; the whole input has to be in memory. Chunked input is [#6](https://github.com/parsec-html/parsec/issues/6).
+Yes: `Parser::feed` takes the page in pieces and builds exactly the tree the whole page would ([Parsing](Parsing#chunked-input)).
 
 ## Is there XPath?
 
