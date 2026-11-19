@@ -1,4 +1,4 @@
-Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. On the links in those pages, its URL parser is 2.28 times as fast as Lexbor's and 1.33 times as fast as Ada's. On real stylesheets it tokenizes 1.75 times as fast as Lexbor's CSS module and parses 1.3 times as fast; Servo's cssparser parses a third faster than Parsec. It's ahead on all eight hostile inputs too, and they're in the tables below with the rest.
+Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. On the links in those pages, its URL parser is 2.28 times as fast as Lexbor's and 1.33 times as fast as Ada's. On real stylesheets it tokenizes 1.85 times as fast as Lexbor's CSS module and parses 1.9 times as fast, and parses 1.08 times as fast as Servo's cssparser. It's ahead on all eight hostile inputs too, and they're in the tables below with the rest.
 
 > [!NOTE]
 > These are one machine's numbers: an Apple M2 Max (12 cores, 32 GB), macOS 26.7, Rust 1.100, on 15 November 2026, Parsec at the commit that added `bench/` for the parse tables, and with netweir-html at 6034a8e synced in for the selector table. Run it on yours: it takes about five minutes.
@@ -201,38 +201,69 @@ To run only this table: `cargo run --release --manifest-path bench/Cargo.toml --
 Tokenizing and parsing stylesheets, against Lexbor's CSS module and Servo's [cssparser](https://crates.io/crates/cssparser) 0.38, run with `parsec-html-bench css` and at the end of a full run. Ten sheets, 1.87 MB: the `<style>` elements of each real page with more than a kilobyte of them, taken together as one sheet per page (five pages), and the five stylesheets in [`bench/stylesheets.txt`](https://github.com/parsec-html/parsec/blob/main/bench/stylesheets.txt), Bootstrap 5.3.3 plain and minified, Bulma 1.0.2, Font Awesome 6.6.0 and normalize.css 8.0.1, fetched by `bench/fetch-pages.sh` and checked against their SHA-256.
 
 - **Tokenizing** is every token in the sheet, comments skipped: Parsec's `Tokenizer`, Lexbor's `lxb_css_syntax_token` and `lxb_css_syntax_token_consume` in a loop (in `bench/src/lexbor_css.c`, because reading a token's type needs Lexbor's struct layout), and cssparser's `next_including_whitespace` into every nested block.
-- **Parsing** is the whole sheet with every block's contents parsed into declarations and nested rules, all kept until the clock stops. For Parsec that's `parse_stylesheet` and then `contents` on every block, depth first. For Lexbor it's `lxb_css_stylesheet_parse`, with the parser and its selectors module made once; it also parses each selector and the values of the 105 properties it knows, which is more work than a syntax parse. cssparser builds nothing of its own, so it's given the least a caller would: `StyleSheetParser` and `RuleBodyParser`, keeping each prelude and declaration value as its tokens.
+- **Parsing** is the whole sheet with every block's contents parsed into declarations and nested rules, all kept until the clock stops. For Parsec that's `parse_stylesheet_deep`, which parses each block's contents as it reaches them. For Lexbor it's `lxb_css_stylesheet_parse`, with the parser and its selectors module made once; it also parses each selector and the values of the 105 properties it knows, which is more work than a syntax parse. cssparser builds nothing of its own, so it's given the least a caller would: `StyleSheetParser` and `RuleBodyParser`, keeping each prelude and declaration value as its tokens.
 
 A time is the median of 30 runs after one warm-up; freeing isn't timed. MB/s is the sheet's size over that median.
 
 | All ten, MB/s | Parsec | Lexbor | cssparser | Parsec vs Lexbor | Parsec vs cssparser |
 |---|---:|---:|---:|---:|---:|
-| Tokenizing | 378 | 217 | 291 | 1.75× | 1.30× |
-| Parsing | 148 | 115 | 196 | 1.29× | 0.76× |
+| Tokenizing | 389 | 210 | 318 | 1.85× | 1.22× |
+| Parsing | 211 | 112 | 196 | 1.88× | 1.08× |
 
-That's the second of two runs on 18 November 2026, both with the one-minute load under 2.5; the first gave 382, 219 and 321 MB/s tokenizing and 148, 113 and 197 parsing. Parsec is ahead of Lexbor on every sheet, at both: 1.2 to 2.7 times tokenizing, 1.1 to 1.65 times parsing. It tokenizes faster than cssparser on every sheet, and parses at three quarters of its speed. That gap is the cost of keeping each block as a tree with spans and parsing its contents from there; [CSS](CSS#speed) says what's next.
+That's the second of two runs on 18 November 2026, at commit `82fee36`, each started with the one-minute load at 2.5; the first gave 370, 214 and 318 MB/s tokenizing and 220, 115 and 190 parsing, so 1.16 times cssparser's speed. Parsec is ahead of Lexbor on every sheet at both, 1.2 to 2.8 times tokenizing and 1.6 to 2.7 times parsing, and tokenizes faster than cssparser on every sheet. It parses faster than cssparser on every sheet in the first run, by 1.09 to 1.27 times, and on nine of ten in the second; Bulma came out level, 232 to 234, where the first run had 263 to 233.
+
+Until [#88](https://github.com/parsec-html/parsec/issues/88) this row was 148 MB/s, three quarters of cssparser's speed: the parse kept each rule's block as component values and then walked it again with `contents`. `parse_stylesheet_deep` parses each block's declarations and rules straight from the tokenizer as it reaches them, one pass, and that's the whole difference.
 
 <details>
 <summary>The raw output of the second run</summary>
 
 ```text
-Lexbor 3.0.1, html5ever 0.40.1, Ada 4.0.0, Parsec cbacc59; macos aarch64, 12 threads available
-
-
 CSS: 10 stylesheets, 1.87 MB, MB/s (median of 30)
                                        KB    Parsec   Lexbor cssparser   vs L   vs c    Parsec   Lexbor cssparser   vs L   vs c
                                                             tokenize                                       parse                    
-  wikipedia-html <style>               21       401      214       352  1.87x  1.14x       140      115       178  1.22x  0.79x
-  wikipedia-population <style>         32       468      233       380  2.01x  1.23x       140      115       211  1.21x  0.66x
-  bbc-news <style>                     71       406      193       337  2.11x  1.21x       133      107       165  1.24x  0.80x
-  nytimes <style>                      43       382      193       325  1.98x  1.18x       135      103       177  1.31x  0.77x
-  reddit-programming <style>          284       273      227       237  1.20x  1.15x       117      108       157  1.09x  0.75x
-  bootstrap.css                       281       373      192       331  1.94x  1.13x       144      111       193  1.30x  0.74x
-  bootstrap-min.css                   233       390      235       344  1.66x  1.14x       146      113       188  1.29x  0.77x
-  bulma.css                           763       444      227       289  1.96x  1.54x       181      138       234  1.31x  0.77x
-  fontawesome.css                     133       322      187       245  1.72x  1.31x       114       69       164  1.65x  0.69x
-  normalize.css                         6       792      292       512  2.71x  1.55x       273      195       362  1.40x  0.76x
-  all stylesheets                    1866       378      217       291  1.75x  1.30x       148      115       196  1.29x  0.76x
+  wikipedia-html <style>               21       436      209       346  2.08x  1.26x       205      111       175  1.85x  1.17x
+  wikipedia-population <style>         32       474      231       381  2.05x  1.24x       242      115       215  2.11x  1.12x
+  bbc-news <style>                     71       409      194       331  2.11x  1.24x       203      105       170  1.93x  1.20x
+  nytimes <style>                      43       393      200       319  1.97x  1.23x       210      103       180  2.03x  1.16x
+  reddit-programming <style>          284       266      217       233  1.23x  1.14x       171       97       150  1.77x  1.14x
+  bootstrap.css                       281       389      167       334  2.33x  1.17x       215      112       198  1.93x  1.08x
+  bootstrap-min.css                   233       411      231       351  1.78x  1.17x       214      116       193  1.85x  1.11x
+  bulma.css                           763       465      231       365  2.02x  1.27x       232      135       234  1.72x  0.99x
+  fontawesome.css                     133       336      182       244  1.85x  1.38x       183       69       161  2.66x  1.14x
+  normalize.css                         6       809      292       515  2.77x  1.57x       426      192       366  2.21x  1.16x
+  all stylesheets                    1866       389      210       318  1.85x  1.22x       211      112       196  1.88x  1.08x
+```
+
+</details>
+
+### Typed values
+
+The same sheets parsed with `parse_stylesheet_deep` and then every declaration's value parsed for its property with `values::parse_declaration_value`, against Lexbor's `lxb_css_stylesheet_parse`, which types the 105 properties it knows as it goes. Timed the same way, printed after the table above.
+
+| All ten, MB/s | Parsec | Lexbor | Parsec vs Lexbor |
+|---|---:|---:|---:|
+| Parse, every value typed | 120 | 116 | 1.04× |
+
+Second of two runs on 18 November 2026, each started with the one-minute load under 2.4; the first gave 124 to 113 (1.10×). By sheet it runs from 0.70× (Wikipedia's and the New York Times' `<style>` elements) to 1.17× (Bulma). Parsec types all 822 properties where Lexbor types 105, and Lexbor also parses selectors; [CSS values](CSS-values#speed) has more.
+
+<details>
+<summary>The raw output of the second run</summary>
+
+```text
+CSS with typed values, MB/s (median of 30)
+                                       KB    Parsec   Lexbor   vs L
+  wikipedia-html <style>               21        79      108  0.73x
+  wikipedia-population <style>         32       123      113  1.08x
+  bbc-news <style>                     71        88      107  0.82x
+  nytimes <style>                      43        74      107  0.70x
+  reddit-programming <style>          284       109      108  1.01x
+  bootstrap.css                       281       125      115  1.09x
+  bootstrap-min.css                   233       116      117  0.99x
+  bulma.css                           763       161      138  1.17x
+  fontawesome.css                     133        67       68  0.98x
+  normalize.css                         6       224      187  1.20x
+  all stylesheets                    1866       120      116  1.04x
+  (33155 declaration values parsed and typed by Parsec)
 ```
 
 </details>

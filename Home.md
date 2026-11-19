@@ -55,7 +55,8 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | 📋 | WebAssembly on npm | [#24](https://github.com/parsec-html/parsec/issues/24) |
 | 📋 | XPath | [#31](https://github.com/parsec-html/parsec/issues/31) |
 | ✅ | CSS Syntax | `parsec-html-css`: the tokenizer, every parser entry point of the current draft with nesting, An+B, `<urange>` and serialization, with a byte span on every rule, declaration and token. Passes css-parsing-tests but for 12 cases that predate the draft, and every CSS tokenizer test. See [CSS](CSS). |
-| 📋 | Typed CSS properties, `var()`, the cascade | [#29](https://github.com/parsec-html/parsec/issues/29), [#30](https://github.com/parsec-html/parsec/issues/30) |
+| ✅ | Typed CSS values | Every property in the specs (822, generated from w3c/webref), each value parsed against its grammar; units, math functions, CSS Color 4 and most of 5; shorthands into longhands; custom properties and `var()`. 13,899 of WPT's 14,893 static CSS parsing cases pass. See [CSS values](CSS-values). |
+| 📋 | The cascade, media queries, computed values | [#30](https://github.com/parsec-html/parsec/issues/30) |
 
 The marks mean the same on every page of this wiki:
 
@@ -80,6 +81,7 @@ Reference
 - [Selectors](Selectors): what parses, what matches, what's refused, and where Lexbor differs.
 - [Tokenizer](Tokenizer): `Tokenizer`, `Sink`, `TextMode`, `Tag`, `Attrs`, `Doctype`, `preprocess`.
 - [CSS](CSS): `parsec-html-css`, CSS Syntax Level 3: every entry point, the tree, spans and lines, An+B, serialization, its suite counts and every case it fails.
+- [CSS values](CSS-values): `parsec_css::values`: the property table, typed values, colors, math functions, shorthands, custom properties and `var()`, with WPT's counts and what fails.
 - [URL](URL): `parsec-url`'s `Url`, `SearchParams`, IDNA, Punycode and normalization, how it's built, its WPT counts and its speed.
 - [Python](Python): `parsec_html`, the selectolax-style package: `HTMLParser`, `Node`, `Attributes`, threads, and what differs from selectolax.
 - [C API](C-API): `parsec.h`, linking with CMake or pkg-config, ownership and strings, every function and status code.

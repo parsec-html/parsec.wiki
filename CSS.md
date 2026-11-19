@@ -1,6 +1,6 @@
 `parsec-html-css` (`crates/parsec-css`, crate `parsec_css`) is the CSS module's first part: [CSS Syntax Level 3](https://drafts.csswg.org/css-syntax-3/) as the current editor's draft has it, nesting included. It turns CSS text into tokens, then into rules, declarations and component values, each with its place in the source, and writes them back out as CSS. I wrote it from the spec, with no dependency but encoding_rs, which only the bytes-in function uses.
 
-What it doesn't do yet is know any properties. `color: red` comes back as a declaration named `color` whose value is the ident `red`; what `red` means is [#29](https://github.com/parsec-html/parsec/issues/29), and the cascade is [#30](https://github.com/parsec-html/parsec/issues/30). Both build on this crate.
+`color: red` comes back from here as a declaration named `color` whose value is the ident `red`. What `red` means, for that property, is [CSS values](CSS-values): `parsec_css::values`, in the same crate, types the value of any of the 822 properties in the specs. The cascade is [#30](https://github.com/parsec-html/parsec/issues/30).
 
 On this page: [Using it](#using-it) · [Entry points](#entry-points) · [The tree](#the-tree) · [Positions](#positions) · [Nesting and block contents](#nesting-and-block-contents) · [Tokens](#tokens) · [An+B and unicode ranges](#anb-and-unicode-ranges) · [Serialization](#serialization) · [Bytes in](#bytes-in) · [Conformance](#conformance) · [What fails, and why](#what-fails-and-why) · [Speed](#speed) · [Fuzzing](#fuzzing) · [Next to Lexbor](#next-to-lexbor)
 
@@ -17,16 +17,18 @@ parsec-html-css = { git = "https://github.com/parsec-html/parsec" }
 use parsec_css::{Item, LineIndex, Rule};
 
 let css = "a { color: red; &:hover { color: blue } }";
-let sheet = parsec_css::parse_stylesheet(css);
+let sheet = parsec_css::parse_stylesheet_deep(css);
 let Rule::Qualified(rule) = &sheet.rules[0] else { unreachable!() };
 assert_eq!(parsec_css::to_css(&rule.prelude), "a ");
 
-let contents = rule.block.clone().contents(css);
-let Item::Declaration(color) = &contents.items[0] else { unreachable!() };
+let Item::Declaration(color) = &rule.block.items[0] else { unreachable!() };
 assert_eq!(&*color.name, "color");
 assert_eq!(color.span.text(css), "color: red");
 assert_eq!(LineIndex::new(css).line_column(css, color.span.start), (1, 5));
+assert!(matches!(&rule.block.items[1], Item::Rule(_)));
 ```
+
+If you want a rule's block kept as it was written, to parse it yourself or later, `parse_stylesheet` gives you that, and `contents` parses one when you ask.
 
 ## Entry points
 
@@ -34,7 +36,8 @@ One function per entry point in the spec, plus two the 2021 draft had that are s
 
 | Function | Spec | Returns |
 |---|---|---|
-| `parse_stylesheet(css)` | parse a stylesheet, and a stylesheet's contents | `Stylesheet`: rules and errors. `<!--` and `-->` between rules are skipped. |
+| `parse_stylesheet_deep(css)` | parse a stylesheet, with every block consumed as the current draft consumes it | `Stylesheet<Block>`: rules whose blocks hold their declarations and nested rules, to any depth, and every error. One pass; the fastest way to the whole of a sheet. |
+| `parse_stylesheet(css)` | parse a stylesheet, and a stylesheet's contents | `Stylesheet`: rules and errors, each rule's `{}` block kept as component values. `<!--` and `-->` between rules are skipped. |
 | `parse_rule_list(css)` | the 2021 draft's "parse a list of rules" | The same, with `<!--` and `-->` kept as tokens. |
 | `parse_block_contents(css)` | consume a block's contents | `BlockContents`: declarations and rules, in order, and errors. What a style rule's `{}` holds. |
 | `parse_declaration_list(css)` | parse a list of declarations | `BlockContents` with declarations, plus any at-rules, which the spec drops and I keep as `Item::Rule` for you to drop. For `style=""`. |
@@ -50,7 +53,7 @@ Nothing panics on any input, and nothing is thrown away silently: whatever a par
 
 ## The tree
 
-Every type borrows the text it was parsed from (`'a`), and every one has a `span`.
+Every type borrows the text it was parsed from (`'a`), and every one has a `span`. The rule types take what their block is kept as as a second parameter, `B`, which is `SimpleBlock` unless you say otherwise: `Rule<'a>` is a rule with its block unparsed, and `Rule<'a, Block<'a>>` one with its block parsed, which is what `parse_stylesheet_deep` gives you. `Stylesheet`, `Item`, `AtRule` and `QualifiedRule` work the same way.
 
 | Type | What it holds |
 |---|---|
@@ -58,6 +61,7 @@ Every type borrows the text it was parsed from (`'a`), and every one has a `span
 | `Rule` | `At(AtRule)` or `Qualified(QualifiedRule)`; `span()` |
 | `AtRule` | `name`, `prelude: Vec<ComponentValue>`, `block: Option<SimpleBlock>`, `span` |
 | `QualifiedRule` | `prelude`, `block: SimpleBlock`, `span`. A style rule when the prelude is a selector. |
+| `Block` | `items: Vec<Item<Block>>`, `span`: a block with its contents parsed, from `parse_stylesheet_deep`. |
 | `Declaration` | `name`, `value: Vec<ComponentValue>` without the whitespace at either end or the `!important`, `important: bool`, `span`; `original_text(src)` gives the value as written, which custom properties keep. |
 | `BlockContents` | `items: Vec<Item>`, `errors` |
 | `Item` | `Declaration(Declaration)` or `Rule(Rule)` |
@@ -82,7 +86,9 @@ This is what [lexbor#374](https://github.com/lexbor/lexbor/issues/374) asked Lex
 
 Since [CSS Nesting](https://drafts.csswg.org/css-nesting-1/), a style rule's block holds declarations and rules mixed: `color: red; &:hover { color: blue }`. The draft parses each item as a declaration first and, if that fails, again as a rule, so `a:hover {…}` inside a block is a nested rule and `color: red` is a declaration. `parse_block_contents` and `SimpleBlock::contents` do exactly that, including its edge cases: a `{}` block is only allowed as the whole of a property's value, and `--x:hover {…}` is always a custom property gone wrong, never a rule.
 
-`parse_stylesheet` keeps each rule's `{}` block as it was parsed, as component values, and parses its contents when you call `contents`. That's because what a block holds depends on the rule: `@media` holds rules, `@font-face` holds descriptors, an at-rule nobody knows holds whatever it likes. The result is the same either way; `cargo test` checks that parsing a block later gives what parsing it at once does.
+`parse_stylesheet_deep` parses every block as the current draft does, as declarations and rules, and it does it straight from the tokenizer: when a block opens, its declarations and nested rules are parsed as they come, with a stack of open blocks rather than recursion. Where an ident turns out not to start a declaration (`a:hover { … }` inside a block), the tokenizer goes back to the ident and reads it again as a rule, which is the spec's "put back" done with a position.
+
+`parse_stylesheet` keeps each rule's `{}` block as it was parsed, as component values, and parses its contents when you call `contents`. That's for when what a block holds depends on the rule, and you want to decide: an at-rule nobody knows can hold whatever it likes. The result is the same either way. `cargo test` checks it on every input in the suite below, and on each wrapped in `a{…}`: `parse_stylesheet_deep` must give exactly what `parse_stylesheet` and `contents` on every block give, spans and errors included. The fuzz target checks the same on whatever it generates. That check found one bug in the old path: a declaration with an empty value, `a{foo:}`, left its colon behind, which then read as a broken rule and put a spurious `InvalidRule` in `errors`.
 
 ## Tokens
 
@@ -103,7 +109,7 @@ Two choices worth knowing about:
 
 ## Serialization
 
-`to_css(&values)` and `write_values(&mut out, &values)` write component values; `Display` writes a `Stylesheet`, `BlockContents`, `Rule`, `AtRule`, `QualifiedRule`, `Declaration`, `SimpleBlock` or `ComponentValue`. `write_identifier` and `write_string` are CSSOM's "serialize an identifier" and "serialize a string".
+`to_css(&values)` and `write_values(&mut out, &values)` write component values; `Display` writes a `Stylesheet`, `BlockContents`, `Rule`, `AtRule`, `QualifiedRule`, `Declaration`, `SimpleBlock` or `ComponentValue`, and the deep parse's `Stylesheet<Block>`, `Rule<Block>` and `Block`, without recursing however deep the nesting. `write_identifier` and `write_string` are CSSOM's "serialize an identifier" and "serialize a string".
 
 The spec only asks that what's written parses back to the same thing, runs of whitespace aside, and that's what this promises. It writes each token in its plainest form: strings in double quotes, `url()` unquoted with escapes, numbers as you wrote them. Where two tokens would run together it puts `/**/` between them, from the spec's table plus two pairs the table misses: the ident `--` before `>`, and `<` before `!`, which would otherwise read back as `-->` and `<!--`. The fuzzer found the first one.
 
@@ -124,17 +130,18 @@ Three suites, all in `cargo test`, all pinned in `crates/parsec-css/tests` with 
 
 | Suite | Data | Passed | Failed | Skipped |
 |---|---|---:|---:|---:|
-| [css-parsing-tests](https://github.com/CourtBouillon/css-parsing-tests) | `tests/css-parsing-tests`, at [`203ce36`](https://github.com/CourtBouillon/css-parsing-tests/tree/203ce36bffd617db7f118c551e32794561fb273d) | 293 | 12 | 8,061 |
+| [css-parsing-tests](https://github.com/CourtBouillon/css-parsing-tests), syntax | `tests/css-parsing-tests`, at [`203ce36`](https://github.com/CourtBouillon/css-parsing-tests/tree/203ce36bffd617db7f118c551e32794561fb273d) | 293 | 12 | 0 |
+| its `color_*` files | the same | 4,803 | 3,258 | 0 |
 | its `<urange>` cases, from [rust-cssparser](https://github.com/servo/rust-cssparser)'s copy | `tests/urange`, at [`4765111`](https://github.com/servo/rust-cssparser/tree/4765111c002e247c9c9e2cccefd239ddd5c46b38/src/css-parsing-tests) | 12 | 0 | 0 |
 | [css-tokenizer-tests](https://github.com/romainmenke/css-tokenizer-tests) | `tests/css-tokenizer-tests`, at [`0db1d12`](https://github.com/romainmenke/css-tokenizer-tests/tree/0db1d128d02f0e3e38c9271f377eb8d70f280813) | 287 | 0 | 0 |
 
 ```text
-css-parsing-tests: 293 passed, 12 failed, 8061 skipped (CSS Color)
+css-parsing-tests: 5096 passed, 3270 failed, 0 skipped
 urange: 12 passed, 0 failed
 css-tokenizer-tests: 287 passed, 0 failed
 ```
 
-**css-parsing-tests** is the implementation-independent suite Simon Sapin started for Servo and tinycss2. SimonSapin's repository now points to CourtBouillon's, where the tinycss2 maintainers keep it, so that's the copy pinned here, at its latest commit. Every file runs. The 8,061 skipped are the `color_*` files, which test CSS Color, not CSS Syntax; they wait for typed values ([#29](https://github.com/parsec-html/parsec/issues/29)). Of the 305 syntax cases, 293 pass, and the other 12 are on the list below.
+**css-parsing-tests** is the implementation-independent suite Simon Sapin started for Servo and tinycss2. SimonSapin's repository now points to CourtBouillon's, where the tinycss2 maintainers keep it, so that's the copy pinned here, at its latest commit. Every file runs. Of the 305 syntax cases, 293 pass, and the other 12 are on the list below. The `color_*` files test CSS Color, not CSS Syntax, and run through `values::Color`: [CSS values](CSS-values#conformance) has their counts and how each failure is checked.
 
 The suite was written against older drafts than the one followed here, so the runner allows for four differences of form, not of parsing, and says so in its header:
 
@@ -169,14 +176,16 @@ Timed against Lexbor 3.0.1's CSS module, in the same process, and Servo's [csspa
 
 | All ten, MB/s | Parsec | Lexbor | cssparser | Parsec vs Lexbor | Parsec vs cssparser |
 |---|---:|---:|---:|---:|---:|
-| Tokenizing | 378 | 217 | 291 | 1.75× | 1.30× |
-| Parsing | 148 | 115 | 196 | 1.29× | 0.76× |
+| Tokenizing | 389 | 210 | 318 | 1.85× | 1.22× |
+| Parsing | 211 | 112 | 196 | 1.88× | 1.08× |
 
-Parsec tokenizes faster than both on every sheet, 1.2 to 2.7 times Lexbor's speed. It parses faster than Lexbor on every sheet too, by 1.1 to 1.65 times, though Lexbor's parse also reads selectors and the values of the 105 properties it knows, so the two aren't doing quite the same work. cssparser parses a third faster than Parsec. It builds nothing of its own, so the benchmark gives it the least a caller would build (each prelude and value kept as its tokens), while Parsec keeps every block as a tree with spans and then parses its contents from that. Closing that gap, by parsing a block's contents straight from the tokenizer when you want them at once, is the next thing to try.
+Parsing here is `parse_stylesheet_deep`: the whole sheet, every block's declarations and nested rules, kept with their spans. Parsec tokenizes faster than both on every sheet, 1.2 to 2.8 times Lexbor's speed, and parses faster than Lexbor on every sheet by 1.6 to 2.7 times, though Lexbor's parse also reads selectors and the values of the 105 properties it knows, so the two aren't doing quite the same work. Against cssparser, which builds nothing of its own (the benchmark gives it the least a caller would build, each prelude and value kept as its tokens), it's 1.08 times as fast in this run and 1.16 in the other, ahead on every sheet but one, which came out level.
+
+It used to be the other way round. Parsing this way took `parse_stylesheet` and then `contents` on each block, 148 MB/s, three quarters of cssparser's speed, because every block was built as a tree of component values and then walked a second time. [#88](https://github.com/parsec-html/parsec/issues/88) was that; the one-pass parse closed it.
 
 ## Fuzzing
 
-`crates/parsec-css/fuzz` has a cargo-fuzz target, `parse`, in the nightly fuzz run beside the HTML parser's. It sends any input through the tokenizer and every entry point, parses every block's contents, decodes the bytes, checks every span lies inside the input, and checks that the values serialize to text that parses back to the same values. Locally:
+`crates/parsec-css/fuzz` has a cargo-fuzz target, `parse`, in the nightly fuzz run beside the HTML parser's. It sends any input through the tokenizer and every entry point, checks that `parse_stylesheet_deep` gives exactly what `parse_stylesheet` and `contents` on every block give, errors included, decodes the bytes, checks every span lies inside the input, and checks that the values serialize to text that parses back to the same values. Locally:
 
 ```sh
 cd crates/parsec-css
@@ -193,11 +202,13 @@ Lexbor's [css module](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923a
 | Outside suite run | No | css-parsing-tests, its `<urange>` cases and css-tokenizer-tests, in `cargo test` |
 | Positions on rules and declarations | No | Byte spans on everything, lines and columns on request |
 | Serialization | Yes, `lxb_css_rule_serialize` | Yes, checked to round-trip on every suite input and by the fuzzer |
-| Typed properties | 105 | Not yet ([#29](https://github.com/parsec-html/parsec/issues/29)) |
-| `var()`, media queries, computed values | No | Not yet ([#29](https://github.com/parsec-html/parsec/issues/29), [#30](https://github.com/parsec-html/parsec/issues/30)) |
+| Typed properties | 105 | All 822 in the specs ([CSS values](CSS-values)) |
+| `var()` | No | Yes ([CSS values](CSS-values#custom-properties-and-var)) |
+| Media queries, computed values | No | Not yet ([#30](https://github.com/parsec-html/parsec/issues/30)) |
 
 ## See also
 
 - [Conformance](Conformance), for every suite Parsec runs.
 - [Benchmarks](Benchmarks#css), for the method behind the speed numbers.
+- [CSS values](CSS-values), for typed values on top of this.
 - [Selectors](Selectors), for the selector engine, which has its own parser for now.

@@ -31,7 +31,8 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | Encodings | 40, Shift_JIS wrong for lead bytes 0xE1 to 0xFB in 3.0.1 | 40, through encoding_rs, passing the WPT encoding data | | ✅ |
 | URL | Yes; no WPT count published | Yes, `parsec-url`, a parser of its own: all 4,565 WPT cases pass, and Unicode normalization passes all of NormalizationTest | | ✅ |
 | CSS Syntax parser | Yes; its own tests, no outside suite | Yes, `parsec-html-css`: the current draft with nesting, spans on every rule and declaration, css-parsing-tests in `cargo test` | | ✅ |
-| CSSOM, typed properties | Yes, 105 properties | No | [#29](https://github.com/parsec-html/parsec/issues/29), [#30](https://github.com/parsec-html/parsec/issues/30) | 📋 |
+| Typed property values | Yes, 105 properties | Yes, all 822 in the specs, generated from w3c/webref; `calc()` and the other math functions, CSS Color 4 and 5, shorthands, custom properties and `var()`; WPT's parsing cases in `cargo test`, 93% passing | | ✅ |
+| Cascade, media queries, computed values | Partly: its style module attaches styles; no media queries or computed values | No | [#30](https://github.com/parsec-html/parsec/issues/30) | 📋 |
 | C API | Yes, it's C; structs exposed, packages x86-64 only | Opaque handles and error codes; shared and static libraries, pkg-config and CMake; packages for Linux, macOS and Windows on x86-64 and ARM | | ✅ |
 | Python | Through selectolax, maintained by others | Yes: `bindings/python`, selectolax's API, free-threaded too ([Python](Python)) | Wheels on PyPI with 0.1.0 ([#23](https://github.com/parsec-html/parsec/issues/23)) | ✅ 📋 |
 | WebAssembly | WASM build | No | Built here ([#24](https://github.com/parsec-html/parsec/issues/24)) | 📋 |
@@ -82,6 +83,8 @@ Lexbor's syntax tests are its own, 17 files in its own format, and it publishes 
 
 Parsec today: a selector parser, and `parsec-html-css`, CSS Syntax Level 3 as the current editor's draft has it. Every entry point is there, nesting's block contents included, with An+B, `<urange>`, `@charset` decoding and serialization, and a byte span on every token, rule and declaration, with lines and columns on request. `cargo test` runs css-parsing-tests and Romain Menke's tokenizer tests; 293 of the 305 syntax cases pass, and the 12 that don't are where the suite predates the draft. All 287 tokenizer cases pass, positions included. See [CSS](CSS).
 
+And `parsec_css::values`, which types a value for any of the 822 properties in the specs, against the grammar the spec gives it: Values 4's units and math functions, CSS Color 4 and most of 5, shorthands split into longhands, and custom properties resolved, cycles and all, with `var()` substituted, which Lexbor doesn't have. 13,899 of web-platform-tests' 14,893 static CSS parsing cases pass. See [CSS values](CSS-values).
+
 Planned, in [M7](https://github.com/parsec-html/parsec/milestone/8): every longhand, shorthands, custom properties, `var()` and `calc()` ([#29](https://github.com/parsec-html/parsec/issues/29)); the cascade, media queries against an environment you give, and computed values ([#30](https://github.com/parsec-html/parsec/issues/30)).
 
 ### encoding
@@ -130,7 +133,7 @@ Parsec is Rust with one `unsafe` block, and its nodes are indexes, so a stale ha
 
 ## Speed
 
-Measured in one process against Lexbor 3.0.1's own C, on 13 real pages: Parsec parses 370 MB a second to Lexbor's 242, is ahead on every page by 1.4 to 2.7 times, and holds less memory on each. Parsec is ahead on all eight hostile inputs too ([#68](https://github.com/parsec-html/parsec/issues/68) closed the last two); one, 80,000 unclosed `<div>`s, takes Lexbor 5.2 seconds and Parsec 3 ms. On ten real stylesheets, Parsec's CSS tokenizer runs at 378 MB a second to Lexbor's 217, and its parser at 148 to Lexbor's 115, ahead on every sheet. [Benchmarks](Benchmarks) has the method and every number.
+Measured in one process against Lexbor 3.0.1's own C, on 13 real pages: Parsec parses 370 MB a second to Lexbor's 242, is ahead on every page by 1.4 to 2.7 times, and holds less memory on each. Parsec is ahead on all eight hostile inputs too ([#68](https://github.com/parsec-html/parsec/issues/68) closed the last two); one, 80,000 unclosed `<div>`s, takes Lexbor 5.2 seconds and Parsec 3 ms. On ten real stylesheets, Parsec's CSS tokenizer runs at 389 MB a second to Lexbor's 210, and its parser at 211 to Lexbor's 112, ahead on every sheet. Typing every declaration's value too, all 822 properties to Lexbor's 105, Parsec runs at 120 to Lexbor's 116. [Benchmarks](Benchmarks) has the method and every number.
 
 ## Sources
 

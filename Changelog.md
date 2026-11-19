@@ -2,6 +2,25 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 
 ## Unreleased
 
+### CSS values
+
+[PR #91](https://github.com/parsec-html/parsec/pull/91), for [#29](https://github.com/parsec-html/parsec/issues/29). New in `parsec_css::values`:
+
+- A table of every property in the CSS specs, 822 of them, generated from w3c/webref's `@webref/css` 8.7.9 (pinned in `crates/parsec-css/data/webref`, MIT): grammar, initial value, inheritance, longhands. `property(name)` and `properties()`.
+- `parse_value(property, values)`: a value parsed against the property's grammar by a backtracking matcher for the value definition syntax, typed, and written back as CSSOM writes a specified value. `Specified`, `Component`, `CssWide`.
+- `Unit`, `Math` (every Values 4 math function, simplified and serialized per §10), and `Color` (CSS Color 4, and from Color 5 relative colors, `color-mix()`, `contrast-color()`, `light-dark()` and `device-cmyk()`).
+- `expand(shorthand, values)`, a shorthand split into its longhands.
+- `CustomProperties`, `Resolved`, `substitute` and `substitute_value`: custom properties resolved against each other, cycles made the guaranteed-invalid value, `var()` substituted with fallbacks, and a cap on how far substitution can grow a value.
+- css-parsing-tests' `color_*` files now run (4,803 of 8,061 pass, the rest checked against how CSS Color has changed), and web-platform-tests' CSS parsing tests join `cargo test`: 13,899 of 14,893 pass, with the rest listed. A `css` bench row for typed values against Lexbor. [CSS values](CSS-values) has everything.
+
+### CSS: one pass for a whole stylesheet
+
+[PR #89](https://github.com/parsec-html/parsec/pull/89), for [#88](https://github.com/parsec-html/parsec/issues/88).
+
+- `parse_stylesheet_deep` parses a whole stylesheet with every block's declarations and nested rules, straight from the tokenizer, in one pass: 211 MB/s on the benchmark's ten sheets, where `parse_stylesheet` then `contents` on every block managed 148, and Servo's cssparser 196. [CSS](CSS#speed) has the numbers.
+- The rule types (`Stylesheet`, `Rule`, `AtRule`, `QualifiedRule`, `Item`) take what their block is kept as as a type parameter, `SimpleBlock` by default, so code written for #87 compiles as it was. The new `Block` is a block with its contents parsed.
+- Fixed: a declaration with an empty value, `a{foo:}`, parsed with `contents` reported a spurious `InvalidRule` for the colon it left behind.
+
 ### CSS Syntax
 
 [PR #87](https://github.com/parsec-html/parsec/pull/87), for [#28](https://github.com/parsec-html/parsec/issues/28). A new package, `parsec-html-css` (crate `parsec_css`):
