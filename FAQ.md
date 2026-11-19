@@ -115,7 +115,7 @@ Yes, for nodes, attributes and parse errors. Parse with `Options { spans: true, 
 
 ## Can I stream a page in as it downloads?
 
-Yes: `Parser::feed` takes the page in pieces and builds exactly the tree the whole page would ([Parsing](Parsing#chunked-input)).
+Yes. For text, `parsec::Parser::new(options)`, then `feed(&str)` as each piece arrives and `finish()`. For bytes straight off the network, `parsec_encoding::ByteParser` does the same and finds the encoding too: it waits only until it knows it (a byte order mark, your HTTP `charset`, a whole `<meta>`, or 1,024 bytes), then decodes and parses each piece as it comes. Either way you get the tree the whole page would give, however it was cut. See [Encoding](Encoding#byteparser-bytes-as-they-arrive).
 
 ## Is there XPath?
 

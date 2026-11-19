@@ -72,7 +72,7 @@ wpt computed values: 11356 passed, 755 failed, 355 skipped
 wpt cascade: 1343 passed, 131 failed, 199 skipped
 ```
 
-The encoding suites, what each case checks and why one html5lib case is skipped are on [Encoding](Encoding#conformance). The last line isn't a WPT count: it's an encoder round trip over the same pages, since WPT's own encoder tests need a browser.
+The encoding suites, what each case checks and why one html5lib case is skipped are on [Encoding](Encoding#conformance). The last line isn't a WPT count: it's an encoder round trip over the same pages, since WPT's own encoder tests need a browser. The streaming parser's tests, which cut the same inputs into pieces and compare with the whole, are on [Encoding](Encoding#conformance) too: 418,818 cuts, 0 differ.
 
 The CSS suite's 12 failures are all cases where the current CSS Syntax draft parses differently from the older one css-parsing-tests was written for: nine expect a unicode-range token outside a `unicode-range` descriptor, one has U+0080 as an ident code point, and two are `parse a declaration` before nesting made it stop at `;`. They're listed in the runner with their reasons. [CSS](CSS#conformance) has the details.
 

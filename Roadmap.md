@@ -92,7 +92,7 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 
 [Milestone](https://github.com/parsec-html/parsec/milestone/6). The WHATWG Encoding Standard's 40 encodings, decoding and encoding, streaming into the parser, with the WPT encoding cases in CI.
 
-- ✅ [#25](https://github.com/parsec-html/parsec/issues/25) The WHATWG Encoding Standard: merged in [#79](https://github.com/parsec-html/parsec/pull/79). Decoding streams works through encoding_rs's `Decoder`; feeding the parser chunk by chunk comes with [#6](https://github.com/parsec-html/parsec/issues/6)
+- ✅ [#25](https://github.com/parsec-html/parsec/issues/25) The WHATWG Encoding Standard: merged in [#79](https://github.com/parsec-html/parsec/pull/79), and bytes streamed into the chunked parser with `ByteParser` in [#115](https://github.com/parsec-html/parsec/pull/115) ([Encoding](Encoding#byteparser-bytes-as-they-arrive))
 
 ## M6. URL
 

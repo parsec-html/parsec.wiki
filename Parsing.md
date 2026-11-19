@@ -318,7 +318,7 @@ assert_eq!(parsed.encoding.name(), "windows-1251");
 assert_eq!(parsed.document.text(parsed.document.root()), "Привет");
 ```
 
-The order is the HTML Standard's: a byte order mark, then the `charset` from HTTP if you pass it in `Options::transport`, then the `<meta>` prescan of the first 1,024 bytes, then the fallback, windows-1252 unless you pick another. If the parser meets a `<meta>` naming a different encoding than a guess, the page is decoded and parsed once more in that encoding. You get the document, the encoding and its confidence. [Encoding](Encoding) has the details, the options and the conformance counts.
+The order is the HTML Standard's: a byte order mark, then the `charset` from HTTP if you pass it in `Options::transport`, then the `<meta>` prescan of the first 1,024 bytes, then the fallback, windows-1252 unless you pick another. If the parser meets a `<meta>` naming a different encoding than a guess, the page is decoded and parsed once more in that encoding. You get the document, the encoding and its confidence. For bytes that arrive in pieces, `parsec_encoding::ByteParser` does the same a piece at a time, with the same result ([Encoding](Encoding#byteparser-bytes-as-they-arrive)). [Encoding](Encoding) has the details, the options and the conformance counts.
 
 ## Chunked input
 

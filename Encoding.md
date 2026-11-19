@@ -1,6 +1,6 @@
 Pages arrive as bytes, and the bytes don't say what they are. `parsec-html-encoding` works it out the way a browser does, decodes the page and parses it. The decoding itself is [encoding_rs](https://github.com/hsivonen/encoding_rs), the implementation of the WHATWG Encoding Standard that Firefox ships, so you get the same text Firefox would show.
 
-On this page: [Add it](#add-it) · [`parse_bytes`](#parse_bytes) · [`Options`](#options) · [`Parsed` and `Confidence`](#parsed-and-confidence) · [How the encoding is chosen](#how-the-encoding-is-chosen) · [When a `<meta>` turns up late](#when-a-meta-turns-up-late) · [`sniff`](#sniff) · [`prescan`](#prescan) · [`locale_default`](#locale_default) · [Decoding and encoding text yourself](#decoding-and-encoding-text-yourself) · [Streams](#streams) · [Conformance](#conformance) · [Speed](#speed) · [Next to Lexbor](#next-to-lexbor)
+On this page: [Add it](#add-it) · [`parse_bytes`](#parse_bytes) · [`Options`](#options) · [`Parsed` and `Confidence`](#parsed-and-confidence) · [How the encoding is chosen](#how-the-encoding-is-chosen) · [When a `<meta>` turns up late](#when-a-meta-turns-up-late) · [`sniff`](#sniff) · [`prescan`](#prescan) · [`locale_default`](#locale_default) · [Decoding and encoding text yourself](#decoding-and-encoding-text-yourself) · [`ByteParser`: bytes as they arrive](#byteparser-bytes-as-they-arrive) · [Conformance](#conformance) · [Speed](#speed) · [Next to Lexbor](#next-to-lexbor)
 
 ## Add it
 
@@ -192,9 +192,45 @@ assert_eq!((&*bytes, unmappable), (&b"\xc4\xe3\xba\xc3"[..], false));
 
 encoding_rs's own [documentation](https://docs.rs/encoding_rs) covers the rest of its API.
 
-## Streams
+## `ByteParser`: bytes as they arrive
 
-encoding_rs decodes a stream in pieces: `Encoding::new_decoder()` gives a `Decoder`, and `decode_to_string(chunk, &mut out, last)` takes one chunk at a time, keeping a character split across chunks. `parse_bytes` itself needs the whole page, because Parsec's parser takes whole input. Feeding a decoder's output into the parser as it arrives comes with chunked input ([#6](https://github.com/parsec-html/parsec/issues/6)).
+```text
+pub struct ByteParser { /* private */ }
+
+impl ByteParser {
+    pub fn new(options: Options) -> ByteParser;
+    pub fn feed(&mut self, chunk: &[u8]);
+    pub fn finish(self) -> Result<Parsed, ParseError>;
+}
+```
+
+A page off the network comes in pieces, and you'd rather not wait for the last one before you start. `ByteParser` takes the pieces as they come, any size, cut anywhere, even in the middle of a character or a byte order mark. What `finish` hands back is exactly what `parse_bytes` gives for all the pieces joined: the same tree, the same encoding, the same confidence.
+
+```rust
+use parsec_encoding::{ByteParser, Confidence, Options};
+
+let mut parser = ByteParser::new(Options::default());
+// Shift_JIS for 日本, cut inside the first character.
+for piece in [&b"<meta charset=sjis><p>\x93"[..], b"\xfa\x96\x7b"] {
+    parser.feed(piece);
+}
+let parsed = parser.finish().unwrap();
+assert_eq!(parsed.encoding.name(), "Shift_JIS");
+assert_eq!(parsed.confidence, Confidence::Certain);
+assert_eq!(parsed.document.text(parsed.document.root()), "日本");
+```
+
+Here's what happens to the bytes:
+
+- **Until the encoding is known, they wait.** The HTML Standard lets a browser hold back up to 1,024 bytes for the prescan, and `ByteParser` holds back only as long as it must. A byte order mark decides the moment its last byte comes, so `EF` then `BB` then `BF` in three pieces still counts. With no BOM, `Options::transport` decides as soon as a BOM is ruled out, usually on the first byte. Otherwise the prescan decides once it has read a whole `<meta>` naming an encoding, or at 1,024 bytes, or at the end of the input, whichever comes first. A `<meta charset=iso-8859-1` cut before the `5>` doesn't fool it.
+- **Then each piece is decoded and parsed as it arrives.** encoding_rs's `Decoder` turns it into text, keeping a character cut between pieces for the next one, and the text goes straight into [`parsec::Parser`](Parsing), the chunked parser.
+- **A late `<meta>` still changes the encoding.** If the encoding was a guess and the parser meets a `<meta>` naming another, `finish` decodes and parses once more, exactly as [`parse_bytes` does](#when-a-meta-turns-up-late).
+
+That last rule has a price. While the encoding is a guess, `ByteParser` keeps every byte it's fed, in case it needs them again, so the page sits in memory once more as bytes beside the document, which holds the decoded text anyway. When a BOM or the transport encoding decides, nothing is kept beyond the decoder's few bytes of state. So if you have the HTTP `charset`, pass it.
+
+A time budget in `Options::html` counts only the time spent inside `feed` and `finish`, both parses together, not the time you spend waiting on the network.
+
+If you want to decode a stream yourself without parsing it, encoding_rs's `Decoder` is there too: `Encoding::new_decoder()`, then `decode_to_string(chunk, &mut out, last)` a piece at a time.
 
 ## Conformance
 
@@ -221,6 +257,15 @@ The WPT files are pinned in `crates/parsec-encoding/tests/wpt` with their commit
 - The round trip isn't a WPT count: WPT tests encoders by writing characters into URLs and forms, which needs a browser. Instead each character on those pages must encode back to its bytes, leaving out what the standard's encoders never write (EUC-JP's JIS X 0212 and the Big5 extra page).
 
 What isn't run needs a browser: XMLHttpRequest, form submission, `TextDecoder`'s API and streams.
+
+`ByteParser` has its own tests in `crates/parsec-encoding/tests/streaming.rs`, which compare it with `parse_bytes` on the same bytes: the serialized tree, the encoding and the confidence.
+
+| Input | Cuts | Differ |
+|---|---|---|
+| Every html5lib `encoding/` input, the scripted ones too, as written and behind UTF-8, UTF-16LE and UTF-16BE byte order marks: cut in two at every byte, and 100 random cuttings each into pieces of 1 to 300 bytes. The ones without a BOM run again with a transport encoding. | 369,396 | 0 |
+| The six WPT legacy multi-byte pages: each one's first 8 KB as a page of its own cut at every byte, then the whole page cut at 40 evenly spaced places, in 4 KB pieces, and in random pieces of up to 1 KB, 4 KB and 64 KB | 49,422 | 0 |
+
+The WPT pages are sampled because cutting each whole page at every byte would be 3.3 million parses of up to 850 KB, hours in a debug build. The first 8 KB of each holds the `<meta>` and thousands of two- and three-byte characters, so every cut through the sniffing and through a multi-byte character is in there. The random cuttings use a fixed seed, so a failure can be run again.
 
 ## Speed
 
@@ -249,6 +294,23 @@ How to read it:
 - Lexbor's decoders write 32-bit code points. A parser needs UTF-8, so "Lexbor to UTF-8" adds Lexbor's own UTF-8 encoder. "Lexbor to code points" is the decoders alone, for reference. On dense GBK the decoder alone is faster than Parsec, 704 MB/s to 501.
 - For UTF-8 input, Parsec only validates the bytes and parses them where they are, and Lexbor still writes every code point. That's a real difference in what you get, but it isn't the same work.
 - Each Lexbor decode gets one output buffer big enough for the whole input. That's its fastest case, and it also avoids the single-byte decoder bug below, which drops bytes when output comes in batches.
+
+### Streaming
+
+The same run then parses those transcoded pages into documents, `parse_bytes` on the whole page against `ByteParser` fed 4 KB at a time, in MB of input a second. "Encoding given" passes the page's encoding as `Options::transport`, as an HTTP header would. "Sniffed" passes nothing. These are from the same machine on 19 November 2026, two runs at load averages of 2.2 and 2.5, which agree within 5%; the table shows the first.
+
+| Input | Size | Given, whole | Given, 4 KB pieces | Sniffed, whole | Sniffed, 4 KB pieces |
+|---|---|---|---|---|---|
+| UTF-8, wikipedia-population | 1.39 MB | 600 | 549 | 595 | 531 |
+| UTF-8, nytimes | 1.57 MB | 1,573 | 1,441 | 1,605 | 1,336 |
+| Shift_JIS, wikipedia-population | 1.40 MB | 533 | 503 | 546 | 490 |
+| Shift_JIS, nytimes | 1.57 MB | 1,387 | 1,302 | 1,503 | 1,296 |
+| windows-1251, wikipedia-population | 1.40 MB | 552 | 503 | 558 | 495 |
+| windows-1251, nytimes | 1.57 MB | 1,381 | 1,311 | 1,535 | 1,284 |
+| GBK, wikipedia-population | 1.40 MB | 552 | 520 | 562 | 486 |
+| GBK, nytimes | 1.57 MB | 1,402 | 1,303 | 1,493 | 1,281 |
+
+With the encoding given, 4 KB pieces run at 91 to 95% of the whole-page speed over both runs. Most of the gap is copying: `parse_bytes` parses a UTF-8 page where it lies, and the decoder writes each piece out before the parser reads it. Sniffed, `ByteParser` also keeps every byte for a possible second parse, which brings it to 83 to 91%. One caveat on the sniffed columns: both pages say `<meta charset="utf-8">`, which the transcoding didn't change, so the sniffed non-UTF-8 rows are decoded as UTF-8 and full of U+FFFD. That's the same work in both columns, so the comparison between them still holds.
 
 ## Next to Lexbor
 

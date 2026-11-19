@@ -20,6 +20,7 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | Released, packaged | Yes: 3.0.0, in vcpkg, Homebrew, Debian and others | No; from git | 0.1.0 on crates.io, PyPI and npm ([#32](https://github.com/parsec-html/parsec/issues/32)) | 📋 |
 | HTML parsing, fragments | Yes | Yes | | ✅ |
 | Bytes in, encoding sniffed | Yes | Yes, `parse_bytes`, with the late-`<meta>` reparse | | ✅ |
+| Bytes streamed, encoding sniffed as they arrive | No: `lxb_engine_parse` takes the whole page | Yes, `ByteParser`, the same result as `parse_bytes` for any split ([Encoding](Encoding#byteparser-bytes-as-they-arrive)) | | ✅ |
 | Chunked input | Yes | Yes, the same tree from any split ([Parsing](Parsing#chunked-input)) | | ✅ |
 | Parse errors | With spec ids, as pointers | With the spec's names, byte offset, line and column ([Parsing](Parsing#parse-errors)) | | ✅ |
 | Source positions on nodes | No | Yes, every node and attribute, with line and column ([Parsing](Parsing#source-positions)) | | ✅ |
@@ -93,7 +94,7 @@ Lexbor's [encoding module](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22
 
 Run over the web-platform-tests Shift_JIS page, Lexbor up to 3.0.1 decodes 5,240 of 7,393 characters as the standard does: it refuses lead bytes 0xE1 to 0xFB. Its single-byte decoders also drop a byte that lands on a full output buffer. Both are fixed on its master ([lexbor#424](https://github.com/lexbor/lexbor/pull/424), [lexbor#425](https://github.com/lexbor/lexbor/pull/425)), not yet released.
 
-Parsec today: `parsec-html-encoding`, built on encoding_rs, Firefox's implementation. `parse_bytes` sniffs as the HTML Standard says (BOM, transport, prescan, fallback) and reparses once when a later `<meta>` disagrees with a guess; every encoding decodes and encodes, passing the WPT encoding data and the html5lib `encoding/` cases. See [Encoding](Encoding).
+Parsec today: `parsec-html-encoding`, built on encoding_rs, Firefox's implementation. `parse_bytes` sniffs as the HTML Standard says (BOM, transport, prescan, fallback) and reparses once when a later `<meta>` disagrees with a guess; every encoding decodes and encodes, passing the WPT encoding data and the html5lib `encoding/` cases. `ByteParser` does the same for bytes as they arrive, sniffing from the first bytes and decoding each piece into the chunked parser. Lexbor's `lxb_engine_parse` sniffs and decodes too, but takes the whole page. See [Encoding](Encoding).
 
 ### url, punycode, unicode
 

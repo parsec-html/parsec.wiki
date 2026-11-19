@@ -2,6 +2,15 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 
 ## Unreleased
 
+### Encoding: bytes streamed into the parser
+
+[PR #115](https://github.com/parsec-html/parsec/pull/115), closing [#25](https://github.com/parsec-html/parsec/issues/25). In `parsec-html-encoding`:
+
+- `ByteParser::new(options)`, then `feed(&[u8])` as the bytes arrive and `finish()`, which gives the `Parsed` that `parse_bytes` gives for the same bytes, however they were cut.
+- It holds bytes back only until the encoding is known: a byte order mark (cut over pieces or not), the transport encoding, a whole `<meta>` from the prescan, or 1,024 bytes. Each piece is then decoded with encoding_rs's `Decoder` and fed to `parsec::Parser`.
+- While the encoding is a guess it keeps every byte for the late-`<meta>` reparse, so pass the transport encoding when you have one.
+- Tests: 418,818 cuts of the html5lib encoding inputs and the WPT multi-byte pages, 0 differ from `parse_bytes`.
+
 ### CSS: pseudo-elements' computed values
 
 [PR #112](https://github.com/parsec-html/parsec/pull/112), closing [#111](https://github.com/parsec-html/parsec/issues/111). In `parsec-html-css`:
