@@ -1,6 +1,6 @@
 `parsec_css::values` is the CSS module's second part: what a declaration's value means. It knows every property in the CSS specs, 822 of them, and parses a value the way `element.style[property] = value` does in a browser: against the property's grammar, with its colors, lengths and math functions typed, and written back the way CSSOM writes it. Custom properties resolve against each other and `var()` substitutes into anything. It sits on top of the syntax parser on [CSS](CSS), in the same crate, with no new dependencies.
 
-What it doesn't do yet is cascade. Which declaration wins, media queries, and computed values with inheritance are [#30](https://github.com/parsec-html/parsec/issues/30); the pieces here are shaped for it, and where something needs it (`inherit` on a custom property, say) the page says so.
+Which declaration wins, media queries, and computed values with inheritance are on [Cascade](Cascade), built on this.
 
 On this page: [Using it](#using-it) · [The property table](#the-property-table) · [Parsing a value](#parsing-a-value) · [Numbers, units and math](#numbers-units-and-math) · [Colors](#colors) · [Shorthands](#shorthands) · [Custom properties and var()](#custom-properties-and-var) · [Conformance](#conformance) · [What fails, and why](#what-fails-and-why) · [Speed](#speed) · [Fuzzing](#fuzzing) · [Next to Lexbor](#next-to-lexbor)
 
@@ -72,7 +72,7 @@ When it writes a value back:
 - a box shorthand leaves out what repeats: `margin: 1px 2px 1px 2px` is `1px 2px`, and a pair like `place-items: center center` is `center`;
 - `normal` in a `||` group is left out, as the shortest serialization has it: `font: normal bold 12px/normal serif` is `bold 12px serif`;
 - gradients leave out their default interpolation (`in srgb` with legacy colors, `in oklab` otherwise) and `shorter hue`, write `xyz` as `xyz-d65`, and drop `ellipse` before two sizes; `color-mix()` and `palette-mix()` fill in or leave out their percentages as CSS Color 5 says;
-- a few properties have shortest forms of their own, written in: `display` (`inline flex` is `inline-flex`, `block flow list-item` is `list-item`), `white-space` (`preserve nowrap` is `pre`), and `flex` (`1` is `1 1 0%`), and `first baseline` is `baseline`.
+- a few properties have shortest forms of their own, written in: `display` (`inline flex` is `inline-flex`, `block flow list-item` is `list-item`), `white-space` (`preserve nowrap` is `pre`), and `flex` (`1` is `1 1 0%`, and `expand` gives its longhands `1`, `1` and `0%` where they're left out, as `white-space`'s legacy keywords give theirs), and `first baseline` is `baseline`.
 
 A keyword the grammar has elsewhere is taken as that keyword, not as a `<custom-ident>`, where the value can be read that way (Values 4 §4.2): `grid-column: span 2` is `span` and 2, not a line named `span`, and `font-family: Monospace` is the generic family `monospace`.
 
@@ -129,13 +129,13 @@ From CSS Color 5, too: relative colors (`rgb(from <color> r g calc(b / 2))`, in 
 | `color-mix(in oklab, 25% red, blue)` | `color-mix(red 25%, blue 75%)` |
 | `color-mix(in hsl shorter hue, red 50%, blue)` | `color-mix(in hsl, red, blue)` |
 
-`computed()` gives a named color as `rgb()`, as a computed value has it. Converting between spaces, and working out relative colors and mixes, is computed-value work for [#30](https://github.com/parsec-html/parsec/issues/30).
+`computed()` gives a named color as `rgb()`, as a computed value has it. Converting between spaces, and working out relative colors and mixes, is done as a computed value: `Color::absolute()` gives any colour's channels, relative colours and mixes worked out, and [Cascade](Cascade) has the rest.
 
 ## Shorthands
 
 `expand(shorthand, &values)` parses a shorthand's value and returns a value for each of its longhands, in the spec's order. A longhand the value leaves out gets its initial value; a CSS-wide keyword, or a value with `var()` in it, goes to every longhand. For a longhand, it returns that longhand alone.
 
-The split comes from the grammar. Where a shorthand's grammar refers to its longhands (`<'margin-top'>{1,4}`, `<'row-gap'> <'column-gap'>?`, `[ <'font-style'> || … ] <'font-size'> …`), each part goes to the longhand it matched, with the box rules for one to four sides and "the second, left out, is the first" for pairs like `gap`. Where it doesn't (`border: <line-width> || <line-style> || <color>`), each part goes to every longhand that takes it, so `border: 1px solid red` sets all four widths, styles and colors. Where the grammar is positions rather than longhands, those rules apply too: one to four values over the sides (`border-color: red blue`), and two separated by `/` (`grid-column: 1 / 3`, where a second left out is the first if that's a name). Where none of that works, `expand` says the value is invalid rather than guess; 93 of WPT's 394 shorthand cases end there today, most of them the `repeat()` lists of CSS Gaps' `column-rule`.
+The split comes from the grammar. Where a shorthand's grammar refers to its longhands (`<'margin-top'>{1,4}`, `<'row-gap'> <'column-gap'>?`, `[ <'font-style'> || … ] <'font-size'> …`), each part goes to the longhand it matched, with the box rules for one to four sides and "the second, left out, is the first" for pairs like `gap`. Where it doesn't (`border: <line-width> || <line-style> || <color>`), each part goes to every longhand that takes it, so `border: 1px solid red` sets all four widths, styles and colors. Where the grammar is positions rather than longhands, those rules apply too: one to four values over the sides (`border-color: red blue`), and two separated by `/` (`grid-column: 1 / 3`, where a second left out is the first if that's a name). Where none of that works, `expand` says the value is invalid rather than guess; 92 of WPT's 394 shorthand cases end there today, most of them the `repeat()` lists of CSS Gaps' `column-rule`.
 
 ## Custom properties and var()
 
@@ -171,7 +171,7 @@ Two suites run in `cargo test` for values, both pinned with their commit and lic
 | Suite | Data | Passed | Failed |
 |---|---|---:|---:|
 | css-parsing-tests' `color_*` files | `tests/css-parsing-tests`, at [`203ce36`](https://github.com/CourtBouillon/css-parsing-tests/tree/203ce36bffd617db7f118c551e32794561fb273d) | 4,803 | 3,258, each checked against a change to CSS Color |
-| web-platform-tests' CSS parsing tests | `tests/wpt-values`, at [`1a2a0c5`](https://github.com/web-platform-tests/wpt/tree/1a2a0c5b99c748d173acff45965fa74921e091d7) | 13,899 | 994, listed |
+| web-platform-tests' CSS parsing tests | `tests/wpt-values`, at [`1a2a0c5`](https://github.com/web-platform-tests/wpt/tree/1a2a0c5b99c748d173acff45965fa74921e091d7) | 13,907 | 986, listed |
 
 ```text
 css-parsing-tests: 5096 passed, 3270 failed, 0 skipped
@@ -179,9 +179,9 @@ css-parsing-tests: 5096 passed, 3270 failed, 0 skipped
   4 color cases fail because light-dark() is a pair of colors in the suite, and a color here
   2760 color cases fail because the draft now clamps lightness and chroma when parsing them
   488 color cases fail because the draft now writes a legacy color with `none` in its own function
-wpt css parsing: 13899 passed, 994 failed, 129 skipped
+wpt css parsing: 13907 passed, 986 failed, 129 skipped
   invalid: 4920 passed, 150 failed
-  shorthand: 219 passed, 175 failed
+  shorthand: 227 passed, 167 failed
   valid: 8760 passed, 669 failed
 ```
 
@@ -203,15 +203,15 @@ cargo test -p parsec-html-css -- --nocapture
 
 ## What fails, and why
 
-The 994 WPT failures, by kind:
+The 986 WPT failures, by kind:
 
 | Cases | What | Why |
 |---:|---|---|
 | 508 | Valid values that parse, but are written differently | A property's own canonical form that isn't done: `mask` and `grid-template` leaving out defaults, `scale: 100% 100%` as `1`, `rotate: 0 0 1 400grad` as `400grad`, `transform: scale(50%)` as `scale(0.5)`, `skew(0)` as `skew(0deg)`; and 48 colors, mostly `color-layers()` and a relative color whose origin is a mix. Each is a rule of that property's, not of the grammar |
 | 161 | Valid values rejected | The data's grammar is behind the spec: `animation-range`'s `cover 0%`, `line-clamp`, `font-synthesis`'s `oblique-only`, `text-spacing`; or a type the data defines only in prose |
 | 150 | Invalid values accepted | Rules the specs write in prose, not in the grammar: `will-change` refusing its own name and `auto` in a list, `content`'s counters refusing `none`, `color-scheme`'s `only` and `normal` alone, `font-language-override`'s four letters, grid lines refusing `span` as a name |
-| 93 | Shorthands not split | The grammar doesn't show which part goes to which longhand (CSS Gaps' `repeat()` lists in `column-rule`, `border-radius`'s slashes, `background` layers), and `expand` won't guess |
-| 82 | Shorthands split with a longhand that differs | A property's own rule for a left-out value: CSS Gaps' `rule-inset` and the like, `flex`, `border-image` |
+| 92 | Shorthands not split | The grammar doesn't show which part goes to which longhand (CSS Gaps' `repeat()` lists in `column-rule`, `border-radius`'s slashes, `background` layers), and `expand` won't guess |
+| 75 | Shorthands split with a longhand that differs | A property's own rule for a left-out value: CSS Gaps' `rule-inset` and the like, `border-image` |
 
 Nothing in that list is a crash, a hang or a case the runner skips; every one is a case it ran and got a different answer for.
 
@@ -247,7 +247,7 @@ cargo +nightly fuzz run parse -- -max_len=4096
 | CSS Color 4 and 5 | Color 4's functions, `rgb()` to `color()` | All of Color 4, with `none` and math in any channel; from Color 5, relative colors, `color-mix()`, `contrast-color()`, `light-dark()`, `device-cmyk()` |
 | Shorthands into longhands | For the ones it knows | From the grammar, where it shows how |
 | Outside suite | No | css-parsing-tests' colors and WPT's parsing tests, counts published |
-| Cascade, media queries, computed values | No | Not yet ([#30](https://github.com/parsec-html/parsec/issues/30)) |
+| Cascade, media queries, computed values | No | Yes ([Cascade](Cascade)) |
 
 ## See also
 

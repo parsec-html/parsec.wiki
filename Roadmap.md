@@ -110,7 +110,7 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 - ✅ [#28](https://github.com/parsec-html/parsec/issues/28) A CSS Syntax parser that passes css-parsing-tests: merged in [#87](https://github.com/parsec-html/parsec/pull/87), described on [CSS](CSS)
 - ✅ [#88](https://github.com/parsec-html/parsec/issues/88) Parse a whole stylesheet at least as fast as Servo's cssparser: merged in [#89](https://github.com/parsec-html/parsec/pull/89), 211 MB/s to its 196
 - ✅ [#29](https://github.com/parsec-html/parsec/issues/29) Custom properties, `var()`, `calc()` and every longhand: merged in [#91](https://github.com/parsec-html/parsec/pull/91), described on [CSS values](CSS-values)
-- [#30](https://github.com/parsec-html/parsec/issues/30) Media queries and computed values
+- ✅ [#30](https://github.com/parsec-html/parsec/issues/30) Media queries and computed values: merged in [#94](https://github.com/parsec-html/parsec/pull/94), described on [Cascade](Cascade)
 
 ## M8. XPath
 

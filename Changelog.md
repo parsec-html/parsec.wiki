@@ -2,6 +2,17 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 
 ## Unreleased
 
+### CSS: the cascade, media queries and computed values
+
+[PR #94](https://github.com/parsec-html/parsec/pull/94), for [#30](https://github.com/parsec-html/parsec/issues/30). New in `parsec-html-css`:
+
+- `parsec_css::media`: media queries parsed, written back and evaluated against an `Environment` you give, with three-valued logic.
+- `parsec_css::supports`: `@supports` and `CSS.supports()`.
+- `parsec_css::cascade`: `Styler` styles a Parsec document with user agent, user and author sheets (the HTML Standard's user agent stylesheet included), layers, nesting, specificity, `!important` and `style=""`, and `Styled::get` gives any element's computed value as `getComputedStyle()` writes it, with inheritance, `revert`, `revert-layer`, `all` and `var()`.
+- `values::Color::absolute()` and colour conversion between every CSS Color 4 space, with CSS Color 5's relative colours and `color-mix()` worked out.
+- WPT in `cargo test`: media queries 1,370 of 1,370, computed values 10,974 of 12,041, cascade 104 of 123, and CSS parsing up to 13,907 of 14,893. [Cascade](Cascade) has the details.
+- `parsec-html-css` now depends on `parsec-html`, for the document and its selectors.
+
 ### CSS values
 
 [PR #91](https://github.com/parsec-html/parsec/pull/91), for [#29](https://github.com/parsec-html/parsec/issues/29). New in `parsec_css::values`:

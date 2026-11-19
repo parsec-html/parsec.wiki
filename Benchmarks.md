@@ -268,6 +268,10 @@ CSS with typed values, MB/s (median of 30)
 
 </details>
 
+### The cascade
+
+The same run then styles each of the 13 real pages: parsed, then every element's computed values from the HTML user agent stylesheet and the page's own `<style>` elements (`<link>`ed sheets aren't fetched), median of five. Lexbor has no computed values to compare with. All 13 take 2,766 ms, the HTML spec's 337,200 elements 1,972 of them; reddit's 284 KB of `<style>` costs 196 ms for 1,280 elements. [Cascade](Cascade#speed) has the table.
+
 To run only this table: `cargo run --release --manifest-path bench/Cargo.toml -- css`. It needs the real pages and the stylesheets from `bench/fetch-pages.sh`.
 
 ## Running it

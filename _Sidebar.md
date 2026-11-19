@@ -26,6 +26,7 @@
 - [URL](URL)
 - [CSS](CSS)
 - [CSS values](CSS-values)
+- [Cascade](Cascade)
 - [C API](C-API)
 - [Limits and hostile input](Limits-and-hostile-input)
 - [Python](Python)
