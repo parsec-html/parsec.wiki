@@ -1,4 +1,4 @@
-Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer and encoding tests, the tree-construction tests now kept in web-platform-tests, the web-platform-tests encoding data and URL tests, and css-parsing-tests and the CSS tokenizer tests. All of them run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
+Parsec is tested against the public suites that browsers and other parsers use: html5lib's tokenizer and encoding tests, the tree-construction tests now kept in web-platform-tests, the web-platform-tests encoding data and URL tests, Unicode's normalization tests, and css-parsing-tests and the CSS tokenizer tests. All of them run in `cargo test`, and CI runs `cargo test --workspace` on Linux, macOS and Windows for every pull request.
 
 On this page: [The results](#the-results) · [Counts from CI](#counts-from-ci) · [Running them](#running-them) · [Other tests](#other-tests) · [Coverage](#coverage) · [What isn't run yet](#what-isnt-run-yet) · [Next to Lexbor](#next-to-lexbor)
 
@@ -16,12 +16,13 @@ Every number on this page is what the test runners print, on `main`. CI writes t
 | WPT ISO-2022-JP decoder | the same | 38 | 0 | 0 |
 | WPT GB18030 and GBK decoders | the same | 357 | 0 | 0 |
 | WPT legacy multi-byte pages | the same | 62,352 | 0 | 0 |
-| WPT URL parsing | `crates/parsec-url/tests/wpt/urltestdata.json`, web-platform-tests at commit [`6dac967`](https://github.com/web-platform-tests/wpt/tree/6dac9676f582f047bf6056e84c053ceebb2c212a/url/resources) | 839 | 65 | 0 |
-| WPT URL origins | the same file's `origin` fields | 410 | 11 | 0 |
-| WPT URL setters | `setters_tests.json`, same commit | 263 | 21 | 0 |
-| WPT ToASCII | `toascii.json`, same commit | 240 | 21 | 522 |
-| WPT IDNA | `IdnaTestV2.json`, same commit | 1,918 | 757 | 1 |
+| WPT URL parsing | `crates/parsec-url/tests/wpt/urltestdata.json`, web-platform-tests at commit [`6dac967`](https://github.com/web-platform-tests/wpt/tree/6dac9676f582f047bf6056e84c053ceebb2c212a/url/resources) | 904 | 0 | 0 |
+| WPT URL origins | the same file's `origin` fields | 421 | 0 | 0 |
+| WPT URL setters | `setters_tests.json`, same commit | 284 | 0 | 0 |
+| WPT ToASCII | `toascii.json`, same commit | 261 | 0 | 522 |
+| WPT IDNA | `IdnaTestV2.json`, same commit | 2,675 | 0 | 1 |
 | WPT IDNA, removed cases | `IdnaTestV2-removed.json`, same commit | 20 | 0 | 0 |
+| Unicode normalization | `crates/parsec-url/tests/unicode/NormalizationTest.txt`, Unicode 18.0.0 | 20,172 | 0 | 0 |
 | css-parsing-tests | `crates/parsec-css/tests/css-parsing-tests`, CourtBouillon/css-parsing-tests at commit [`203ce36`](https://github.com/CourtBouillon/css-parsing-tests/tree/203ce36bffd617db7f118c551e32794561fb273d) | 293 | 12 | 8,061 |
 | css-parsing-tests `<urange>` | `crates/parsec-css/tests/urange`, from rust-cssparser at commit [`4765111`](https://github.com/servo/rust-cssparser/tree/4765111c002e247c9c9e2cccefd239ddd5c46b38/src/css-parsing-tests) | 12 | 0 | 0 |
 | CSS tokenizer tests | `crates/parsec-css/tests/css-tokenizer-tests`, romainmenke/css-tokenizer-tests at commit [`0db1d12`](https://github.com/romainmenke/css-tokenizer-tests/tree/0db1d128d02f0e3e38c9271f377eb8d70f280813) | 287 | 0 | 0 |
@@ -38,12 +39,13 @@ wpt-encoding-iso-2022-jp: 38 passed, 0 failed
 wpt-encoding-gb18030: 357 passed, 0 failed
 wpt-encoding-legacy-multi-byte: 62352 passed, 0 failed
 encoding-legacy-multi-byte-encoder: 53813 passed, 0 failed
-urltestdata.json: 839 passed, 65 failed, 0 skipped
-urltestdata.json origin: 410 passed, 11 failed, 0 skipped
-setters_tests.json: 263 passed, 21 failed, 0 skipped
-toascii.json: 240 passed, 21 failed, 522 skipped (the <a> and <area> halves test HTML elements, not URL parsing)
-IdnaTestV2.json: 1918 passed, 757 failed, 1 skipped (an empty input can't go through new URL())
+urltestdata.json: 904 passed, 0 failed, 0 skipped
+urltestdata.json origin: 421 passed, 0 failed, 0 skipped
+setters_tests.json: 284 passed, 0 failed, 0 skipped
+toascii.json: 261 passed, 0 failed, 522 skipped (the <a> and <area> halves test HTML elements, not URL parsing)
+IdnaTestV2.json: 2675 passed, 0 failed, 1 skipped (an empty input can't go through new URL())
 IdnaTestV2-removed.json: 20 passed, 0 failed, 0 skipped
+NormalizationTest.txt: 20172 passed, 0 failed, 0 skipped
 css-parsing-tests: 293 passed, 12 failed, 8061 skipped (CSS Color)
 urange: 12 passed, 0 failed
 css-tokenizer-tests: 287 passed, 0 failed
@@ -53,7 +55,7 @@ The encoding suites, what each case checks and why one html5lib case is skipped 
 
 The CSS suite's 12 failures are all cases where the current CSS Syntax draft parses differently from the older one css-parsing-tests was written for: nine expect a unicode-range token outside a `unicode-range` descriptor, one has U+0080 as an ident code point, and two are `parse a declaration` before nesting made it stop at `;`. They're listed in the runner with their reasons, and the 8,061 skipped are the suite's CSS Color files, which wait for typed values. [CSS](CSS#conformance) has the details.
 
-Every one of the URL suites' failures is the `url` crate, which `parsec-url` is built on, trailing changes the URL Standard made this year: 795 of the 875 are a single IDNA rule from June 2026. Each failing case is named in `crates/parsec-url/tests/wpt/known-failures.txt`, and the run fails if that list and the results disagree in either direction. [URL](URL#conformance) has what each suite counts and why each case fails.
+The URL suites don't fail any more. They used to: `parsec-url` was built on the `url` crate, which fails 875 of the 4,565 URL cases, 795 of them one IDNA rule from June 2026. Its own parser passes them all ([#82](https://github.com/parsec-html/parsec/issues/82)), so the known-failures list is gone and any URL failure fails the run. The normalization count is the 20,171 lines of NormalizationTest.txt, each checked ten ways, plus one for the file's rule that every code point it doesn't list stays as it is. [URL](URL#conformance) has what each suite counts.
 
 What the HTML counts count is worth spelling out, because it differs between the two.
 
@@ -99,7 +101,7 @@ Each file holds one suite. This is the tokenizer's, from CI:
 
 | Field | What it is |
 |---|---|
-| `suite` | `html5lib-tokenizer`, `html5lib-tree-construction`, one of the URL suites (`wpt-url-parsing`, `wpt-url-origin`, `wpt-url-setters`, `wpt-url-toascii`, `wpt-url-idna` and `wpt-url-idna-removed`), or one of the CSS ones (`css-parsing-tests`, `css-parsing-tests-urange` and `css-tokenizer-tests`). It's also the file's name. |
+| `suite` | `html5lib-tokenizer`, `html5lib-tree-construction`, one of the URL suites (`wpt-url-parsing`, `wpt-url-origin`, `wpt-url-setters`, `wpt-url-toascii`, `wpt-url-idna` and `wpt-url-idna-removed`), one of the CSS ones (`css-parsing-tests`, `css-parsing-tests-urange` and `css-tokenizer-tests`), or `unicode-normalization`. It's also the file's name. |
 | `passed`, `failed`, `skipped` | The counts the runner prints. |
 | `skipped_because` | Why the skipped ones can't run here, in words. |
 | `test_data_commit` | Which version of the suite ran: the `COMMIT` file beside the test data if there is one, else the commit checked out there, else `unknown`. |
@@ -147,6 +149,7 @@ cargo test --test tree -- --nocapture
 cargo test -p parsec-html-encoding --test html5lib -- --nocapture
 cargo test -p parsec-html-encoding --test wpt -- --nocapture
 cargo test -p parsec-url --test wpt -- --nocapture
+cargo test -p parsec-url --test normalization -- --nocapture
 cargo test -p parsec-html-css -- --nocapture
 ```
 

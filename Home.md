@@ -45,7 +45,7 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | ✅ | The tokenizer on its own | Feeding a `Sink` you write. See [Tokenizer](Tokenizer). |
 | ✅ | Bytes in, encoding sniffed | `parse_bytes` finds the encoding from the BOM, the HTTP charset, the `<meta>` prescan or a fallback, and reparses once if a later `<meta>` disagrees with a guess. Passes the html5lib `encoding/` cases. See [Encoding](Encoding). |
 | ✅ | Every encoding the web uses | Decoding and encoding through encoding_rs, Firefox's implementation, passing the web-platform-tests encoding data. See [Encoding](Encoding#decoding-and-encoding-text-yourself). |
-| ✅ | WHATWG URL | `parsec-url`: every getter and setter of `URL`, `URLSearchParams`, IDNA and Punycode, with the web-platform-tests URL counts published. See [URL](URL). |
+| ✅ | WHATWG URL | `parsec-url`: every getter and setter of `URL`, `URLSearchParams`, IDNA, Punycode and Unicode normalization, in a parser of its own that passes all 4,565 web-platform-tests URL cases and beats Ada on real links. See [URL](URL). |
 | ✅ | A C API | Shared and static libraries, `parsec.h`, pkg-config and CMake files, with prebuilt packages for Linux, macOS and Windows, x86-64 and ARM, built for each release. Opaque handles, node numbers that can't dangle, and error codes. See [C API](C-API). |
 | ✅ | Limits you choose | A time budget per parse, a maximum tree depth, and a fixed cap on input size. See [Limits and hostile input](Limits-and-hostile-input). |
 | 📋 | Chunked input | [#6](https://github.com/parsec-html/parsec/issues/6) |
@@ -80,7 +80,7 @@ Reference
 - [Selectors](Selectors): what parses, what matches, what's refused, and where Lexbor differs.
 - [Tokenizer](Tokenizer): `Tokenizer`, `Sink`, `TextMode`, `Tag`, `Attrs`, `Doctype`, `preprocess`.
 - [CSS](CSS): `parsec-html-css`, CSS Syntax Level 3: every entry point, the tree, spans and lines, An+B, serialization, its suite counts and every case it fails.
-- [URL](URL): `parsec-url`'s `Url`, `SearchParams`, IDNA and Punycode, its WPT counts, and every case it fails.
+- [URL](URL): `parsec-url`'s `Url`, `SearchParams`, IDNA, Punycode and normalization, how it's built, its WPT counts and its speed.
 - [Python](Python): `parsec_html`, the selectolax-style package: `HTMLParser`, `Node`, `Attributes`, threads, and what differs from selectolax.
 - [C API](C-API): `parsec.h`, linking with CMake or pkg-config, ownership and strings, every function and status code.
 
