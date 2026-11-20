@@ -125,7 +125,7 @@ These hold for every function, and the top of `parsec.h` says them too.
 
 **Nodes are numbers.** A `parsec_node` is a `uint32_t`, the node's index in its document; the document itself is node 0, which `parsec_root()` returns. A number stays valid, and means the same node, for as long as the document lives, so there's nothing to dangle: the class of use-after-free you get with Lexbor's `lxb_dom_node_t *` after `lxb_dom_node_destroy` can't happen. And once `parsec_remove` has taken a node out, a number you kept for it, or for anything inside it, reads as nothing instead of quietly reading the old node (see [Removed and detached nodes](#removed-and-detached-nodes)). Every function checks the number against the document, and one that isn't a node of it is refused with `PARSEC_ERR_NO_SUCH_NODE` (or `PARSEC_NO_NODE`, NULL or 0), never read. A node number from one document means nothing in another; nothing stops you passing it, but you get a different node or an error, never a crash.
 
-**Strings in** are a pointer and a length in bytes, UTF-8, with no NUL needed. NULL with a length of 0 is the empty string. Bytes that aren't UTF-8 become U+FFFD, as decoding a page as UTF-8 would make them. The exception is a page given to `parsec_parse_bytes` or a `parsec_byte_parser`, which is decoded in whatever encoding it's in ([Bytes in any encoding](#bytes-in-any-encoding)). A length over `PTRDIFF_MAX` is refused.
+**Strings in** are a pointer and a length in bytes, UTF-8, with no NUL needed. NULL with a length of 0 is the empty string. Bytes that aren't UTF-8 become U+FFFD, as decoding a page as UTF-8 would make them; spans and error offsets still count the bytes you passed, not the replacements. The exception is a page given to `parsec_parse_bytes` or a `parsec_byte_parser`, which is decoded in whatever encoding it's in ([Bytes in any encoding](#bytes-in-any-encoding)). A length over `PTRDIFF_MAX` is refused.
 
 **Strings out** come in two kinds, and the type says which:
 
@@ -137,11 +137,11 @@ These hold for every function, and the top of `parsec.h` says them too.
 | `const char *` | `parsec_document_encoding`, and `*encoding` from `parsec_parse_bytes` | yes | the document is freed | nothing; it belongs to the document |
 | `char *` with `*len` | `parsec_inner_html`, `parsec_outer_html`, `parsec_text`, and the message from `parsec_selector_compile`, `parsec_xpath_compile` or `parsec_xpath_evaluate` | yes, after `*len` bytes | you free it | `parsec_string_free` |
 
-A borrowed string's `len` pointer is required, since there's no NUL to find its end by; with a NULL `len` you get NULL. An owned string's `len` may be NULL. Free an owned string with `parsec_string_free` only, not `free()`: the library has its own allocator, and on Windows a different C runtime too.
+A borrowed string's `len` pointer is required, since there's no NUL to find its end by; with a NULL `len` you get NULL. An owned string's `len` may be NULL. Free an owned string with `parsec_string_free` only, not `free()`: the library has its own allocator, and on Windows a different C runtime too. Free it once. Passing `parsec_string_free` a borrowed string, or one already freed, is undefined behaviour, since it reads the allocation's size from the bytes just before the pointer.
 
 **Errors** come back as a `parsec_status`, an `int32_t`, from every function that can fail for a reason worth telling; `PARSEC_OK` is 0. `parsec_status_message` names any of them. Functions that return a node, a string or a count signal failure with `PARSEC_NO_NODE`, NULL or 0 instead.
 
-**Nothing unwinds into C.** Every function catches a Rust panic and returns `PARSEC_ERR_PANIC`, or the function's failure value. A panic is a bug in Parsec; please [report it](https://github.com/parsec-html/parsec/issues). If it happened while changing a document, the document may be half-changed, so free it.
+**Nothing unwinds into C.** Every function catches a Rust panic and returns `PARSEC_ERR_PANIC`, or the function's failure value. A panic is a bug in Parsec; please [report it](https://github.com/parsec-html/parsec/issues). If it happened while changing a document, the document may be half-changed, so free it. Only panics are caught. Running out of memory or out of stack ends the process, as it would in C, and until a fix lands, tens of thousands of nested `<template>`s are enough to run out of stack.
 
 ## Parsing
 
@@ -295,7 +295,7 @@ for (size_t i = 0; i < parsec_attr_count(doc, li); i++) {
 
 Compile a selector once and use it as often as you like, on as many documents, from as many threads. `scope` itself is never a match, and it's what `:scope` matches; as in a browser, combinators look past it, so `article .price` run on an article finds the prices inside it. Pass `parsec_root()` to search the whole document.
 
-Don't change the document from inside the callback. Collect the nodes, then change it.
+The callback can read the document but not change it. Any change from there fails with `PARSEC_ERR_BUSY`, and a create function returns `PARSEC_NO_NODE`, so collect the nodes and change the document once `parsec_select` has returned. Freeing the document from the callback is allowed: `parsec_document_free` waits, and the document goes when `parsec_select` returns.
 
 Everything [Selectors](Selectors) lists works here, except `:target` and `:local-link`, which need the page's URL and have no C function to take it yet, so they match nothing. A selector Parsec doesn't support, such as a pseudo-element or Lexbor's `:lexbor-contains()`, is refused with `PARSEC_ERR_SELECTOR` rather than quietly matching nothing.
 
@@ -463,8 +463,9 @@ if (parsec_node_is_removed(doc, two)) {
 | `PARSEC_ERR_PANIC` | 12 | A bug in Parsec, caught before it reached C. |
 | `PARSEC_ERR_XPATH` | 13 | The XPath expression doesn't parse, or couldn't be evaluated: it uses a `$variable`, or ran past the work limit. |
 | `PARSEC_ERR_REMOVED` | 14 | The node was taken out with `parsec_remove`, or was inside one that was, so it can't be edited, inserted or queried. |
+| `PARSEC_ERR_BUSY` | 15 | The document can't be changed from inside a `parsec_select` callback. |
 
-`parsec_status_message(status)` gives each one as a static, NUL-terminated sentence, and `parsec_version()` gives the library's version the same way.
+`parsec_status_message(status)` gives each one as a static, NUL-terminated sentence, and `parsec_version()` gives the library's version the same way. For the version at compile time, `parsec.h` defines `PARSEC_VERSION`, the version as a string, and `PARSEC_VERSION_MAJOR`, `PARSEC_VERSION_MINOR` and `PARSEC_VERSION_PATCH`, for `#if`.
 
 ## Threads
 

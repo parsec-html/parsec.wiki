@@ -79,9 +79,11 @@ Parsing and serializing are `application/x-www-form-urlencoded` as the URL Stand
 | `domain_to_ascii(d)` | The standard's [domain parser](https://url.spec.whatwg.org/#concept-domain-to-ascii), as the host parser runs it. `"Bücher.example"` becomes `"xn--bcher-kva.example"`; `Err(InvalidDomain)` if it's rejected. |
 | `domain_to_unicode(d)` | [Domain to Unicode](https://url.spec.whatwg.org/#concept-domain-to-unicode), for showing a host to a person: `"xn--bcher-kva.example"` becomes `"bücher.example"`. A domain UTS #46 finds an error in comes back as it was. |
 | `Host::parse(s)` | The host parser for special schemes: a domain, IPv4 or IPv6. |
-| `punycode::encode_str`, `punycode::decode_to_string` | RFC 3492 Punycode, one label, no `xn--`. |
+| `punycode::encode_str`, `punycode::decode_to_string` | RFC 3492 Punycode, one label, no `xn--`. A label of more than `punycode::MAX_LABEL` (4,000) code points fails, as one whose arithmetic overflows does. |
 
 Since June 2026 the standard keeps an ASCII domain as it's written, lowercased: `xn--a`, which isn't valid Punycode, is a host now, where it used to be an error. So IDNA only runs on a domain with a non-ASCII code point in it, and most hosts never reach it. When it does run, it's UTS #46 with the options the standard picks: nontransitional, CheckBidi and CheckJoiners on, CheckHyphens, UseSTD3ASCIIRules and VerifyDnsLength off. CheckBidi is RFC 5893's six rules over every label once any label is right-to-left; CheckJoiners is RFC 5892's ContextJ rules for U+200C and U+200D.
+
+Punycode takes time that grows with the square of a label's length, so labels stop at 4,000 code points. A DNS label is 63 bytes at most, so no real host comes near that; a made-up one of 68,000 characters used to take five seconds, and now fails at once.
 
 ## Unicode normalization
 
