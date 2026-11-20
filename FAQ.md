@@ -99,7 +99,7 @@ There's no setter. Parse the markup with `parse_fragment` in the element's conte
 
 ## What happens to a node I remove?
 
-It's unlinked from the tree but stays in the document, with its subtree, until the document is dropped. Its id stays valid and you can insert it again. See [Editing](Editing#what-removal-means).
+That depends on how you took it out. `remove` is for good: the node and everything in it stay in the document's memory until it's dropped, but their ids read as nothing (no parent, children, attributes, text or markup), and inserting one is `EditError::Removed`. `detach` is for moving: the node leaves the tree with its subtree and you can insert it again. In C they're `parsec_remove` and `parsec_detach`. See [Editing](Editing#what-removal-means).
 
 ## Can I share a `Document` between threads?
 

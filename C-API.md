@@ -123,7 +123,7 @@ These hold for every function, and the top of `parsec.h` says them too.
 
 **NULL is safe.** Pass NULL for a handle and you get `PARSEC_ERR_NULL`, or NULL, `PARSEC_NO_NODE`, 0 or false, whichever the function returns. The free functions ignore NULL.
 
-**Nodes are numbers.** A `parsec_node` is a `uint32_t`, the node's index in its document; the document itself is node 0, which `parsec_root()` returns. A number stays valid, and means the same node, for as long as the document lives. Removing a node only detaches it, so there's nothing to dangle: the class of use-after-free you get with Lexbor's `lxb_dom_node_t *` after `lxb_dom_node_destroy` can't happen. Every function checks the number against the document, and one that isn't a node of it is refused with `PARSEC_ERR_NO_SUCH_NODE` (or `PARSEC_NO_NODE`, NULL or 0), never read. A node number from one document means nothing in another; nothing stops you passing it, but you get a different node or an error, never a crash.
+**Nodes are numbers.** A `parsec_node` is a `uint32_t`, the node's index in its document; the document itself is node 0, which `parsec_root()` returns. A number stays valid, and means the same node, for as long as the document lives, so there's nothing to dangle: the class of use-after-free you get with Lexbor's `lxb_dom_node_t *` after `lxb_dom_node_destroy` can't happen. And once `parsec_remove` has taken a node out, a number you kept for it, or for anything inside it, reads as nothing instead of quietly reading the old node (see [Removed and detached nodes](#removed-and-detached-nodes)). Every function checks the number against the document, and one that isn't a node of it is refused with `PARSEC_ERR_NO_SUCH_NODE` (or `PARSEC_NO_NODE`, NULL or 0), never read. A node number from one document means nothing in another; nothing stops you passing it, but you get a different node or an error, never a crash.
 
 **Strings in** are a pointer and a length in bytes, UTF-8, with no NUL needed. NULL with a length of 0 is the empty string. Bytes that aren't UTF-8 become U+FFFD, as decoding a page as UTF-8 would make them. The exception is a page given to `parsec_parse_bytes` or a `parsec_byte_parser`, which is decoded in whatever encoding it's in ([Bytes in any encoding](#bytes-in-any-encoding)). A length over `PTRDIFF_MAX` is refused.
 
@@ -212,7 +212,7 @@ With `PARSEC_SPANS` or `PARSEC_ERRORS`, spans and error offsets are byte offsets
 | Function | Returns |
 |---|---|
 | `parsec_node parsec_root(void)` | 0, the document node. |
-| `parsec_parent(doc, node)` | The parent, or `PARSEC_NO_NODE` for the root and for a detached node. |
+| `parsec_parent(doc, node)` | The parent, or `PARSEC_NO_NODE` for the root, a detached node and a removed one. |
 | `parsec_first_child(doc, node)`, `parsec_last_child(doc, node)` | The first or last child. |
 | `parsec_next_sibling(doc, node)`, `parsec_prev_sibling(doc, node)` | The next or previous node with the same parent. |
 | `parsec_template_contents(doc, node)` | A `<template>`'s contents, a fragment node holding what the template's markup had inside it; `PARSEC_NO_NODE` for anything else. |
@@ -335,7 +335,7 @@ parsec_xpath_free(x);
 
 Names match as lxml matches them in HTML, lowercase and in no namespace: `//div` finds every div and `//DIV` none. A result is a copy, so it stays valid after the document changes or is freed; its node numbers mean what they meant when it was made. The C API binds no `$variables` and no namespace prefixes, so a query with a variable fails when evaluated.
 
-The first query after a change indexes the document, which costs about a pass over it, and later queries reuse the index until the next change. Like any read, `parsec_xpath_evaluate` may run on many threads at once, and a compiled `parsec_xpath` may be shared by them. A query can start at a node you've removed: its subtree is a tree of its own, so `//li` from it finds the `li`s under it. The engine, its limits and its conformance are on [XPath](XPath).
+The first query after a change indexes the document, which costs about a pass over it, and later queries reuse the index until the next change. Like any read, `parsec_xpath_evaluate` may run on many threads at once, and a compiled `parsec_xpath` may be shared by them. A query can start at a node you've detached: its subtree is a tree of its own, so `//li` from it finds the `li`s under it. One you've removed can't be a context node: that's `PARSEC_ERR_REMOVED`. The engine, its limits and its conformance are on [XPath](XPath).
 
 ## Source positions
 
@@ -400,9 +400,11 @@ The codes are the HTML Standard's names (`eof-in-tag`, `duplicate-attribute`), a
 | `parsec_node parsec_create_comment(doc, text, len)` | A new comment. |
 | `parsec_status parsec_append(doc, parent, child)` | Moves `child` to the end of `parent`'s children, taking it from wherever it was. |
 | `parsec_status parsec_insert_before(doc, parent, child, before)` | Moves `child` into `parent` just before `before`, which must be one of `parent`'s children; `PARSEC_NO_NODE` puts it last. |
-| `parsec_status parsec_remove(doc, node)` | Detaches the node. Its number stays valid, and you can insert it again. |
+| `parsec_status parsec_remove(doc, node)` | Takes the node and everything in it out for good, as `lxb_dom_node_destroy_deep` does. Their numbers read as nothing from then on. Removing the root, a template's contents, or a node already removed does nothing. |
+| `parsec_status parsec_detach(doc, node)` | Takes the node out of the tree, as `lxb_dom_node_remove` does. It and its subtree stay usable: insert it again to move it. `PARSEC_ERR_REMOVED` for a removed node. |
+| `bool parsec_node_is_removed(doc, node)` | Whether `parsec_remove` took the node out, or a node it was inside. False for a detached one. |
 
-An edit that would break the tree is refused and changes nothing: putting a node inside itself (`PARSEC_ERR_CYCLE`), giving children to text, a comment or a doctype (`PARSEC_ERR_NOT_A_PARENT`), a `before` that isn't the parent's child (`PARSEC_ERR_NOT_A_CHILD`), and inserting a document or fragment node (`PARSEC_ERR_NOT_INSERTABLE`).
+An edit that would break the tree is refused and changes nothing: putting a node inside itself (`PARSEC_ERR_CYCLE`), giving children to text, a comment or a doctype (`PARSEC_ERR_NOT_A_PARENT`), a `before` that isn't the parent's child (`PARSEC_ERR_NOT_A_CHILD`), inserting a document or fragment node (`PARSEC_ERR_NOT_INSERTABLE`), and using a removed node as the child, the parent or `before` (`PARSEC_ERR_REMOVED`).
 
 ```c
 parsec_node li = parsec_create_element(doc, PARSEC_NS_HTML, "li", 2);
@@ -411,6 +413,36 @@ parsec_insert_before(doc, ul, li, parsec_first_child(doc, ul));
 ```
 
 Edits work on the tree; they don't rerun the parser, so a `<tr>` you put straight into a `<div>` stays there. A removed node's memory goes when the document does. [Editing](Editing) has the rest of the rules.
+
+### Removed and detached nodes
+
+There are two ways to take a node out, and you pick by what you'll do with it next.
+
+`parsec_detach` is for moving. The node leaves the tree with its subtree still hanging off it, and you put it back with `parsec_append` or `parsec_insert_before`.
+
+`parsec_remove` is for good. It's what fixes the bug Lexbor users know best: you hold a node, some other code removes it, and your next read still gets the old node's text as if nothing happened. After `parsec_remove`, the node and everything in it (a template's contents and a shadow tree too) read as nothing:
+
+| You call | On a removed node you get |
+|---|---|
+| `parsec_parent`, `_first_child`, `_last_child`, `_next_sibling`, `_prev_sibling`, `_template_contents` | `PARSEC_NO_NODE` |
+| `parsec_attr_count` | 0 |
+| `parsec_attr_get` | NULL |
+| `parsec_attr_at`, `parsec_attr_set`, `parsec_attr_remove` | `PARSEC_ERR_REMOVED` |
+| `parsec_inner_html`, `parsec_outer_html`, `parsec_text` | `""`, which you still free |
+| `parsec_node_value` | `""`, for text, a comment or CDATA |
+| `parsec_node_span`, `parsec_end_span`, `parsec_attr_span` | false |
+| `parsec_matches`, `parsec_select_first`, `parsec_select` from it | false, `PARSEC_NO_NODE`, no matches |
+| `parsec_append`, `parsec_insert_before`, `parsec_detach`, `parsec_xpath_evaluate` | `PARSEC_ERR_REMOVED` |
+| `parsec_node_type`, `parsec_element_ns`, `parsec_node_name` | what it was, so you can tell |
+
+```c
+parsec_node two = parsec_next_sibling(doc, first);
+parsec_remove(doc, two);
+/* Somewhere else, still holding two: */
+if (parsec_node_is_removed(doc, two)) {
+    /* parsec_text(doc, two, &len) would give "" now, not its old text. */
+}
+```
 
 ## Status codes
 
@@ -430,6 +462,7 @@ Edits work on the tree; they don't rerun the parser, so a `<tr>` you put straigh
 | `PARSEC_ERR_NOT_INSERTABLE` | 11 | A document or fragment node can't be inserted. |
 | `PARSEC_ERR_PANIC` | 12 | A bug in Parsec, caught before it reached C. |
 | `PARSEC_ERR_XPATH` | 13 | The XPath expression doesn't parse, or couldn't be evaluated: it uses a `$variable`, or ran past the work limit. |
+| `PARSEC_ERR_REMOVED` | 14 | The node was taken out with `parsec_remove`, or was inside one that was, so it can't be edited, inserted or queried. |
 
 `parsec_status_message(status)` gives each one as a static, NUL-terminated sentence, and `parsec_version()` gives the library's version the same way.
 
@@ -445,7 +478,7 @@ Some of the Rust API has no C function yet: matching `:target` and `:local-link`
 
 ## How it's tested
 
-`crates/parsec-capi/tests/capi.c` calls every function: it parses, selects, walks, edits and serializes, runs XPath before and after an edit, reads spans and parse errors, parses Shift_JIS bytes whole and in pieces with their spans checked against the bytes, and it tries each error path a binding could hit, NULL handles and out-of-range node numbers among them.
+`crates/parsec-capi/tests/capi.c` calls every function: it parses, selects, walks, edits and serializes, checks every reader on a removed node and moves a detached one, runs XPath before and after an edit, reads spans and parse errors, parses Shift_JIS bytes whole and in pieces with their spans checked against the bytes, and it tries each error path a binding could hit, NULL handles and out-of-range node numbers among them.
 
 - `cargo test` builds it with your C compiler and runs it, on Linux and macOS, built with `HTML5LIB_ENCODING` naming the html5lib-tests `encoding/` folder: all 82 cases that don't need a script engine, through `parsec_parse_bytes` and through the byte parser in pieces of 1 to 7 bytes, pass. The sanitizer job below runs them too; the CMake runs, from a package with no test data, print that they didn't.
 - CI's `capi` job builds the package with `package.sh` on Linux, macOS (universal) and Windows, then builds the test through `find_package(parsec)` twice, against the shared and the static library, and runs both.

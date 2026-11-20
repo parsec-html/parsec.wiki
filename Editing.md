@@ -1,4 +1,4 @@
-Every edit is a method on `Document` that takes `&mut self`. You create nodes, which start detached, then put them where you want them; you move and remove nodes; and you set, add, rename and remove attributes. The code is in `crates/parsec/src/edit.rs`.
+Every edit is a method on `Document` that takes `&mut self`. You create nodes, which start detached, then put them where you want them; you move, detach and remove nodes; and you set, add, rename and remove attributes. The code is in `crates/parsec/src/edit.rs`.
 
 On this page: [Creating nodes](#creating-nodes) · [Moving nodes](#moving-nodes) · [Removing nodes](#removing-nodes) · [`adopt_template_contents`](#adopt_template_contents) · [Attributes](#attributes) · [`rename`](#rename) · [`EditError`](#editerror) · [The rules edits keep](#the-rules-edits-keep) · [The cost of editing](#the-cost-of-editing)
 
@@ -81,10 +81,11 @@ Moves `child` into `parent`, just before `before`, or at the end when `before` i
 
 It checks, in this order, and changes nothing if a check fails:
 
-1. `parent` is an element, a document or a fragment. Otherwise `Err(EditError::NotAParent)`.
-2. `child` isn't a document or a fragment: not the root, and not a template's contents node. Otherwise `Err(EditError::NotInsertable)`. Move their children instead.
-3. `before`, if given, is a child of `parent`. Otherwise `Err(EditError::NotAChild)`.
-4. `child` isn't `parent` or one of its ancestors. Otherwise `Err(EditError::Cycle)`.
+1. None of `parent`, `child` and `before` was removed. Otherwise `Err(EditError::Removed)`.
+2. `parent` is an element, a document or a fragment. Otherwise `Err(EditError::NotAParent)`.
+3. `child` isn't a document or a fragment: not the root, and not a template's contents node. Otherwise `Err(EditError::NotInsertable)`. Move their children instead.
+4. `before`, if given, is a child of `parent`. Otherwise `Err(EditError::NotAChild)`.
+5. `child` isn't `parent` or one of its ancestors. Otherwise `Err(EditError::Cycle)`.
 
 If `before` is `child` itself, there's nothing to do and it returns `Ok(())`.
 
@@ -134,33 +135,56 @@ Neither breaks memory safety or panics, but the tree stops meaning what the HTML
 
 ## Removing nodes
 
+There are two ways to take a node out, and the one you want depends on whether you'll use it again.
+
 ```text
+pub fn detach(&mut self, id: NodeId)
 pub fn remove(&mut self, id: NodeId)
+pub fn is_removed(&self, id: NodeId) -> bool
 ```
 
-Takes `id` out of the tree. It does nothing if `id` has no parent (the root, or a node that's already detached).
+`detach` takes `id` out of the tree to move it. It keeps its whole subtree, and you insert it again with `append` or `insert_before`. It does nothing if `id` has no parent.
+
+`remove` takes `id`, and everything in it, out for good: its descendants, a template's contents and a shadow host's shadow tree. It does nothing to the root, to a template's contents or a shadow root on its own (they're never anyone's child), or to a node that's already removed.
+
+`is_removed` says whether `remove` took the node out, or a node it was inside.
 
 ### What removal means
 
-A removed node isn't freed. It stays in the arena with its whole subtree still hanging off it, its id stays valid, and you can insert it again. The memory goes when the `Document` is dropped.
+A removed node reads as nothing, so an id you kept for it can't quietly give you the old node's text after some other code removed it. That's Lexbor's longest-open issue ([lexbor#132](https://github.com/lexbor/lexbor/issues/132)), where a pointer you kept reads freed memory.
+
+- The readers that return an `Option` give `None`: `parent`, `first_child`, `last_child`, `prev_sibling`, `next_sibling`, `template_contents`, `lower_name`, `known_tag`, `span`, `end_span`, `attr_span`, `shadow_root` and `shadow_host`.
+- `children`, `attrs` and `attrs_written` yield nothing; `outer_html`, `inner_html`, `serialize_with`, `inner_html_with`, `html_alone` and `text` give `""`.
+- It matches no selector, and `select` from it finds nothing.
+- `kind` keeps the node's kind, and an element its name, so you can tell what it was; a text node's, comment's, CDATA section's or processing instruction's data read as `""`.
+- `append`, `insert_before` and `attach_shadow` return `EditError::Removed` when any node they're given was removed. The attribute setters (`set_attr`, `add_attr`, `set_attrs`, `rename`, `rename_attr`) leave it alone, and `remove_attr` and `remove_attr_at` return `false`.
+
+Nothing is freed early: the node stays in the arena, and the memory goes when the `Document` is dropped. A bit per node marks it, allocated on the first `remove`, so a document you never remove from pays nothing, and the parser and selector matching on live nodes cost the same as before.
 
 ```rust
-use parsec::Ns;
+use parsec::{EditError, Ns};
 
 let mut doc = parsec::parse_fragment("<p>a</p><p>b <em>c</em></p>", Ns::Html, "div", false);
 let second = doc.last_child(0).unwrap();
+let em = doc.last_child(second).unwrap();
 
-doc.remove(second);
+// Detached, it's still itself, subtree and all, and it can go back in.
+doc.detach(second);
 assert_eq!(doc.inner_html(0), "<p>a</p>");
-assert_eq!(doc.parent(second), None);
-// The subtree came with it.
 assert_eq!(doc.text(second), "b c");
-
 doc.insert_before(0, second, doc.first_child(0)).unwrap();
 assert_eq!(doc.inner_html(0), "<p>b <em>c</em></p><p>a</p>");
+
+// Removed, it and everything in it read as nothing.
+doc.remove(second);
+assert_eq!(doc.inner_html(0), "<p>a</p>");
+assert!(doc.is_removed(second) && doc.is_removed(em));
+assert_eq!(doc.text(second), "");
+assert_eq!(doc.parent(em), None);
+assert_eq!(doc.append(0, second), Err(EditError::Removed));
 ```
 
-Because ids aren't reused, an id you kept still names the same node after any number of edits. What it can't tell you is whether that node is still in the tree; check `parent` for that. Handles that know when their node was removed are planned ([#12](https://github.com/parsec-html/parsec/issues/12)).
+Because ids aren't reused, an id you kept still names the same node after any number of edits, and `is_removed` tells you when that node is gone. Whether a live node is in the tree is `parent`'s answer.
 
 ## `adopt_template_contents`
 
@@ -304,21 +328,24 @@ assert_eq!(doc.template_contents(t), None);
 
 ```text
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum EditError { Cycle, NotAParent, NotAChild, NotInsertable }
+pub enum EditError { Cycle, NotAParent, NotAChild, NotInsertable, Removed, NotAShadowHost }
 ```
 
-Why `insert_before` or `append` refused. It implements `std::error::Error` and `Display`:
+Why `insert_before`, `append` or `attach_shadow` refused. It implements `std::error::Error` and `Display`:
 
 | Variant | `Display` |
 |---|---|
 | `Cycle` | `a node can't be inserted into itself or its descendants` |
 | `NotAParent` | `only an element, a document or a fragment can have children` |
 | `NotAChild` | `the node to insert before isn't a child of the parent` |
-| `NotInsertable` | `a document or a fragment can't be inserted, only its children` |
+| `NotInsertable` | `a document, fragment or shadow root can't be inserted, only its children` |
+| `Removed` | `the node was removed from its document, so it can't be used again` |
+| `NotAShadowHost` | `the element can't have a shadow root, or has one` |
 
 ## The rules edits keep
 
 - No cycles. `insert_before` and `append` never make a node its own ancestor.
+- Removed stays removed. A removed node is never put back in the tree, and nothing is ever inserted into one, so a removed node's parent is none or removed too.
 - The root stays the root. A document or fragment node, including a template's contents, is never inserted anywhere.
 - Template contents stay separate, unless you call `adopt_template_contents` or move nodes in yourself. A template's contents node has no parent.
 - Shared attributes stay shared only until you change them. When the parser rebuilds formatting elements (the `<b>` in `<p><b>a</p>t` is opened again around `t`), the copies share their original's attribute list. Every attribute edit writes a fresh copy of the list for the one element you changed, so the others are left alone.

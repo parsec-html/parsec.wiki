@@ -13,7 +13,7 @@ The marks are the ones used across this wiki: ✅ shipped and checked by `cargo 
 |---|---|---|
 | ✅ | [M0. Foundations](#m0-foundations) | The parser core, CI, fuzzing, this wiki. Merged in [#1](https://github.com/parsec-html/parsec/pull/1). |
 | ✅ | [M1. Proof](#m1-proof) | Benchmarks against Lexbor, conformance counts from CI |
-| 🚧 | [M2. HTML, past Lexbor](#m2-html-past-lexbor) | Bytes, chunks, parse errors, positions, a depth limit |
+| ✅ | [M2. HTML, past Lexbor](#m2-html-past-lexbor) | Bytes, chunks, parse errors, positions, a depth limit, ids that know their node was removed |
 | 🚧 | [M3. Selectors](#m3-selectors-that-match-what-a-page-can-decide) | The pseudo-classes a static page can decide |
 | 📋 | [M4. Every way in](#m4-every-way-in) | C, Python and WebAssembly |
 | ✅ | [M5. Encoding](#m5-encoding) | The WHATWG Encoding Standard |
@@ -58,11 +58,11 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 - ✅ [#5](https://github.com/parsec-html/parsec/issues/5) Parse bytes, sniffing the encoding as browsers do: merged in [#79](https://github.com/parsec-html/parsec/pull/79), described on [Encoding](Encoding)
 - ✅ [#6](https://github.com/parsec-html/parsec/issues/6) Chunked input that builds exactly the same tree: merged in [#114](https://github.com/parsec-html/parsec/pull/114)
 - ✅ [#7](https://github.com/parsec-html/parsec/issues/7) Report parse errors with their spec names, line and column: merged in [#106](https://github.com/parsec-html/parsec/pull/106)
-- [#8](https://github.com/parsec-html/parsec/issues/8) Source positions on every node and attribute
+- ✅ [#8](https://github.com/parsec-html/parsec/issues/8) Source positions on every node and attribute: merged in [#102](https://github.com/parsec-html/parsec/pull/102)
 - ✅ [#9](https://github.com/parsec-html/parsec/issues/9) Pretty-printed and html5lib-format serialization: merged in [#93](https://github.com/parsec-html/parsec/pull/93)
 - ✅ [#10](https://github.com/parsec-html/parsec/issues/10) A depth limit alongside the time budget: merged in [#70](https://github.com/parsec-html/parsec/pull/70)
 - ✅ [#11](https://github.com/parsec-html/parsec/issues/11) Documents that are Send and Sync, checked at compile time: merged in Netweir and synced in [#65](https://github.com/parsec-html/parsec/pull/65)
-- [#12](https://github.com/parsec-html/parsec/issues/12) Node handles that know when their node was removed
+- ✅ [#12](https://github.com/parsec-html/parsec/issues/12) Node handles that know when their node was removed: merged in Netweir and synced in [#121](https://github.com/parsec-html/parsec/pull/121)
 - ✅ [#36](https://github.com/parsec-html/parsec/issues/36) Editing: attributes, kinds and templates edge cases: merged in Netweir and synced in [#70](https://github.com/parsec-html/parsec/pull/70)
 - ✅ [#38](https://github.com/parsec-html/parsec/issues/38) Small API gaps: BOM, `html_alone(root)`, a budget for fragments: merged in Netweir and synced in [#70](https://github.com/parsec-html/parsec/pull/70)
 

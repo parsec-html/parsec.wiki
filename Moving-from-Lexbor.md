@@ -28,7 +28,7 @@ Each box is a page in the sidebar: [Parsing](Parsing), [Selectors](Selectors), [
 ## What changes in how you think about it
 
 - **Fewer things to create and destroy.** In C there's a document (`parsec_parse`, `parsec_document_free`) and a compiled selector (`parsec_selector_compile`, `parsec_selector_free`), and that's all: no CSS parser object, no selectors engine object, no memory pools. In Rust there's nothing to destroy at all; a `Document` frees everything when it's dropped.
-- **Nodes are numbers, not pointers.** A node is a `parsec_node` (`uint32_t`) in C and a `NodeId` (`u32`) in Rust, an index into its document, and you read and change it through the document: `parsec_text(doc, node, &len)`, not `node->...`. A number can't dangle. A removed node stays in the document until the document goes, so using it later is never a use-after-free, and every C call checks the number before using it. It also means memory for removed nodes isn't given back early, and there's no `lxb_dom_node_destroy` to call.
+- **Nodes are numbers, not pointers.** A node is a `parsec_node` (`uint32_t`) in C and a `NodeId` (`u32`) in Rust, an index into its document, and you read and change it through the document: `parsec_text(doc, node, &len)`, not `node->...`. A number can't dangle. A removed node stays in the document until the document goes, so using it later is never a use-after-free, and every C call checks the number before using it. Better than that, it reads as nothing: once `parsec_remove` has taken a node out, a number you kept for it gives no parent, no children, no text and no markup, where a Lexbor pointer would read freed memory, or the old node if nobody destroyed it ([lexbor#132](https://github.com/lexbor/lexbor/issues/132)). `parsec_node_is_removed` tells you which. It also means memory for removed nodes isn't given back early.
 - **Errors are values, and there are few of them.** Parsing doesn't fail on bad markup, only on input over 512 MiB or a budget running out. Edits that would break the tree are refused: `PARSEC_ERR_CYCLE` and friends in C, `EditError` in Rust. Lexbor's edit calls return `void` and do what you asked, cycles included. NULL is safe everywhere in the C API.
 - **Strings have lengths, and an owner.** In C, strings you pass in are a pointer and a length, as in Lexbor. Strings Parsec gives back are either borrowed from the document (`const char *`, no NUL, valid until the next change) or copies you free with `parsec_string_free` (`char *`, NUL-terminated). In Rust they're `&str` and `String`.
 - **Input is text or bytes.** `parsec::parse` takes UTF-8 as `&str`; `parsec_encoding::parse_bytes` takes bytes and sniffs the encoding, as `lxb_html_encoding_determine` plus a decode would. See [Encoding](Encoding).
@@ -69,8 +69,8 @@ Each box is a page in the sidebar: [Parsing](Parsing), [Selectors](Selectors), [
 | `lxb_dom_node_insert_child(to, node)` | `parsec_append(doc, to, node)` | `doc.append(to, node)` | Refuses cycles. |
 | `lxb_dom_node_insert_before(to, node)` | `parsec_insert_before(doc, parent_of_to, node, to)` | `doc.insert_before(parent_of_to, node, Some(to))` | Lexbor's `to` is the sibling; Parsec takes the parent and the sibling. |
 | `lxb_dom_node_insert_after(to, node)` | `parsec_insert_before(doc, parent_of_to, node, parsec_next_sibling(doc, to))` | `doc.insert_before(parent_of_to, node, doc.next_sibling(to))` | `PARSEC_NO_NODE` as the sibling puts it last. |
-| `lxb_dom_node_remove(node)` | `parsec_remove(doc, node)` | `doc.remove(node)` | |
-| `lxb_dom_node_destroy`, `lxb_dom_node_destroy_deep` | `parsec_remove(doc, node)` | `doc.remove(node)` | Nothing to free; the memory goes with the document. |
+| `lxb_dom_node_remove(node)` | `parsec_detach(doc, node)` | `doc.detach(node)` | Out of the tree and still usable, to insert again. |
+| `lxb_dom_node_destroy`, `lxb_dom_node_destroy_deep` | `parsec_remove(doc, node)` | `doc.remove(node)` | Takes it out for good, with everything in it. Nothing to free: the memory goes with the document, and the node reads as nothing until then. `lxb_dom_node_destroy` leaves the children; to keep them, move them out first. |
 
 </details>
 
@@ -217,7 +217,8 @@ Parsec:
     /* zero goes before first: Parsec takes the parent too. */
     parsec_node ul = parsec_parent(doc, first);
     parsec_insert_before(doc, ul, zero, first);
-    /* The second li goes. Nothing to destroy: it's freed with the document. */
+    /* The second li goes for good: two reads as nothing from here on, and
+     * its memory goes with the document. */
     parsec_node two = parsec_next_sibling(doc, first);
     parsec_remove(doc, two);
 
@@ -345,7 +346,8 @@ doc.insert_before(ul, c, doc.next_sibling(b)).unwrap();
 let d = new_li(&mut doc, "d");
 doc.append(ul, d).unwrap();
 
-// lxb_dom_node_remove(b), or lxb_dom_node_destroy_deep(b).
+// lxb_dom_node_destroy_deep(b). For lxb_dom_node_remove(b) alone, to
+// put b somewhere else, it's doc.detach(b).
 doc.remove(b);
 
 assert_eq!(doc.inner_html(ul), "<li>a</li><li>c</li><li>d</li>");

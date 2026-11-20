@@ -38,7 +38,7 @@ For any input across those boundaries:
 
 | Weakness | What an attacker would try | Defence | Evidence |
 |---|---|---|---|
-| Use after free, dangling pointers | Keep a node, remove it, use it | Nodes are ids into an arena that never frees or reuses a slot; no node pointer is ever handed out | [Thread safety and memory safety](Thread-safety-and-memory-safety#node-handles-cant-dangle) |
+| Use after free, dangling pointers | Keep a node, remove it, use it | Nodes are ids into an arena that never frees or reuses a slot, and a removed node's id reads as nothing; no node pointer is ever handed out | [Thread safety and memory safety](Thread-safety-and-memory-safety#node-handles-cant-dangle) |
 | Out-of-bounds access, buffer overflow | Lengths and offsets the parser doesn't expect | Safe Rust with bounds checks everywhere, and one `unsafe` block with its reasoning written beside it | [The one `unsafe` block](Thread-safety-and-memory-safety#the-one-unsafe-block) |
 | Data races | Share a document across threads | `Document` is plain owned data: `Send` and `Sync` by construction, edits need `&mut` | [Threads](Thread-safety-and-memory-safety#threads) |
 | Stack exhaustion | Nesting tens of thousands deep | Tree walks, `select`, serialization and copying keep their own stacks or follow the tree's links. Selector parsing and matching recurse with the selector's own nesting, which is capped at 32 | A test copies 20,000 levels of nesting on a 256 KB stack ([Limits](Limits-and-hostile-input)) |

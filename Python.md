@@ -70,7 +70,8 @@ These were checked against selectolax 1.0.2 by running the same calls through bo
 |---|---|---|
 | `<a href>`'s `attributes` | `{'href': None}` | `{'href': ''}`. Parsec's tree doesn't yet record whether a value was written. |
 | A selector that doesn't parse | `SelectolaxError` | [`SelectorError`](#errors), a `ValueError` |
-| A node after `decompose()` | freed; reading it gives an empty element | still there, detached: readable, and can be inserted again |
+| A node after `decompose()` | freed; reading it gives an empty element | reads as empty too, and so does every node that was in it, but it keeps its `tag`; `xpath()` from it and putting it back raise `ValueError` |
+| `remove()` | the same as `decompose()` | takes the node out but keeps it readable, to put back with `move=True` |
 | `attrs.items()`, `keys()`, `values()` | iterators | lists |
 | `iter()`, `traverse()` | generators | iterators over a list taken when you call them |
 | `bytes` in | UTF-8, or sniffed with `encoding=True` | sniffed as a browser sniffs them; see [Bytes and encodings](#bytes-and-encodings) |
@@ -144,7 +145,8 @@ A node is its parser plus a position in the tree, so it stays valid after any ed
 | `css(query)`, `css_first(...)`, `css_matches(...)`, `any_css_matches(...)` | as on the parser, but under this node, and counting the node itself, as selectolax does |
 | `xpath(query, **variables)` | an XPath query with this node as the context, as lxml's `element.xpath()` |
 | `source_range`, `end_tag_range`, `position`, `attribute_range(name)` | where the node was written; see [Positions](#positions) |
-| `decompose()`, `remove()` | take the node out of the tree; it stays readable |
+| `decompose(recursive=True)` | takes the node out for good: see [Decompose or remove](#decompose-or-remove). `ValueError` for the document node, as in selectolax |
+| `remove(recursive=True)` | takes the node out of the tree, still readable, to keep or put back with `move=True` |
 | `unwrap(delete_empty=False)` | replaces the element with its contents; an empty one stays unless `delete_empty` |
 | `unwrap_tags(...)`, `strip_tags(...)` | as on the parser, under this node |
 | `insert_before(value, move=False)`, `insert_after(...)`, `insert_child(...)`, `replace_with(...)` | put `value` beside, inside (last) or in place of the node: a `str` or `bytes` goes in as text, never parsed; a `Node` goes in as a copy, from this page or another, or itself with `move=True` |
@@ -153,6 +155,27 @@ A node is its parser plus a position in the tree, so it stays valid after any ed
 | `parser` | the `HTMLParser` it belongs to |
 
 To insert markup rather than text, parse it and pass the node: `div.insert_child(HTMLParser("<b>new</b>", is_fragment=True).root)`.
+
+### Decompose or remove
+
+Both take a node out of the page. What's different is the handle you're left holding.
+
+After `remove()`, it's still the node: `html`, `text()` and `css()` read what it had, and `insert_child(node, move=True)` puts it back. After `decompose()`, it's gone, and so is every node that was inside it. A handle you kept for any of them reads as empty instead of quietly giving you the old text:
+
+```python
+page = HTMLParser("<ul><li>one <b>bold</b></li><li>two</li></ul>")
+first = page.css_first("li")
+bold = first.css_first("b")
+first.decompose()
+first.html, first.text(), first.attributes, first.parent   # '', '', {}, None
+bold.html, bold.css("*")                                    # '', []
+first.tag                                                   # 'li'
+page.css_first("ul").insert_child(first, move=True)         # ValueError
+```
+
+A decomposed node keeps its `tag` and its `is_*_node` answers, so you can still tell what it was. Its attributes can't be set, `xpath()` from it raises `ValueError`, and so does inserting or copying it anywhere.
+
+The edits that throw nodes away are decomposes too: `unwrap()` decomposes the element it unwrapped (the children it moved out are the same nodes, still live), `strip_tags()` decomposes what it strips, setting `inner_html` decomposes the old contents, and `merge_text_nodes()` decomposes the text nodes it joined. `replace_with()` keeps the node it replaced, as the DOM's `replaceWith` does, so you can put it in somewhere else. A node moved here from another page with `move=True` is taken out of that page and stays readable there.
 
 ## Attributes
 
@@ -180,7 +203,7 @@ page.xpath("//li[@data-sku=$sku]", sku="B2")   # [<Node li>]
 
 Keyword arguments bind `$variables`: a `str`, `bytes`, `int`, `float` or `bool`. A query that doesn't parse, or uses a `$variable` you didn't pass, raises `XPathError`, a `ValueError`. Names match as lxml matches them in HTML, lowercase and in no namespace: `//div` finds every div, `//DIV` none. A `<template>`'s contents aren't in the tree a query walks. The [XPath](XPath) page has the engine's limits; a query that would run for hours stops with an `XPathError`.
 
-The first query after the page changes indexes it, once, and later queries reuse the index until the next edit. The index lives on the parser, so threads share it, and a query lets go of the GIL while it runs, as `css()` does. A node you've removed can still be queried: its subtree is a tree of its own, so `//li` from it finds the `li`s under it.
+The first query after the page changes indexes it, once, and later queries reuse the index until the next edit. The index lives on the parser, so threads share it, and a query lets go of the GIL while it runs, as `css()` does. A node you've taken out with `remove()` can still be queried: its subtree is a tree of its own, so `//li` from it finds the `li`s under it. One you've decomposed raises `ValueError`.
 
 What's different from lxml: no `namespaces=` (HTML names have no prefixes), no `smart_strings` (a string is a plain `str`, without `.getparent()`), and no compiled `etree.XPath` object; each call compiles its query, which takes microseconds.
 

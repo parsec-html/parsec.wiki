@@ -13,8 +13,8 @@ pub type NodeId = u32;
 A node's index in its document. It's `Copy`, cheap, and only means something together with the document it came from.
 
 - The document node (or fragment node) is always `0`, which `Document::root()` returns.
-- Ids are never reused. A removed node keeps its id and stays in the [arena](Glossary#arena) (see [Editing](Editing#what-removal-means)).
-- Every method that takes a `NodeId` panics with an index-out-of-bounds error if the id is `doc.len()` or more. An id from a different document doesn't panic as long as it's in range; it just names some other node. Planned: handles that can tell when their node was removed ([#12](https://github.com/parsec-html/parsec/issues/12)).
+- Ids are never reused. A removed node keeps its id and stays in the [arena](Glossary#arena), but reads as nothing; `is_removed(id)` says whether it was (see [Editing](Editing#what-removal-means)).
+- Every method that takes a `NodeId` panics with an index-out-of-bounds error if the id is `doc.len()` or more. An id from a different document doesn't panic as long as it's in range; it just names some other node.
 
 ## `Document`
 
@@ -57,7 +57,8 @@ All of these return `None` where the spec's DOM would return null.
 
 | Method | Returns |
 |---|---|
-| `parent(&self, id) -> Option<NodeId>` | The parent, or `None` for the root, for a detached node, and for a template's contents node. |
+| `parent(&self, id) -> Option<NodeId>` | The parent, or `None` for the root, for a detached or removed node, and for a template's contents node. |
+| `is_removed(&self, id) -> bool` | Whether `remove` took the node out, or a node it was inside. Every reader here gives `None`, nothing or `""` for such a node. |
 | `first_child(&self, id) -> Option<NodeId>` | The first child. |
 | `last_child(&self, id) -> Option<NodeId>` | The last child. |
 | `prev_sibling(&self, id) -> Option<NodeId>` | The sibling before. |

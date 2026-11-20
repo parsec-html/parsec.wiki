@@ -2,6 +2,18 @@ There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 
 
 ## Unreleased
 
+### A node you hold after it's removed reads as nothing
+
+[PR #121](https://github.com/parsec-html/parsec/pull/121), closing [#12](https://github.com/parsec-html/parsec/issues/12), with the core from Netweir ([netweir/netweir#346](https://github.com/netweir/netweir/pull/346)). This finishes M2.
+
+- `Document::remove` is now for good. The node and everything in it (a template's contents and a shadow host's shadow tree too) read as nothing from then on: `None` from the readers that return an `Option`, no children or attributes, `""` from the serializers and `text`, no selector matches. `append`, `insert_before` and `attach_shadow` with one return the new `EditError::Removed`, and the attribute setters leave it alone. `kind` keeps the kind, and an element its name. See [Editing](Editing#what-removal-means).
+- `Document::detach` is the old `remove`: out of the tree and still usable, to move. `Document::is_removed(id)` is new.
+- **Rust behaviour change:** code that took a node out with `remove` and inserted it again now gets `EditError::Removed`. Call `detach` there instead.
+- C: **`parsec_remove` changes meaning the same way**, as `lxb_dom_node_destroy_deep` does in Lexbor. `parsec_detach` (as `lxb_dom_node_remove`) and `parsec_node_is_removed` are new, and so is `PARSEC_ERR_REMOVED` (14), from inserting, editing or querying a removed node. The readers return `PARSEC_NO_NODE`, 0, NULL, `""` or false for one, all but its type, namespace and name. See [C API](C-API#removed-and-detached-nodes) and [Moving from Lexbor](Moving-from-Lexbor).
+- **Python behaviour change:** `decompose()` is for good, as selectolax's is. A decomposed node, and any node inside it, reads as empty but keeps its `tag`; `xpath()` from it and inserting or copying it raise `ValueError`, and so does decomposing the document node. `remove()` keeps the node readable, to put back with `move=True`, and so does `replace_with()` for the node it replaced. `unwrap()`, `strip_tags()`, the `inner_html` setter and `merge_text_nodes()` decompose what they throw away. See [Python](Python#decompose-or-remove).
+- JavaScript: `node.remove()` keeps the node usable, as the DOM's `ChildNode.remove()` does, so nothing changes there.
+- Tests: the core's own for every reader, editing, a parent's subtree, templates, shadow trees and selectors; a C section on removed and detached nodes, under ASan and UBSan in CI; pytest for each Python call that takes a node out; and a package test for JavaScript's `remove()`.
+
 ### Bytes in from Python, JavaScript and C
 
 [PR #118](https://github.com/parsec-html/parsec/pull/118), closing [#116](https://github.com/parsec-html/parsec/issues/116). The bindings decode a page given as bytes the way `parse_bytes` does, whole or as it arrives:

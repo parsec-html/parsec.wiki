@@ -103,9 +103,9 @@ For comparison, Lexbor has no thread-safety story: an old answer that it was thr
 
 ### Node handles can't dangle
 
-In Lexbor a node is a pointer, and a pointer to a node that's been destroyed is a use-after-free; there's no reference counting, which has been an open issue since 2021 ([lexbor#132](https://github.com/lexbor/lexbor/issues/132)). In Parsec a node is a `NodeId`, an index into the document's vector of nodes. Removing a node only unlinks it; it stays in the vector until the document is dropped, and ids are never reused. So a stale id still names the node you removed, and using it is safe.
+In Lexbor a node is a pointer, and a pointer to a node that's been destroyed is a use-after-free; there's no reference counting, which has been an open issue since 2021 ([lexbor#132](https://github.com/lexbor/lexbor/issues/132)). In Parsec a node is a `NodeId`, an index into the document's vector of nodes. A removed node stays in the vector until the document is dropped, and ids are never reused, so using a stale id is safe. It's also not misleading: `remove` marks the node and everything in it, and from then on each of their ids reads as nothing (no parent, children, attributes, text or markup) and can't be inserted again. `detach` is the one that keeps a subtree whole, to move it.
 
-What an id can't tell you on its own is whether its node is still in the tree; check `doc.parent(id)`. And an id is only meaningful with the document it came from: an id from another document won't crash anything, but it names a different node. Ids that detect removal are planned in [#12](https://github.com/parsec-html/parsec/issues/12).
+`doc.is_removed(id)` tells you whether its node was removed, and `doc.parent(id)` whether a live one is in the tree. An id is only meaningful with the document it came from: an id from another document won't crash anything, but it names a different node.
 
 ### The one `unsafe` block
 

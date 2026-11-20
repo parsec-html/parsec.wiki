@@ -56,7 +56,7 @@ The `&name;` forms such as `&amp;`, `&lt;` and `&nbsp;`. The HTML Standard lists
 
 ## NodeId
 
-Parsec's handle for a node: a `u32` index into the document's [arena](#arena). You read and change nodes by passing their ids to the document. A removed node's id stays valid, because nothing is freed until the document goes. See [The document tree](The-document-tree#nodeid).
+Parsec's handle for a node: a `u32` index into the document's [arena](#arena). You read and change nodes by passing their ids to the document. A removed node's id stays valid, because nothing is freed until the document goes, and reads as nothing: no parent, children, attributes or text. See [The document tree](The-document-tree#nodeid).
 
 ## Noah's Ark clause
 
