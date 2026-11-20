@@ -131,7 +131,7 @@ And outside the tree builder:
 
 And in CSS, where a stylesheet can nest and multiply itself:
 
-- A nesting limit on stylesheets. The CSS parser doesn't recurse, but plenty of what reads its output does, a derived `clone()` and the cascade among them. So functions, blocks and rules nest at most 512 deep, counted together (`parsec_css::MAX_NESTING`). Anything that would open deeper is skipped whole as it's read, and a rule dropped that way is an `InvalidRule` error. The cascade then looks at most 256 rules deep.
+- A nesting limit on stylesheets. The CSS parser doesn't recurse, but plenty of what reads its output does, a derived `clone()` and the cascade among them. So functions, blocks and rules nest at most 256 deep, counted together (`parsec_css::MAX_NESTING`). Anything that would open deeper is skipped whole as it's read, and a rule dropped that way is an `InvalidRule` error. The cascade then looks at most 128 rules deep.
 - A byte cap on `var()`. Each custom property can refer to the one before it twice, and the value doubles at every step. A substituted value may copy in 1 MiB of the stylesheet at most; past that it's invalid at computed-value time, as the spec lets a browser decide.
 - A cap on nested selectors. A nested rule writes its parent's selectors into its own, and `& &` doubles them per level. A nested rule's selectors stop at 64 KiB with their parents written in; past that, the rule and everything in it is ignored. A lone parent goes in as it is, `div p`, rather than as `:is(div) p`: the two match the same elements with the same specificity, and nested `:is()`s cost twice as much to match at every level.
 - Cascade layers in a map, and names 64 parts long at most, so `@layer a.a.a…` doesn't scan every name for every part.
