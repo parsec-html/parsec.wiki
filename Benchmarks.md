@@ -274,6 +274,192 @@ The same run then styles each of the 13 real pages: parsed, then every element's
 
 To run only this table: `cargo run --release --manifest-path bench/Cargo.toml -- css`. It needs the real pages and the stylesheets from `bench/fetch-pages.sh`.
 
+## The final boss
+
+Everything above is one clean page at a time, already decoded. A crawler's day isn't like that. It gets 1,000 pages of whatever the web sent: scraps of broken markup, a page in Shift_JIS whose `<meta>` says UTF-8, and now and then 25 MB of table. The final boss is that day, built from a seed, fed to each parser as bytes, and timed per page with the process's peak memory. It answers a different question from the tables above: not how fast, but whether anything falls over, and what a whole batch costs.
+
+### The batch
+
+Seed `20261119`. Page `i` is built from the seed and `i` alone, so the same seed gives the same bytes, in the same order, for every parser and on every run; the bench prints an FNV-1a fingerprint of every byte so you can check (`de2480edafa2baa9` here, with `bench/corpus` from `bench/fetch-pages.sh`). The categories are shuffled through the batch by the same seed. Out of 1,000:
+
+| Category | Pages | Bytes | What's in it |
+|---|---:|---:|---|
+| Fragments | 900 | 1.4 MB | One to six kinds of breakage each, a few hundred bytes. |
+| Real pages | 46 | 33.0 MB | The twelve corpus pages under 2 MB, as served, in turn. |
+| Encodings | 44 | 36.6 MB | Real pages re-encoded, four of each of eleven quirks. |
+| Giants | 10 | 194.2 MB | 10 to 30 MB each, three kinds. |
+
+Why that mix: by count, a crawl is mostly small, odd pages, and fragments are where per-page overhead shows. By bytes it's the giants, 1% of the pages and three quarters of the input, and they're where memory and slow paths show. Encodings at 4% is more than a modern crawl sees, on purpose, so each quirk gets four pages. The parsing takes about 1.5 s for Parsec and 6 for html5ever, and three runs of every parser took 5 minutes 36 seconds here, 34 seconds of it on the CPU and most of the rest waiting for the load to settle.
+
+**Fragments** pick from: unclosed tags; misnested ones (`<b><i>x</b></i>`, `<a><div></a>`, `<p><table><p>`, nested `<form>`s); stray end tags (`</p>`, `</table>`, `</td>`, `</br>`, `</body>`); unquoted and duplicate attributes, `a=b=c`, quotes that don't match; `<` in text, `<?php ?>`, `<!x`; NUL bytes in text, tag names and attributes; bare `&`, `&amp` and `&lt3` without semicolons; numeric references out of range or to surrogates, `&#0;`, `&#128;`, `&#99999999999999999999;`, `&#x;`; long named-reference prefixes (`&notit;`, `&CounterClockwiseContourIntegra`, references inside `href`); table soup with text, a `<caption>` mid-row; `<select>`, `<svg>`, `<math>` and `<foreignObject>` mixed up; `<template>`, including `shadowrootmode`; runs of formatting tags before paragraphs. One in five starts with an odd doctype (HTML 4.01, `<!doctype>`, one never closed). One in twenty adds 1,000 to 5,000 levels of nesting, of `<div>`, `<span>`, `<b>`, `<a>`, `<ul><li>`, `<table><tr><td>`, `<svg><g>` or `<i><div>`. Two in five end with something left open to the end of the input: a comment, CDATA, `<script>`, `<textarea>`, `<title>`, `<style>`, `<plaintext>`, `<xmp>`, an attribute's quote, a tag, `<!`, `</`, `&#x`.
+
+**Encodings**, each with 50 to 300 paragraphs of text in the encoding's own script added so the decoders do real work (a character the encoding lacks becomes a numeric reference):
+
+1. Shift_JIS, declared by `<meta charset>`.
+2. windows-1251, declared.
+3. GBK, declared.
+4. EUC-KR, declared.
+5. UTF-16LE with a BOM, while the page's `<meta>` still says UTF-8.
+6. UTF-16BE with a BOM, the same.
+7. A `<meta>` that lies: says UTF-8, bytes are windows-1251.
+8. A BOM that disagrees: UTF-8 BOM, `<meta charset=windows-1251>`.
+9. A transport hint: EUC-KR bytes, `charset=euc-kr` as from an HTTP header, and a `<meta>` saying ISO-8859-1.
+10. UTF-8 with Japanese, Russian, Chinese and Korean text and no declaration at all.
+11. UTF-8 with invalid bytes every few kilobytes: `FF`, overlong `C0 AF`, a surrogate `ED A0 80`, a cut-off `E2 82`, a lone `80`, `F4 90 80 80` past U+10FFFF.
+
+**Giants**: real pages run together (whole documents, doctypes and all, the 15.8 MB HTML Standard among them); one huge table of rows where every tenth row leaves its cells open; and one paragraph that's a single text node of character references, named, numeric, unterminated and invalid, with words between.
+
+### What each parser is given
+
+- **Parsec**: `parsec_encoding::parse_bytes`, with `Options::transport` set when the page has a transport hint. That's the browser's algorithm: BOM, transport, prescan, UTF-8 detection, windows-1252, and a second parse if a later `<meta>` changes the encoding.
+- **Lexbor 3.0.1**, with its own pieces: `lxb_encoding_bom_sniff`, then `lxb_encoding_data_by_pre_name` for the transport label, then `lxb_html_encoding_prescan` over the first 1,024 bytes with `lxb_encoding_data_prescan_validate`, then windows-1252, since Lexbor has no detector to guess UTF-8. Anything not UTF-8 is decoded by its encoding module to UTF-8 (`lxb_encoding_decode_*` and `lxb_encoding_encode_utf_8`), and the result goes to `lxb_html_document_parse`. UTF-8, and pure ASCII in an encoding that keeps ASCII, skip the decode and go straight in, as a caller would do. So invalid UTF-8 reaches Lexbor's parser as it is, and Lexbor never parses again for a late `<meta>`.
+- **html5ever 0.40.1** takes text, not bytes, so encoding_rs decodes for it with Parsec's sniffing (`parsec_encoding::sniff`), without the second parse. That's labelled html5ever below, but its encoding handling is encoding_rs's.
+
+### How it's run
+
+The bench re-runs itself three levels deep. For each parser it starts a process that builds the pages and writes them, one at a time, to a worker of that parser over a pipe. The worker reads each page into one buffer it keeps, times bytes to finished document, then counts the elements and frees the document outside the time. Its peak is `getrusage(RUSAGE_CHILDREN)`'s `ru_maxrss`, read by the process in the middle, whose only children are that parser's workers (bytes on macOS, kilobytes on Linux, both handled). The "no parser" row is a worker that reads the pages and does nothing else: 32 MB, the buffer for the biggest page.
+
+A page still parsing after 10 seconds is a timeout. A watchdog thread in the worker ends it, and a new worker carries on from the next page, as it does after a crash, a panic or an abort, so one bad page costs one page. A timeout counts as 10 s in the totals. A document with fewer than three elements (`html`, `head` and `body` are always there) counts as no document.
+
+Each parser's element count, walked in tree order from the document without going into template contents or shadow roots, is compared with Parsec's on every page. A `<template shadowrootmode>` is a shadow root in Parsec, as the spec now has it, and an element in Lexbor 3.0.1 and html5ever, so Parsec counts it as the element.
+
+Each of the three runs per parser waits for the one-minute load average to fall below 2 first, for up to two hours in all, and a different parser goes first each run. Numbers are medians of the three runs: of the total, of the slowest page, of the peak and of each category's time.
+
+### Results
+
+19 November 2026, the same M2 Max, Parsec at ff26ac9, load 1.68 to 1.98 at the start of every run.
+
+| | Seconds per 1,000 pages | Slowest page | Peak RSS | Crashes | Timeouts | Refused | No document |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Parsec | 1.49 | 0.258 s | 512 MB | 0 | 0 | 0 | 0 |
+| Lexbor 3.0.1 | 1.93 | 0.249 s | 1,044 MB | 0 | 0 | 0 | 0 |
+| html5ever 0.40.1 | 5.99 | 0.811 s | 673 MB | 0 | 0 | 0 | 0 |
+| No parser | | | 32 MB | | | | |
+
+Per category, the seconds for all the pages in it, slowest page in brackets:
+
+| | Pages | MB | Parsec | Lexbor | html5ever |
+|---|---:|---:|---:|---:|---:|
+| Fragments | 900 | 1.4 | 0.048 (0.013) | 0.406 (0.060) | 0.754 (0.114) |
+| Real pages | 46 | 33.0 | 0.059 (0.003) | 0.134 (0.009) | 0.293 (0.015) |
+| Encodings | 44 | 36.6 | 0.064 (0.003) | 0.178 (0.011) | 0.306 (0.015) |
+| Giants | 10 | 194.2 | 1.317 (0.258) | 1.214 (0.249) | 4.631 (0.811) |
+| Real pages run together | 4 | | 0.257 | 0.365 | 1.041 |
+| One huge table | 3 | | 0.466 | 0.557 | 1.793 |
+| One text node of references | 3 | | 0.580 | 0.278 | 1.809 |
+
+What it shows:
+
+- **Nothing fell over.** No crash, panic, abort or timeout for any of the three, and every page gave each of them a document. On all 1,000 pages the three element counts agree.
+- **Small pages.** Lexbor takes 0.45 ms a fragment and Parsec 53 µs, 8.5 times less; html5ever takes 0.84 ms. On fragments this small that's mostly the cost of setting up a document, which Lexbor does with memory pools allocated up front.
+- **Real and re-encoded pages.** Parsec is 2.3 times as fast as Lexbor on the real pages (560 MB/s to 246) and 2.8 times on the re-encoded ones (572 to 206), where Lexbor's decode to code points and back to UTF-8 is part of its time.
+- **Giants: Lexbor's.** Over the ten, Lexbor is 8% faster, and the reason is the three reference-heavy text nodes, where it's 2.1 times as fast as Parsec. Parsec is ahead on the run-together pages (1.42 times) and the table (1.20). That text-node case is one to fix.
+- **Memory.** Parsec's peak is under half of Lexbor's and three quarters of html5ever's. Every peak includes the harness's 32 MB.
+
+A second set of three runs, later the same day with Parsec at 52cd8fa (no parser change between the two), load 1.75 to 1.90, came out within 2% on every time: 1.48, 1.90 and 5.90 seconds per 1,000 pages, giants 1.305, 1.195 and 4.559 s, the reference-heavy text nodes 0.577 s for Parsec and 0.281 for Lexbor. Peaks move more between runs: Parsec 512 MB both times, Lexbor 1,044 then 1,113 MB, html5ever 673 then 706.
+
+### Raw output
+
+The first set of three:
+
+```
+Lexbor 3.0.1, html5ever 0.40.1, Ada 4.0.0, Parsec ff26ac9; macos aarch64, 12 threads available
+
+The final boss: 1000 pages, seed 20261119, 3 runs per parser
+  fragments      900 pages       1.4 MB
+  real pages      46 pages      33.0 MB
+  encodings       44 pages      36.6 MB
+  giants          10 pages     194.2 MB
+  fingerprint of every byte, in order: de2480edafa2baa9
+  run 1 Parsec     load 1.98 at start, 1.5 s
+  run 1 Lexbor     load 1.98 at start, 1.9 s
+  run 1 html5ever  load 1.98 at start, 6.0 s
+  run 1 no parser  load 1.68 at start, 0.0 s
+  run 2 Lexbor     load 1.68 at start, 1.9 s
+  run 2 html5ever  load 1.68 at start, 6.0 s
+  run 2 no parser  load 1.94 at start, 0.0 s
+  run 2 Parsec     load 1.94 at start, 1.5 s
+  run 3 html5ever  load 1.94 at start, 6.0 s
+  run 3 no parser  load 1.87 at start, 0.0 s
+  run 3 Parsec     load 1.87 at start, 1.5 s
+  run 3 Lexbor     load 1.87 at start, 1.9 s
+
+median         s/1,000 pages  slowest page   peak RSS  crashes  timeouts  refused  no document
+Parsec                  1.49       0.258 s     512 MB        0         0        0            0
+Lexbor                  1.93       0.249 s    1044 MB        0         0        0            0
+html5ever               5.99       0.811 s     673 MB        0         0        0            0
+no parser                  -             -      32 MB        -         -        -            -
+
+Per category, median seconds for the pages in it (slowest page in brackets)
+              pages        MB                 Parsec                 Lexbor              html5ever
+fragments       900       1.4      0.048 s ( 0.013 s)      0.406 s ( 0.060 s)      0.754 s ( 0.114 s)
+real pages       46      33.0      0.059 s ( 0.003 s)      0.134 s ( 0.009 s)      0.293 s ( 0.015 s)
+encodings        44      36.6      0.064 s ( 0.003 s)      0.178 s ( 0.011 s)      0.306 s ( 0.015 s)
+giants           10     194.2      1.317 s ( 0.258 s)      1.214 s ( 0.249 s)      4.631 s ( 0.811 s)
+  real pages run together         4                0.257 s                0.365 s                1.041 s
+  one huge table                  3                0.466 s                0.557 s                1.793 s
+  one text node of references     3                0.580 s                0.278 s                1.809 s
+Parsec's slowest page: 945 (giants, one text node of references, 21.8 MB), 0.258 s
+Lexbor's slowest page: 581 (giants, one huge table, 27.6 MB), 0.249 s
+html5ever's slowest page: 945 (giants, one text node of references, 21.8 MB), 0.811 s
+Pages where Lexbor's element count differs from Parsec's: 0 (fragments 0, real 0, encodings 0, giants 0)
+Pages where html5ever's element count differs from Parsec's: 0 (fragments 0, real 0, encodings 0, giants 0)
+Load average at the start of each run: 1.98, 1.94, 1.87, 1.98, 1.68, 1.87, 1.98, 1.68, 1.94, 1.68, 1.94, 1.87
+No crashes or timeouts.
+```
+
+The second:
+
+```
+Lexbor 3.0.1, html5ever 0.40.1, Ada 4.0.0, Parsec 52cd8fa; macos aarch64, 12 threads available
+
+The final boss: 1000 pages, seed 20261119, 3 runs per parser
+  fragments      900 pages       1.4 MB
+  real pages      46 pages      33.0 MB
+  encodings       44 pages      36.6 MB
+  giants          10 pages     194.2 MB
+  fingerprint of every byte, in order: de2480edafa2baa9
+  run 1 Parsec     load 1.90 at start, 1.5 s
+  run 1 Lexbor     load 1.90 at start, 1.9 s
+  run 1 html5ever  load 1.83 at start, 5.9 s
+  run 1 no parser  load 1.76 at start, 0.0 s
+  run 2 Lexbor     load 1.76 at start, 1.9 s
+  run 2 html5ever  load 1.76 at start, 5.9 s
+  run 2 no parser  load 1.80 at start, 0.0 s
+  run 2 Parsec     load 1.80 at start, 1.5 s
+  run 3 html5ever  load 1.80 at start, 5.9 s
+  run 3 no parser  load 1.75 at start, 0.0 s
+  run 3 Parsec     load 1.75 at start, 1.5 s
+  run 3 Lexbor     load 1.75 at start, 1.9 s
+
+median         s/1,000 pages  slowest page   peak RSS  crashes  timeouts  refused  no document
+Parsec                  1.48       0.258 s     512 MB        0         0        0            0
+Lexbor                  1.90       0.241 s    1113 MB        0         0        0            0
+html5ever               5.90       0.799 s     706 MB        0         0        0            0
+no parser                  -             -      32 MB        -         -        -            -
+
+Per category, median seconds for the pages in it (slowest page in brackets)
+              pages        MB                 Parsec                 Lexbor              html5ever
+fragments       900       1.4      0.049 s ( 0.014 s)      0.401 s ( 0.060 s)      0.757 s ( 0.109 s)
+real pages       46      33.0      0.059 s ( 0.003 s)      0.131 s ( 0.008 s)      0.292 s ( 0.015 s)
+encodings        44      36.6      0.066 s ( 0.003 s)      0.175 s ( 0.010 s)      0.300 s ( 0.014 s)
+giants           10     194.2      1.305 s ( 0.258 s)      1.195 s ( 0.241 s)      4.559 s ( 0.799 s)
+  real pages run together         4                0.258 s                0.380 s                1.008 s
+  one huge table                  3                0.460 s                0.538 s                1.739 s
+  one text node of references     3                0.577 s                0.281 s                1.781 s
+Parsec's slowest page: 945 (giants, one text node of references, 21.8 MB), 0.258 s
+Lexbor's slowest page: 581 (giants, one huge table, 27.6 MB), 0.241 s
+html5ever's slowest page: 945 (giants, one text node of references, 21.8 MB), 0.799 s
+Pages where Lexbor's element count differs from Parsec's: 0 (fragments 0, real 0, encodings 0, giants 0)
+Pages where html5ever's element count differs from Parsec's: 0 (fragments 0, real 0, encodings 0, giants 0)
+Load average at the start of each run, by parser: 1.90, 1.80, 1.75, 1.90, 1.76, 1.75, 1.83, 1.76, 1.80, 1.76, 1.80, 1.75
+No crashes or timeouts.
+```
+
+To run it: `cargo run --release --manifest-path bench/Cargo.toml -- boss` after `bench/fetch-pages.sh`. Without `bench/corpus` it still runs, with generated shop listings in place of the real pages, and says so. `--runs`, `--pages`, `--seed` and `--tools parsec,lexbor,html5ever,none` change the batch, `--now` skips waiting for a quiet machine, and `boss-page N` prints page `N`'s bytes, to look into one.
+
+In CI, the bench job runs `boss --smoke`: 300 pages, giants capped at 2 MB, Parsec only, once, and it fails on any crash, timeout, refused page or page without a document. It's a robustness check, not a speed gate.
+
 ## Running it
 
 ```sh
@@ -314,5 +500,6 @@ The times exclude reading the file. They're best-of-N, which shows what the code
 ## See also
 
 - [Limits and hostile input](Limits-and-hostile-input), for the hostile inputs `hostile.rs` times.
+- [Encoding](Encoding), for how Parsec sniffs the encodings the final boss throws at it.
 - [Roadmap](Roadmap#m1-proof), for milestone M1, which these benchmarks finished.
 - [Comparison with Lexbor](Comparison-with-Lexbor), for everything other than speed.
