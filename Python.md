@@ -71,6 +71,7 @@ These were checked against selectolax 1.0.2 by running the same calls through bo
 | A selector that doesn't parse | `SelectolaxError` | [`SelectorError`](#errors), a `ValueError` |
 | A node after `decompose()` | freed; reading it gives an empty element | reads as empty too, and so does every node that was in it, but it keeps its `tag`; `xpath()` from it and putting it back raise `ValueError` |
 | `remove()` | the same as `decompose()` | takes the node out but keeps it readable, to put back with `move=True` |
+| `root.decompose()` | `SelectolaxError`: the root can't be decomposed | decomposes the `<html>` element; only the document node itself raises `ValueError` |
 | `attrs.items()`, `keys()`, `values()` | iterators | lists |
 | `iter()`, `traverse()` | generators | iterators over a list taken when you call them |
 | `bytes` in | UTF-8, or sniffed with `encoding=True` | sniffed as a browser sniffs them; see [Bytes and encodings](#bytes-and-encodings) |
@@ -117,7 +118,7 @@ HTMLParser(html, is_fragment=False, fragment_tag="div", fragment_namespace="html
 | `errors` | the [parse errors](#parse-errors), a list of `ParseError` |
 | `encoding` | the Encoding Standard's name for what `bytes` were decoded from (`"UTF-8"`, `"Shift_JIS"`), what a browser's `document.characterSet` says; `None` for a `str` |
 | `encoding_confidence` | `"certain"` or `"tentative"`, as the HTML Standard says; `None` for a `str` |
-| `line_col(offset)` | the `(line, column)` of an offset into the input, counted as `source_range` counts |
+| `line_col(offset)` | the `(line, column)` of an offset into the input, counted as `source_range` counts. With neither `positions=True` nor `errors=True` there's no input kept to count against, and the offset is a UTF-8 byte offset into the parsed text instead |
 | `create_node(tag)` | a new element, not yet in the tree |
 | `merge_text_nodes()` | joins each run of adjacent text nodes into one |
 | `strip_tags(tags, recursive=False)` | removes every element matching each selector in `tags`, contents and all |
@@ -144,10 +145,10 @@ A node is its parser plus a position in the tree, so it stays valid after any ed
 | `css(query)`, `css_first(...)`, `css_matches(...)`, `any_css_matches(...)` | as on the parser, but under this node, and counting the node itself, as selectolax does |
 | `xpath(query, **variables)` | an XPath query with this node as the context, as lxml's `element.xpath()` |
 | `source_range`, `end_tag_range`, `position`, `attribute_range(name)` | where the node was written; see [Positions](#positions) |
-| `decompose(recursive=True)` | takes the node out for good: see [Decompose or remove](#decompose-or-remove). `ValueError` for the document node, as in selectolax |
+| `decompose(recursive=True)` | takes the node out for good: see [Decompose or remove](#decompose-or-remove). `ValueError` for the document node. selectolax refuses `root`, the `<html>` element, too; Parsec decomposes it |
 | `remove(recursive=True)` | takes the node out of the tree, still readable, to keep or put back with `move=True` |
 | `unwrap(delete_empty=False)` | replaces the element with its contents; an empty one stays unless `delete_empty` |
-| `unwrap_tags(...)`, `strip_tags(...)` | as on the parser, under this node |
+| `unwrap_tags(tags, delete_empty=False)`, `strip_tags(tags, recursive=False)` | as on the parser, under this node and counting the node itself, as selectolax does: `div.strip_tags(["div"])` takes the `div` out with everything in it |
 | `insert_before(value, move=False)`, `insert_after(...)`, `insert_child(...)`, `replace_with(...)` | put `value` beside, inside (last) or in place of the node: a `str` or `bytes` goes in as text, never parsed; a `Node` goes in as a copy, from this page or another, or itself with `move=True` |
 | `merge_text_nodes()` | as on the parser, under this node |
 | `is_element_node`, `is_text_node`, `is_comment_node`, `is_document_node`, `is_empty_text_node` | what kind of node it is |
@@ -205,6 +206,18 @@ Keyword arguments bind `$variables`: a `str`, `bytes`, `int`, `float` or `bool`.
 The first query after the page changes indexes it, once, and later queries reuse the index until the next edit. The index lives on the parser, so threads share it, and a query lets go of the GIL while it runs, as `css()` does. A node you've taken out with `remove()` can still be queried: its subtree is a tree of its own, so `//li` from it finds the `li`s under it. One you've decomposed raises `ValueError`.
 
 What's different from lxml: no `namespaces=` (HTML names have no prefixes), no `smart_strings` (a string is a plain `str`, without `.getparent()`), and no compiled `etree.XPath` object; each call compiles its query, which takes microseconds.
+
+Numbers turn into strings differently, too. Parsec follows XPath 1.0: as many digits as it takes to tell the number from every other, and never an exponent. libxml2, under lxml, rounds to 15 significant digits and switches to an exponent for big ones. `number()` follows the spec's grammar as well, which has no exponent.
+
+| | lxml | parsec_html |
+|---|---|---|
+| `string(1 div 3)` | `'0.333333333333333'` | `'0.3333333333333333'` |
+| `string(0.1 + 0.2)` | `'0.3'` | `'0.30000000000000004'` |
+| `string(10000000000000000)` | `'1e+16'` | `'10000000000000000'` |
+| `string(123456789012345678)` | `'1.23456789012346e+17'` | `'123456789012345680'` |
+| `number('1e3')` | `1000.0` | `nan` |
+
+A number that comes back as a number, `1 div 3` say, is the same `float` from both.
 
 ## Bytes and encodings
 
@@ -311,6 +324,7 @@ page.errors[1].code, page.errors[1].offset   # ('unexpected-end-tag', 5)
 | `TimeoutError` | a parse ran past its `budget` |
 | `ValueError` | input over 512 MiB; an edit that would put a node inside itself; `css_first(strict=True)` with more than one match; a `default_encoding` the Encoding Standard doesn't know; `feed()` or `close()` on a closed `StreamParser` |
 | `TypeError` | `html` that isn't `str` or `bytes`; `transport_encoding` or `default_encoding` with a `str`; inserting something that isn't text or a `Node`; an XPath variable that isn't a string, number or bool |
+| `OverflowError` | a negative number, or one too big for the platform, where a size or an offset goes: `max_depth=-1`, `line_col(-1)` |
 
 ## Speed
 
@@ -336,7 +350,7 @@ python bench.py
 
 ## Wheels
 
-The release builds a wheel for each CPython from 3.9 to 3.15 and for free-threaded 3.14t and 3.15t, on Linux (glibc and musl) and macOS, x86-64 and ARM, and Windows x86-64 and ARM. One more wheel uses the stable ABI that 3.15 brought for both builds of CPython (`abi3t`), so a newer Python than any of those still installs. That one is slower at making Python objects (31 ms against 22 ms for 400,000 nodes), which is why the per-version wheels come first.
+The release builds a wheel for each CPython from 3.9 to 3.15 and for free-threaded 3.14t and 3.15t, on Linux (glibc and musl) and macOS, x86-64 and ARM, and Windows x86-64 and ARM (Windows on ARM from 3.11). The release job fails if any of them is missing. 0.1.0 shipped without the ordinary 3.14 and 3.15 wheels on macOS and Windows, where pip falls back to the `abi3t` wheel on 3.15 and to the sdist on 3.14. One more wheel uses the stable ABI that 3.15 brought for both builds of CPython (`abi3t`), so a newer Python than any of those still installs. That one is slower at making Python objects (31 ms against 22 ms for 400,000 nodes), which is why the per-version wheels come first.
 
 ## Working on it
 
