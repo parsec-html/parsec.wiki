@@ -327,6 +327,75 @@ Each of the three runs per parser waits for the one-minute load average to fall 
 
 ### Results
 
+20 November 2026, the same M2 Max, Parsec at 4d6fe82 (after [#124](https://github.com/parsec-html/parsec/issues/124)), load 1.58 to 1.85 at the start of every run.
+
+| | Seconds per 1,000 pages | Slowest page | Peak RSS | Crashes | Timeouts | Refused | No document |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Parsec | 1.02 | 0.163 s | 516 MB | 0 | 0 | 0 | 0 |
+| Lexbor 3.0.1 | 1.94 | 0.247 s | 952 MB | 0 | 0 | 0 | 0 |
+| html5ever 0.40.1 | 5.99 | 0.804 s | 708 MB | 0 | 0 | 0 | 0 |
+| No parser | | | 32 MB | | | | |
+
+| | Pages | MB | Parsec | Lexbor | html5ever |
+|---|---:|---:|---:|---:|---:|
+| Fragments | 900 | 1.4 | 0.049 (0.014) | 0.407 (0.062) | 0.752 (0.107) |
+| Real pages | 46 | 33.0 | 0.057 (0.003) | 0.132 (0.008) | 0.298 (0.014) |
+| Encodings | 44 | 36.6 | 0.063 (0.003) | 0.179 (0.011) | 0.308 (0.014) |
+| Giants | 10 | 194.2 | 0.854 (0.163) | 1.221 (0.247) | 4.636 (0.804) |
+| Real pages run together | 4 | | 0.264 | 0.373 | 1.047 |
+| One huge table | 3 | | 0.363 | 0.556 | 1.799 |
+| One text node of references | 3 | | 0.211 | 0.280 | 1.790 |
+
+Parsec is ahead in every category and on every kind of giant. The reference-heavy text nodes were the one shape Lexbor won, twice as fast as Parsec, until [#124](https://github.com/parsec-html/parsec/issues/124): reference names now come from a hash table built at compile time, and a stretch of text reaches the tree builder in one run instead of a new one at every reference. Those three pages went from 0.58 s to 0.21, and the slowest page from 0.258 s to 0.163.
+
+```
+Lexbor 3.0.1, html5ever 0.40.1, Ada 4.0.0, Parsec 4d6fe82; macos aarch64, 12 threads available
+
+The final boss: 1000 pages, seed 20261119, 3 runs per parser
+  fragments      900 pages       1.4 MB
+  real pages      46 pages      33.0 MB
+  encodings       44 pages      36.6 MB
+  giants          10 pages     194.2 MB
+  fingerprint of every byte, in order: de2480edafa2baa9
+  run 1 Parsec     load 1.70 at start, 1.0 s
+  run 1 Lexbor     load 1.70 at start, 2.0 s
+  run 1 html5ever  load 1.58 at start, 6.0 s
+  run 1 no parser  load 1.82 at start, 0.0 s
+  run 2 Lexbor     load 1.82 at start, 1.9 s
+  run 2 html5ever  load 1.82 at start, 6.0 s
+  run 2 no parser  load 1.85 at start, 0.0 s
+  run 2 Parsec     load 1.85 at start, 1.0 s
+  run 3 html5ever  load 1.85 at start, 6.0 s
+  run 3 no parser  load 1.79 at start, 0.0 s
+  run 3 Parsec     load 1.79 at start, 1.0 s
+  run 3 Lexbor     load 1.79 at start, 1.9 s
+
+median         s/1,000 pages  slowest page   peak RSS  crashes  timeouts  refused  no document
+Parsec                  1.02       0.163 s     516 MB        0         0        0            0
+Lexbor                  1.94       0.247 s     952 MB        0         0        0            0
+html5ever               5.99       0.804 s     708 MB        0         0        0            0
+no parser                  -             -      32 MB        -         -        -            -
+
+Per category, median seconds for the pages in it (slowest page in brackets)
+              pages        MB                 Parsec                 Lexbor              html5ever
+fragments       900       1.4      0.049 s ( 0.014 s)      0.407 s ( 0.062 s)      0.752 s ( 0.107 s)
+real pages       46      33.0      0.057 s ( 0.003 s)      0.132 s ( 0.008 s)      0.298 s ( 0.014 s)
+encodings        44      36.6      0.063 s ( 0.003 s)      0.179 s ( 0.011 s)      0.308 s ( 0.014 s)
+giants           10     194.2      0.854 s ( 0.163 s)      1.221 s ( 0.247 s)      4.636 s ( 0.804 s)
+  real pages run together         4                0.264 s                0.373 s                1.047 s
+  one huge table                  3                0.363 s                0.556 s                1.799 s
+  one text node of references     3                0.211 s                0.280 s                1.790 s
+Parsec's slowest page: 581 (giants, one huge table, 27.6 MB), 0.163 s
+Lexbor's slowest page: 581 (giants, one huge table, 27.6 MB), 0.247 s
+html5ever's slowest page: 945 (giants, one text node of references, 21.8 MB), 0.802 s
+Pages where Lexbor's element count differs from Parsec's: 0 (fragments 0, real 0, encodings 0, giants 0)
+Pages where html5ever's element count differs from Parsec's: 0 (fragments 0, real 0, encodings 0, giants 0)
+Load average at the start of each run, by parser: 1.70, 1.85, 1.79, 1.70, 1.82, 1.79, 1.58, 1.82, 1.85, 1.82, 1.85, 1.79
+No crashes or timeouts.
+```
+
+### Before #124
+
 19 November 2026, the same M2 Max, Parsec at ff26ac9, load 1.68 to 1.98 at the start of every run.
 
 | | Seconds per 1,000 pages | Slowest page | Peak RSS | Crashes | Timeouts | Refused | No document |
@@ -353,7 +422,7 @@ What it shows:
 - **Nothing fell over.** No crash, panic, abort or timeout for any of the three, and every page gave each of them a document. On all 1,000 pages the three element counts agree.
 - **Small pages.** Lexbor takes 0.45 ms a fragment and Parsec 53 µs, 8.5 times less; html5ever takes 0.84 ms. On fragments this small that's mostly the cost of setting up a document, which Lexbor does with memory pools allocated up front.
 - **Real and re-encoded pages.** Parsec is 2.3 times as fast as Lexbor on the real pages (560 MB/s to 246) and 2.8 times on the re-encoded ones (572 to 206), where Lexbor's decode to code points and back to UTF-8 is part of its time.
-- **Giants: Lexbor's.** Over the ten, Lexbor is 8% faster, and the reason is the three reference-heavy text nodes, where it's 2.1 times as fast as Parsec. Parsec is ahead on the run-together pages (1.42 times) and the table (1.20). That text-node case is one to fix.
+- **Giants: Lexbor's, then.** Over the ten, Lexbor was 8% faster, and the reason was the three reference-heavy text nodes, where it was 2.1 times as fast as Parsec. Parsec was ahead on the run-together pages (1.42 times) and the table (1.20). [#124](https://github.com/parsec-html/parsec/issues/124) fixed the text-node case; see above.
 - **Memory.** Parsec's peak is under half of Lexbor's and three quarters of html5ever's. Every peak includes the harness's 32 MB.
 
 A second set of three runs, later the same day with Parsec at 52cd8fa (no parser change between the two), load 1.75 to 1.90, came out within 2% on every time: 1.48, 1.90 and 5.90 seconds per 1,000 pages, giants 1.305, 1.195 and 4.559 s, the reference-heavy text nodes 0.577 s for Parsec and 0.281 for Lexbor. Peaks move more between runs: Parsec 512 MB both times, Lexbor 1,044 then 1,113 MB, html5ever 673 then 706.
