@@ -54,6 +54,7 @@
 
 - [Roadmap](Roadmap)
 - [Changelog](Changelog)
+- [Releasing](Releasing)
 - [Contributing](Contributing)
 
 </details>
