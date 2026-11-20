@@ -4,15 +4,14 @@ On this page: [Add Parsec](#add-parsec) · [Parse a page](#parse-a-page) · [Fin
 
 ## Add Parsec
 
-Parsec isn't on crates.io yet, so you take it from git. In your `Cargo.toml`:
-
-```toml
-[dependencies]
-parsec-html = { git = "https://github.com/parsec-html/parsec" }
+```sh
+cargo add parsec-html
 ```
 
+That's `parsec-html = "0.1"` in your `Cargo.toml`. Until 1.0, a minor release can change the API and a patch release won't, so `"0.1"` takes fixes and never a break.
+
 > [!TIP]
-> Want builds that don't move under you? Pin a commit.
+> Want something from `main` that isn't released yet? Take it from git, pinned to a commit.
 
 Put a real hash from the [commit list](https://github.com/parsec-html/parsec/commits) where `COMMIT` is:
 
@@ -23,7 +22,7 @@ parsec-html = { git = "https://github.com/parsec-html/parsec", rev = "COMMIT" }
 
 Cargo also records the exact commit in `Cargo.lock`, so a project with a lock file stays put until you run `cargo update`.
 
-The package is called `parsec-html`, but the library inside it is `parsec`, so your code says `use parsec::...`. You need Rust 1.88 or newer. Parsec's only dependency is `memchr`.
+The package is called `parsec-html`, but the library inside it is `parsec`, so your code says `use parsec::...`. You need Rust 1.88 or newer. The parser core depends on `memchr` and `url`; the default features add `encoding_rs` (for `parsec::encoding`) and `stacker` (for `parsec::xpath`).
 
 ## Parse a page
 

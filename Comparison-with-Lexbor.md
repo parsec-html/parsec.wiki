@@ -36,7 +36,7 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | Cascade, media queries, computed values | Partly: its style module attaches styles; no media queries or computed values | Yes, `parsec_css::cascade`: origins, layers, `!important`, `style=""`, inheritance, `revert`, `var()`; media queries against an environment you give; WPT's counts in `cargo test` | | ✅ |
 | C API | Yes, it's C; structs exposed, packages x86-64 only | Opaque handles and error codes; shared and static libraries, pkg-config and CMake; packages for Linux, macOS and Windows on x86-64 and ARM; XPath, source positions and parse errors | | ✅ |
 | Python | Through selectolax, maintained by others; no XPath or positions | Yes: `bindings/python`, selectolax's API, free-threaded too, with XPath as lxml answers it, positions and parse errors ([Python](Python)) | Wheels on PyPI with 0.1.0 | ✅ 📋 |
-| WebAssembly | WASM build | Yes: `bindings/wasm`, the npm package with TypeScript types, XPath, spans and parse errors ([WASM](WASM)) | On npm with 0.1.0 | ✅ 📋 |
+| WebAssembly | WASM build | Yes: `bindings/wasm`, the npm package with TypeScript types, XPath, spans and parse errors ([WASM](WASM)) | On npm | ✅ 📋 |
 
 The last column uses the marks from [Home](Home#what-works-today-and-whats-next): ✅ shipped and checked by `cargo test`, 🚧 in progress, 📋 planned. A row with both has a part of each. Thread-safe documents and node lifetime get no ✅ yet: what Parsec does today there is true of the code, but no test checks it.
 
@@ -122,7 +122,7 @@ Parsec today: a Rust crate; a [C API](C-API), as shared and static libraries wit
 
 The Python package ([Python](Python)) runs on free-threaded Python, and the WebAssembly package ([WASM](WASM)) in Node and browsers. Both, and the C API, have XPath, source positions and parse errors, which no Lexbor binding has ([#23](https://github.com/parsec-html/parsec/issues/23)).
 
-Planned, with 0.1.0: the Python wheels on PyPI and the package on npm.
+All of it shipped with 0.1.0: the crates on crates.io, the Python wheels on PyPI, the package on npm and the C packages on the [GitHub release](https://github.com/parsec-html/parsec/releases/tag/v0.1.0).
 
 ### What Lexbor doesn't have: XPath
 

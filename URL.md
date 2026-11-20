@@ -4,12 +4,12 @@ On this page: [Using it](#using-it) · [`Url`](#url) · [`SearchParams`](#search
 
 ## Using it
 
-It isn't on crates.io yet. From git:
-
 ```toml
 [dependencies]
-parsec-url = { git = "https://github.com/parsec-html/parsec" }
+parsec-url = "0.1"
 ```
+
+It's also in `parsec-html` by default, as `parsec::url`.
 
 ```rust
 use parsec_url::Url;

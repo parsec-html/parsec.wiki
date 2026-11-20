@@ -11,13 +11,10 @@ This wiki is Parsec's only documentation. There's no website and no rustdoc site
 ## Where things stand
 
 > [!NOTE]
-> Parsec isn't released. There's nothing on crates.io yet, and the API can still change before 0.1.0.
+> Parsec 0.1.0 is out, on crates.io, PyPI and npm as `parsec-html`. Until 1.0, a minor release can change the API and a patch release won't.
 
-You depend on it from git:
-
-```toml
-[dependencies]
-parsec-html = { git = "https://github.com/parsec-html/parsec" }
+```sh
+cargo add parsec-html
 ```
 
 The package is `parsec-html`; the crate you `use` is `parsec`. You need Rust 1.88 or newer.
@@ -53,7 +50,7 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | ✅ | Parse errors | With the HTML Standard's names, byte offset, line and column. See [Parsing](Parsing#parse-errors). |
 | ✅ | Source positions | A byte range for every node and attribute, with line and column. See [Parsing](Parsing#source-positions). |
 | ✅ | A Python package | selectolax's API, documents shared across threads, free-threaded Python with the GIL off, plus XPath that answers as lxml's does, positions and parse errors; pytest checks it in CI. See [Python](Python). Wheels go to PyPI with 0.1.0. |
-| ✅ | WebAssembly | The npm package `parsec-html`, with TypeScript types, XPath, spans and parse errors; tested in Node and Firefox. See [WASM](WASM). It goes to npm with 0.1.0. |
+| ✅ | WebAssembly | The npm package `parsec-html`, with TypeScript types, XPath, spans and parse errors; tested in Node and Firefox. See [WASM](WASM). |
 | ✅ | XPath | XPath 1.0 in `parsec-xpath`, shared with Netweir, passing libxml2's expression tests; a work limit stops queries that stay quadratic. See [XPath](XPath). |
 | ✅ | CSS Syntax | `parsec-html-css`: the tokenizer, every parser entry point of the current draft with nesting, An+B, `<urange>` and serialization, with a byte span on every rule, declaration and token. Passes css-parsing-tests but for 12 cases that predate the draft, and every CSS tokenizer test. See [CSS](CSS). |
 | ✅ | Typed CSS values | Every property in the specs (822, generated from w3c/webref), each value parsed against its grammar; units, math functions, CSS Color 4 and most of 5; shorthands into longhands; custom properties and `var()`. Each value written in the shortest form CSSOM gives it. 14,758 of WPT's 14,893 static CSS parsing cases pass. See [CSS values](CSS-values). |

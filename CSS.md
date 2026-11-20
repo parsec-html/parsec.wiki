@@ -6,12 +6,12 @@ On this page: [Using it](#using-it) · [Entry points](#entry-points) · [The tre
 
 ## Using it
 
-It isn't on crates.io yet. From git:
-
 ```toml
 [dependencies]
-parsec-html-css = { git = "https://github.com/parsec-html/parsec" }
+parsec-html-css = "0.1"
 ```
+
+Or through the umbrella crate, `cargo add parsec-html --features css`, as `parsec::stylesheet`.
 
 ```rust
 use parsec_css::{Item, LineIndex, Rule};

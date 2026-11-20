@@ -6,8 +6,8 @@ On this page: [Add it](#add-it) · [`parse_bytes`](#parse_bytes) · [`Options`](
 
 ```toml
 [dependencies]
-parsec-html = { git = "https://github.com/parsec-html/parsec" }
-parsec-html-encoding = { git = "https://github.com/parsec-html/parsec" }
+parsec-html = "0.1"
+parsec-html-encoding = "0.1"
 ```
 
 The package is `parsec-html-encoding`; the crate you `use` is `parsec_encoding`. It lives in `crates/parsec-encoding`, beside the parser core, and depends on `parsec-html` and `encoding_rs` (MIT or Apache-2.0, with BSD-3-Clause data). You need Rust 1.88 or newer.

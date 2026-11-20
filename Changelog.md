@@ -1,6 +1,6 @@
-There's been no release yet. Parsec 0.1.0 will be the first, once milestones M1 to M4 are done ([#32](https://github.com/parsec-html/parsec/issues/32)); [Roadmap](Roadmap) says what that takes. Until then, this page records what has landed on `main`, so you can see what a git dependency gets you. Every release from 0.1.0 on will be recorded here, newest first, with what changed and what you might need to change in your own code.
+Parsec 0.1.0, the first release, came out on 20 November 2026: on crates.io, PyPI and npm as `parsec-html`, with the C library on the [GitHub release](https://github.com/parsec-html/parsec/releases/tag/v0.1.0). Everything below is in it.
 
-## Unreleased
+## 0.1.0, 20 November 2026
 
 ### A node you hold after it's removed reads as nothing
 

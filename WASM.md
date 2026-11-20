@@ -4,8 +4,11 @@ On this page: [Install](#install) · [A first page](#a-first-page) · [Loading i
 
 ## Install
 
-> [!NOTE]
-> Parsec isn't released. The package goes to npm with 0.1.0; until then you build it from the repository (see [Working on it](#working-on-it)).
+```sh
+npm install parsec-html
+```
+
+To build it yourself from the repository, see [Working on it](#working-on-it).
 
 ## A first page
 

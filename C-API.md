@@ -3,7 +3,7 @@ Parsec's C API is a shared or static library, `libparsec`, with one header, `par
 On this page: [Getting it](#getting-it) · [A first program](#a-first-program) · [Linking](#linking) · [The rules](#the-rules) · [Parsing](#parsing) · [Bytes in any encoding](#bytes-in-any-encoding) · [The tree](#the-tree) · [Attributes](#attributes) · [Text and markup](#text-and-markup) · [Selectors](#selectors) · [XPath](#xpath) · [Source positions](#source-positions) · [Parse errors](#parse-errors) · [Editing](#editing) · [Status codes](#status-codes) · [Threads](#threads) · [What isn't in it yet](#what-isnt-in-it-yet) · [How it's tested](#how-its-tested)
 
 > [!NOTE]
-> Parsec isn't released, so the API can still change before 0.1.0. Coming from Lexbor? [Moving from Lexbor](Moving-from-Lexbor) has each Lexbor call next to this API's.
+> Until 1.0, a minor release can change this API and a patch release won't. Coming from Lexbor? [Moving from Lexbor](Moving-from-Lexbor) has each Lexbor call next to this API's.
 
 ## Getting it
 

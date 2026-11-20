@@ -4,12 +4,11 @@ On this page: [Install](#install) · [A first page](#a-first-page) · [Threads](
 
 ## Install
 
-> [!NOTE]
-> Parsec isn't released. Wheels go to PyPI with 0.1.0; until then you build from git, which needs Rust 1.88 or newer.
-
 ```sh
-pip install "git+https://github.com/parsec-html/parsec#subdirectory=bindings/python"
+pip install parsec-html
 ```
+
+There are wheels for Linux (glibc and musl), macOS and Windows, on x86-64 and ARM. Anywhere else, pip builds the sdist, which needs Rust 1.88 or newer.
 
 It runs on CPython 3.9 and later, free-threaded 3.14t and later included (PyO3, which the package is built with, doesn't support free-threaded 3.13). The package ships type stubs, so your editor and mypy know every signature on this page.
 
