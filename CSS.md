@@ -36,7 +36,7 @@ One function per entry point in the spec, plus two the 2021 draft had that are s
 
 | Function | Spec | Returns |
 |---|---|---|
-| `parse_stylesheet_deep(css)` | parse a stylesheet, with every block consumed as the current draft consumes it | `Stylesheet<Block>`: rules whose blocks hold their declarations and nested rules, to any depth, and every error. One pass; the fastest way to the whole of a sheet. |
+| `parse_stylesheet_deep(css)` | parse a stylesheet, with every block consumed as the current draft consumes it | `Stylesheet<Block>`: rules whose blocks hold their declarations and nested rules, down to `MAX_NESTING` (512) levels, and every error. One pass; the fastest way to the whole of a sheet. |
 | `parse_stylesheet(css)` | parse a stylesheet, and a stylesheet's contents | `Stylesheet`: rules and errors, each rule's `{}` block kept as component values. `<!--` and `-->` between rules are skipped. |
 | `parse_rule_list(css)` | the 2021 draft's "parse a list of rules" | The same, with `<!--` and `-->` kept as tokens. |
 | `parse_block_contents(css)` | consume a block's contents | `BlockContents`: declarations and rules, in order, and errors. What a style rule's `{}` holds. |
