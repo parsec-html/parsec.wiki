@@ -168,7 +168,7 @@ gh run list --repo parsec-html/parsec --branch main --workflow ci.yml --limit 1
 
 ### 2. Set the version and the changelog
 
-For 0.1.0 this is done: every version is already 0.1.0. For the next one, change `version` in `~/Documents/GitHub/parsec/Cargo.toml` (`[workspace.package]`), the `version = "…"` requirements in `crates/*/Cargo.toml`, `bindings/python/Cargo.toml` and `bindings/wasm/npm/package.json`, and add the release to `CHANGELOG.md`, in a pull request like any other.
+For 0.1.0 this is done: every version is already 0.1.0. For the next one, change `version` in `~/Documents/GitHub/parsec/Cargo.toml` (`[workspace.package]`), the `version = "…"` requirements in `crates/*/Cargo.toml`, `bindings/python/Cargo.toml`, `bindings/wasm/Cargo.toml`, `bindings/wasm/npm/package.json` and the `PARSEC_VERSION` lines in `crates/parsec-capi/cbindgen.toml` (then run the cbindgen command at its top, so `include/parsec.h` follows; a test fails if they disagree), and add the release to `CHANGELOG.md`, in a pull request like any other.
 
 ### 3. Try the release without publishing
 
