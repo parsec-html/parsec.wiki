@@ -250,7 +250,7 @@ The `parse` fuzz target also parses its input as a media query list and a suppor
 | `@scope`, `@container`, `@import`, `@property` | No | Yes: scoping proximity, container sizes and `style()` from you, imports through your fetch, registered properties |
 | Pseudo-elements | Not styled | `::before`, `::after`, `::marker`, `::placeholder`, `::first-line`, `::first-letter`, highlights, `::backdrop` and `::file-selector-button`, computed when asked |
 | `@keyframes`, `@counter-style` | `@font-face`-style typed at-rules for a few; neither of these | Parsed and given back, the winner of each name |
-| Computed values, inheritance | No ([discussion #265](https://github.com/lexbor/lexbor/discussions/265)) | Yes, as `getComputedStyle()` writes them; 11,356 of WPT's 12,111 |
+| Computed values, inheritance | No ([discussion #265](https://github.com/lexbor/lexbor/discussions/265)) | Yes, as `getComputedStyle()` writes them; 11,356 of WPT's 12,466, with 355 skipped that change the page from script or need layout |
 | `var()` | No ([lexbor#232](https://github.com/lexbor/lexbor/issues/232)) | Yes |
 | Layout | No | No |
 

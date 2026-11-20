@@ -316,7 +316,7 @@ These follow the HTML Standard's definitions, read from attributes, because the 
 
 | Selector | Matches | Lexbor |
 |---|---|---|
-| `:any-link`, `:link` | `<a>` and `<area>` with an `href`. With nothing visited, every link is unvisited, so `:link` is the same as `:any-link`. | Matches |
+| `:any-link`, `:link` | HTML's `<a>` and `<area>` with an `href`. With nothing visited, every link is unvisited, so `:link` is the same as `:any-link`. SVG's `<a>`, with `href` or `xlink:href`, doesn't match yet, though in a browser it's a link. | Matches |
 | `:checked` | `<input type=checkbox>` and `<input type=radio>` (type in any case) with a `checked` attribute, and `<option>` with a `selected` attribute. An option that's selected only because it's first in its `<select>` doesn't match. | Matches |
 | `:disabled` | The spec's "actually disabled": a `button`, `input`, `select`, `textarea` or `fieldset` with `disabled`, or inside a `<fieldset disabled>` but not inside that fieldset's first `<legend>`; an `optgroup` with `disabled`; an `option` with `disabled` or inside an `<optgroup disabled>`. | Matches |
 | `:enabled` | A `button`, `input`, `select`, `textarea`, `optgroup`, `option` or `fieldset` that isn't disabled. | Matches |
