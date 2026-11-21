@@ -95,14 +95,26 @@ Whether `el` matches, with `scope` as `:scope`. `None` makes `:scope` the root e
 ```text
 pub fn select_with(&self, doc: &Document, scope: NodeId, options: &MatchOptions<'_>) -> Vec<NodeId>
 pub fn matches_with(&self, doc: &Document, el: NodeId, scope: Option<NodeId>, options: &MatchOptions<'_>) -> bool
+pub fn try_select_with(&self, doc: &Document, scope: NodeId, options: &MatchOptions<'_>) -> Result<Vec<NodeId>, MatchTimeout>
+pub fn try_matches_with(&self, doc: &Document, el: NodeId, scope: Option<NodeId>, options: &MatchOptions<'_>) -> Result<bool, MatchTimeout>
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct MatchOptions<'a> {
     pub url: Option<&'a str>,
+    pub budget: Option<Duration>,
+    pub max_steps: Option<u64>,
 }
 ```
 
-`select` and `matches` with what the document can't tell you on its own. Today that's one thing: `url`, the page's address, which `:target`, `:target-within` and `:local-link` need ([Given the page's URL](#given-the-pages-url)). `MatchOptions::default()` has no URL, and then `select_with` and `matches_with` give exactly what `select` and `matches` do.
+`select` and `matches` with what the document can't tell you on its own: `url`, the page's address, which `:target`, `:target-within` and `:local-link` need ([Given the page's URL](#given-the-pages-url)). `MatchOptions::default()` has no URL, and then `select_with` and `matches_with` give exactly what `select` and `matches` do.
+
+The other two fields are limits, and only the `try_` calls read them. `max_steps` stops after that many compounds matched; it needs no clock, so it works on wasm32 and gives the same answer on any machine. `budget` stops after that long, with the clock read every 1,024 compounds. Past either you get `Err(MatchTimeout)`, never the matches found so far. Each binding takes them too:
+
+| | Call | Limits | Past one |
+|---|---|---|---|
+| C | `parsec_select_with`, `parsec_matches_with` | `max_steps`, `budget_us` | `PARSEC_ERR_TIMEOUT` ([C API](C-API#selectors)) |
+| Python | `css()`, `css_first()`, `css_matches()`, `any_css_matches()` | `max_steps=`, `budget=` (seconds) | `TimeoutError` ([Python](Python#selector-limits)) |
+| JavaScript | `select`, `selectFirst`, `matches` | `{ maxSteps }` | an `Error` ([WASM](WASM#selector-limits)) |
 
 ### `SelectorError`
 
@@ -556,6 +568,8 @@ Matching runs right to left: for each element, the rightmost compound first, the
 - An attribute selector reads every attribute of every element it's tested on.
 - With a URL, `select_with` and `matches_with` first parse it and walk the document once to find the target and any `<base>`. That's once per call: for many elements, one `select_with` costs less than `matches_with` on each.
 - `:dir()` walks up to the nearest `dir`, and `dir="auto"` reads text until the first strong character.
+
+One case is still quadratic: a `:has()` of more than one compound that matches nothing below a deep anchor. `div:has(span div)` over a few thousand nested divs costs depth squared for the first such anchor. If you run selectors or pages you don't control, that's what [`max_steps`](#select_with-matches_with-and-matchoptions) is for. A walk of the tree is a compound or so an element, and a few hundred million is seconds of work.
 
 Against Lexbor, Parsec is ahead on every selector in the benchmark, 3.2 times as fast over all 32 ([Benchmarks](Benchmarks#selectors)). Its narrowest leads are where the notes above say it repeats work: `body *:last-child`, `nav ul li a` and `[class]`, at 1.1 to 1.2 times.
 

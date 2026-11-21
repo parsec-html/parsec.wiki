@@ -109,10 +109,10 @@ HTMLParser(html, is_fragment=False, fragment_tag="div", fragment_namespace="html
 | `head`, `body` | those elements, or `None` (always `None` for a fragment) |
 | `html` | the whole document as markup |
 | `text(deep=True, separator="", strip=False, skip_empty=False)` | the text, as [`Node.text`](#node) |
-| `css(query)` | every matching element, in document order |
-| `css_first(query, default=None, strict=False)` | the first match, or `default`; with `strict`, a `ValueError` if there's more than one |
-| `css_matches(selector)` | whether anything matches |
-| `any_css_matches(selectors)` | whether any of them matches anything |
+| `css(query, *, max_steps=None, budget=None)` | every matching element, in document order; for the limits, see [Selector limits](#selector-limits) |
+| `css_first(query, default=None, strict=False, *, max_steps=None, budget=None)` | the first match, or `default`; with `strict`, a `ValueError` if there's more than one |
+| `css_matches(selector, *, max_steps=None, budget=None)` | whether anything matches |
+| `any_css_matches(selectors, *, max_steps=None, budget=None)` | whether any of them matches anything |
 | `tags(name)` | every element of that name |
 | `xpath(query, **variables)` | an XPath 1.0 query from the document node; see [XPath](#xpath) |
 | `errors` | the [parse errors](#parse-errors), a list of `ParseError` |
@@ -315,13 +315,26 @@ page.errors[1].code, page.errors[1].offset   # ('unexpected-end-tag', 5)
 
 `code` is the HTML Standard's name for the error (`eof-in-tag`, `duplicate-attribute`), or, for one tree construction finds, which the standard leaves unnamed, the name html5lib uses. `offset` indexes the input as [`source_range`](#positions) does, so `src[e.offset:]` starts where the error was found; `line` and `column` count from 1. Without `errors=True` the list is empty. [Parsing](Parsing) has the detail.
 
+### Selector limits
+
+Most selectors cost one walk of the tree. A few cost far more on a page built to make them: `div:has(span div)` over three thousand nested divs is millions of steps. Scraping pages you don't control, or running selectors your users typed? Give the query a limit. `max_steps` counts compounds matched, needs no clock, and gives the same answer on every machine; `budget` is seconds, as it is when you parse. Past either, the call raises `TimeoutError`. You never get half the matches.
+
+```python
+try:
+    prices = page.css(user_selector, max_steps=10_000_000, budget=0.5)
+except TimeoutError:
+    prices = None  # too slow to answer on this page
+```
+
+A walk of the tree is a compound or so an element, and a few hundred million is seconds of work, so ten million leaves any normal page untouched. With a limit, `css_first` walks the whole tree before it answers, since only that walk reads the limit.
+
 ## Errors
 
 | Raised | When |
 |---|---|
 | `parsec_html.SelectorError` (a `ValueError`) | a selector doesn't parse; the message says where |
 | `parsec_html.XPathError` (a `ValueError`) | an XPath query doesn't parse, uses a `$variable` you didn't pass, or runs past the work limit |
-| `TimeoutError` | a parse ran past its `budget` |
+| `TimeoutError` | a parse ran past its `budget`, or a selector query past its `max_steps` or `budget` |
 | `ValueError` | input over 512 MiB; an edit that would put a node inside itself; `css_first(strict=True)` with more than one match; a `default_encoding` the Encoding Standard doesn't know; `feed()` or `close()` on a closed `StreamParser` |
 | `TypeError` | `html` that isn't `str` or `bytes`; `transport_encoding` or `default_encoding` with a `str`; inserting something that isn't text or a `Node`; an XPath variable that isn't a string, number or bool |
 | `OverflowError` | a negative number, or one too big for the platform, where a size or an offset goes: `max_depth=-1`, `line_col(-1)` |

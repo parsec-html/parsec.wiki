@@ -292,10 +292,21 @@ for (size_t i = 0; i < parsec_attr_count(doc, li); i++) {
 | `parsec_status parsec_select(doc, selector, parsec_node scope, parsec_match_fn callback, void *ctx)` | Calls `callback(node, ctx)` for each match under `scope`, in document order, and stops when it returns nonzero. |
 | `parsec_node parsec_select_first(doc, selector, scope)` | The first match, without looking further; `PARSEC_NO_NODE` if none. |
 | `bool parsec_matches(doc, selector, node)` | Whether `node` matches, with the root element as `:scope`. |
+| `parsec_status parsec_select_with(doc, selector, scope, uint64_t max_steps, uint64_t budget_us, callback, ctx)` | `parsec_select` with a step limit and a time budget in microseconds; 0 is none for either. |
+| `parsec_status parsec_matches_with(doc, selector, node, uint64_t max_steps, uint64_t budget_us, bool *out)` | `parsec_matches` with the same limits, the answer in `*out`. |
 
 Compile a selector once and use it as often as you like, on as many documents, from as many threads. `scope` itself is never a match, and it's what `:scope` matches; as in a browser, combinators look past it, so `article .price` run on an article finds the prices inside it. Pass `parsec_root()` to search the whole document.
 
 The callback can read the document but not change it. Any change from there fails with `PARSEC_ERR_BUSY`, and a create function returns `PARSEC_NO_NODE`, so collect the nodes and change the document once `parsec_select` has returned. Freeing the document from the callback is allowed: `parsec_document_free` waits, and the document goes when `parsec_select` returns.
+
+Most selectors cost one walk of the tree. Some don't: `div:has(span div)` over three thousand nested divs is millions of steps, and on a page built to be slow it can hold a thread for seconds. If you run selectors or pages you don't control, use the `_with` calls. Past `max_steps` compounds matched, or past `budget_us`, they give `PARSEC_ERR_TIMEOUT`. What you never get is part of the answer: `parsec_select_with` finds every match before it calls your callback with the first, so when a limit runs out the callback isn't called at all. That also means stopping early from the callback saves no matching. The step limit needs no clock and gives the same answer on every machine; a walk of the tree is a compound or so an element, and a few hundred million is seconds of work.
+
+```c
+parsec_status s = parsec_select_with(doc, sel, parsec_root(), 10000000, 500000, on_match, doc);
+if (s == PARSEC_ERR_TIMEOUT) {
+    /* the selector, or the page, was too slow to answer: skip it */
+}
+```
 
 Everything [Selectors](Selectors) lists works here, except `:target` and `:local-link`, which need the page's URL and have no C function to take it yet, so they match nothing. A selector Parsec doesn't support, such as a pseudo-element or Lexbor's `:lexbor-contains()`, is refused with `PARSEC_ERR_SELECTOR` rather than quietly matching nothing.
 
@@ -452,7 +463,7 @@ if (parsec_node_is_removed(doc, two)) {
 | `PARSEC_ERR_NULL` | 1 | A pointer that must not be NULL was NULL. |
 | `PARSEC_ERR_INVALID` | 2 | An argument was out of range: an unknown flag or namespace, a length over `PTRDIFF_MAX`, an attribute index past the last. |
 | `PARSEC_ERR_TOO_LARGE` | 3 | The input is over 512 MiB. |
-| `PARSEC_ERR_TIMEOUT` | 4 | The parse ran past its budget. |
+| `PARSEC_ERR_TIMEOUT` | 4 | The parse ran past its budget, or `parsec_select_with` or `parsec_matches_with` ran past a limit. |
 | `PARSEC_ERR_SELECTOR` | 5 | The selector doesn't parse, or uses something Parsec doesn't support. |
 | `PARSEC_ERR_NO_SUCH_NODE` | 6 | The number isn't a node of this document. |
 | `PARSEC_ERR_NOT_AN_ELEMENT` | 7 | The call needs an element. |

@@ -87,8 +87,8 @@ The 82 html5lib-tests `encoding/` cases that don't need a script engine run thro
 | `documentElement`, `head`, `body` | those elements, or `undefined` |
 | `html` | the whole document as markup |
 | `text` | every text node's text, in tree order |
-| `select(selector)` | every matching element, in document order |
-| `selectFirst(selector)` | the first match, found without looking further, or `undefined` |
+| `select(selector, options?)` | every matching element, in document order; `options` is `{ maxSteps?: number }`, see [Selector limits](#selector-limits) |
+| `selectFirst(selector, options?)` | the first match, found without looking further, or `undefined` |
 | `xpath(expr)` | an XPath 1.0 query from the document node; see [XPath](#xpath) |
 | `errors` | the [parse errors](#parse-errors), an array of `ParseError` |
 | `characterSet` | the encoding bytes were decoded from (`"Shift_JIS"`), or `"UTF-8"` for a string; see [Bytes](#bytes) |
@@ -105,7 +105,7 @@ The 82 html5lib-tests `encoding/` cases that don't need a script engine run thro
 | `childNodes`, `children` | every child, or only the elements |
 | `content` | a template's contents, which selectors and `childNodes` don't reach, as in a browser |
 | `select`, `selectFirst` | as on the document, under this node; as `querySelectorAll`, the node itself isn't counted, and combinators look past it |
-| `matches(selector)` | whether this element matches |
+| `matches(selector, options?)` | whether this element matches |
 | `getAttribute(name)`, `hasAttribute`, `getAttributeNames()` | names as written (`xlink:href`), looked up in lowercase on HTML elements |
 | `setAttribute(name, value)`, `removeAttribute(name)` | edits, as the DOM's; `removeAttribute` says whether there was one |
 | `id` | the `id` attribute, or `""` |
@@ -119,6 +119,20 @@ The 82 html5lib-tests `encoding/` cases that don't need a script engine run thro
 A selector that doesn't parse throws an `Error` saying where; so does an edit that would put a node inside itself or move one between documents.
 
 Not there yet: setting `innerHTML` or text, and creating nodes.
+
+### Selector limits
+
+Most selectors cost one walk of the tree. Some cost a great deal more: `div:has(span div)` over three thousand nested divs is millions of steps, and in a browser tab that's a frozen page. If the selector or the page isn't yours, pass `maxSteps`. Past it, `select`, `selectFirst` and `matches` throw an `Error` whose message starts `maxSteps:`, and you never get half the matches.
+
+```js
+try {
+  doc.select(selector, { maxSteps: 10_000_000 });
+} catch (e) {
+  // too slow to answer on this page
+}
+```
+
+There's no time limit here. wasm32 has no clock to read, and a step count is better anyway: it gives the same answer on a fast laptop and a slow phone. A walk of the tree is a compound or so an element, so ten million leaves a normal page untouched. With a limit, `selectFirst` walks the whole tree, as only that walk reads it. `maxSteps` has to be a whole number, 0 or more, or the call throws.
 
 ## XPath
 
