@@ -23,7 +23,6 @@ flowchart BT
   html --> core & enc & css & url & xpath
   js -.-> base
   xml -.-> base
-  xml -.-> enc
 ```
 
 A dotted line is a dependency that doesn't exist yet.
@@ -36,7 +35,7 @@ What this buys you:
 - `parsec-url` stands alone today and stays that way.
 
 > [!NOTE]
-> One edge breaks the rule today: `parsec-html-css` depends on `parsec-html-core`, because the cascade matches selectors against a `Document`. Someone who wants only CSS syntax still compiles the HTML tree. [#144](https://github.com/parsec-html/parsec/issues/144) adds a CI check for these edges, and the fix is to put the cascade behind a feature.
+> Two edges break the rule today. `parsec-html-css` depends on `parsec-html-core`, because the cascade matches selectors against a `Document`, so someone who wants only CSS syntax still compiles the HTML tree. And `parsec-html-encoding` depends on it too, for `parse_bytes`, which is why `parsec-xml` decodes through encoding_rs directly instead. [#144](https://github.com/parsec-html/parsec/issues/144) adds a CI check for these edges, and the fix is to put the cascade behind a feature.
 
 ### Why separate trees
 
