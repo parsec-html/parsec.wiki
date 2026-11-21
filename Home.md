@@ -11,7 +11,7 @@ This wiki is Parsec's only documentation. There's no website and no rustdoc site
 ## Where things stand
 
 > [!NOTE]
-> Parsec 0.1.0 is out, on crates.io, PyPI and npm as `parsec-html`. Until 1.0, a minor release can change the API and a patch release won't.
+> Parsec 0.2.0 is out, on crates.io, PyPI and npm as `parsec-html`. Until 1.0, a minor release can change the API and a patch release won't.
 
 ```sh
 cargo add parsec-html

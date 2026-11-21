@@ -8,7 +8,7 @@ On this page: [Add Parsec](#add-parsec) · [Parse a page](#parse-a-page) · [Fin
 cargo add parsec-html
 ```
 
-That's `parsec-html = "0.1"` in your `Cargo.toml`. Until 1.0, a minor release can change the API and a patch release won't, so `"0.1"` takes fixes and never a break.
+That's `parsec-html = "0.2"` in your `Cargo.toml`. Until 1.0, a minor release can change the API and a patch release won't, so `"0.2"` takes fixes and never a break.
 
 > [!TIP]
 > Want something from `main` that isn't released yet? Take it from git, pinned to a commit.

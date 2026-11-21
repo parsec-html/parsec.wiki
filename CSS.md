@@ -8,7 +8,7 @@ On this page: [Using it](#using-it) · [Entry points](#entry-points) · [The tre
 
 ```toml
 [dependencies]
-parsec-html-css = "0.1"
+parsec-html-css = "0.2"
 ```
 
 Or through the umbrella crate, `cargo add parsec-html --features css`, as `parsec::stylesheet`.

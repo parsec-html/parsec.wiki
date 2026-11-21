@@ -32,7 +32,7 @@ Short answers to what people ask first about Parsec, each pointing at the page w
 
 ## Can I use Parsec today?
 
-Yes. 0.1.0 is on crates.io, PyPI and npm as `parsec-html`: `cargo add parsec-html` and `use parsec`. Until 1.0, a minor release can change the API and a patch release won't. [Getting started](Getting-started) has the details.
+Yes. 0.2.0 is on crates.io, PyPI and npm as `parsec-html`: `cargo add parsec-html` and `use parsec`. Until 1.0, a minor release can change the API and a patch release won't. [Getting started](Getting-started) has the details.
 
 ## When is the first release?
 

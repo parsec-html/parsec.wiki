@@ -184,7 +184,7 @@ Freeing only the document isn't enough while a node from it is alive; that loop 
 
 ## Size
 
-The WebAssembly is 1,116,633 bytes, 526 KB gzipped, as `main` builds it after 0.1.0. Bytes in added 201 KB of that (142 KB gzipped), nearly all of it encoding_rs's decoding tables for the Chinese, Japanese and Korean encodings: `main` before it built to 871 KB, 362 KB gzipped. That's under the 150 KB gzipped over which it would have gone behind a separate entry point, so it's in the one build. XPath and spans added 110 KB (46 KB gzipped) and parse errors 21 KB (7 KB): `main` before them built to 739 KB, 308 KB gzipped. It's built with `opt-level = "s"` and `wasm-opt -Os`: `"z"` saved 59 KB but parsed the 13 pages in [`bench/`](Benchmarks) 40% slower (131 ms against 186 ms in Node 22, measured at a load of 5.8). CI writes the sizes into each run's summary.
+The WebAssembly is 1,116,633 bytes, 526 KB gzipped, as 0.2.0 builds it. Bytes in added 201 KB of that (142 KB gzipped), nearly all of it encoding_rs's decoding tables for the Chinese, Japanese and Korean encodings: `main` before it built to 871 KB, 362 KB gzipped. That's under the 150 KB gzipped over which it would have gone behind a separate entry point, so it's in the one build. XPath and spans added 110 KB (46 KB gzipped) and parse errors 21 KB (7 KB): `main` before them built to 739 KB, 308 KB gzipped. It's built with `opt-level = "s"` and `wasm-opt -Os`: `"z"` saved 59 KB but parsed the 13 pages in [`bench/`](Benchmarks) 40% slower (131 ms against 186 ms in Node 22, measured at a load of 5.8). CI writes the sizes into each run's summary.
 
 ## Working on it
 
