@@ -141,7 +141,7 @@ A borrowed string's `len` pointer is required, since there's no NUL to find its 
 
 **Errors** come back as a `parsec_status`, an `int32_t`, from every function that can fail for a reason worth telling; `PARSEC_OK` is 0. `parsec_status_message` names any of them. Functions that return a node, a string or a count signal failure with `PARSEC_NO_NODE`, NULL or 0 instead.
 
-**Nothing unwinds into C.** Every function catches a Rust panic and returns `PARSEC_ERR_PANIC`, or the function's failure value. A panic is a bug in Parsec; please [report it](https://github.com/parsec-html/parsec/issues). If it happened while changing a document, the document may be half-changed, so free it. Only panics are caught. Running out of memory or out of stack ends the process, as it would in C, and until a fix lands, tens of thousands of nested `<template>`s are enough to run out of stack.
+**Nothing unwinds into C.** Every function catches a Rust panic and returns `PARSEC_ERR_PANIC`, or the function's failure value. A panic is a bug in Parsec; please [report it](https://github.com/parsec-html/parsec/issues). If it happened while changing a document, the document may be half-changed, so free it. Only panics are caught. Running out of memory or out of stack ends the process, as it would in C. The parser never recurses on what a page holds: a hundred thousand nested `<template>`s parse on a 256 KB stack.
 
 ## Parsing
 
