@@ -2,6 +2,52 @@ This page is for anyone who wants to know how Parsec is put together, whether to
 
 On this page: [The files](#the-files) · [From a string to a tree](#from-a-string-to-a-tree) · [The document's layout](#the-documents-layout) · [Selectors](#selectors) · [Serialization](#serialization)
 
+## The crates, and how they fit
+
+Parsec is a set of parsers you can take one at a time. The rule we hold to: **each language keeps its own tree, its own grammar and its own error handling; what they share is the plumbing.** HTML and XML look alike and parse nothing alike, so they never share a tree builder. CSS and JavaScript get their own syntax trees. What's common (spans, line indexes, diagnostics, limits) lives in one small crate with no dependencies.
+
+```mermaid
+flowchart BT
+  base["parsec-base<br/>spans · line index · diagnostics · limits<br/><i>planned, #143</i>"]
+  core["parsec-html-core<br/>HTML tokenizer, tree builder, DOM, selectors, serializer"]
+  enc["parsec-html-encoding<br/>sniffing, 40 encodings"]
+  css["parsec-html-css<br/>CSS syntax, values, cascade"]
+  url["parsec-url<br/>WHATWG URL, IDNA"]
+  xpath["parsec-xpath<br/>XPath 1.0"]
+  js["parsec-js<br/>lexer, parser, AST, scope<br/><i>planned, M9 to M13</i>"]
+  xml["parsec-xml<br/>XML 1.0, Namespaces<br/><i>planned, M14</i>"]
+  html["parsec-html<br/>the package most people install"]
+  enc --> core
+  css --> core
+  xpath --> core
+  html --> core & enc & css & url & xpath
+  js -.-> base
+  xml -.-> base
+  xml -.-> enc
+```
+
+A dotted line is a dependency that doesn't exist yet.
+
+What this buys you:
+
+- If you only parse HTML, you never compile the JavaScript parser.
+- `parsec-js` gives you a syntax tree without an engine; nothing in Parsec runs code.
+- `parsec-xml` follows XML's rules: a well-formedness error is fatal, namespaces are part of every name, and entity expansion is capped. None of HTML's error recovery leaks in.
+- `parsec-url` stands alone today and stays that way.
+
+> [!NOTE]
+> One edge breaks the rule today: `parsec-html-css` depends on `parsec-html-core`, because the cascade matches selectors against a `Document`. Someone who wants only CSS syntax still compiles the HTML tree. [#144](https://github.com/parsec-html/parsec/issues/144) adds a CI check for these edges, and the fix is to put the cascade behind a feature.
+
+### Why separate trees
+
+We considered one shared representation for every language and turned it down. A node type general enough for HTML elements, CSS rules, JavaScript expressions and XML elements is specific enough for none of them, and every parser pays for the others' fields. Separate trees let each one be laid out for its own access patterns: the HTML tree for selector matching, the JavaScript tree for walking and ESTree output.
+
+What does get shared is the part that's identical everywhere and tedious to get right more than once: turning a byte offset into a line and column, counting UTF-16 units for the bindings, a diagnostic with a code and a span, and the depth and step limits that keep hostile input linear.
+
+### Where the code is written
+
+The HTML parser core (`parsec-html-core`) is written in Netweir first and copied here by `scripts/sync-from-netweir.sh`, with a CI check that fails on drift. Everything new, `parsec-base`, `parsec-js` and `parsec-xml` included, is written here first, and Netweir takes it from crates.io.
+
 ## The files
 
 Everything is in one crate, `crates/parsec`, whose library is called `parsec`. Here's how the pieces fit together, with the file each one lives in:
