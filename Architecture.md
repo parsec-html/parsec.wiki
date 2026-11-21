@@ -1,6 +1,6 @@
 This page is for anyone who wants to know how Parsec is put together, whether to contribute or to judge whether it'll hold up. It follows a parse from the call to the finished tree, then covers the layout of a document, and says which file each piece lives in.
 
-On this page: [The files](#the-files) · [From a string to a tree](#from-a-string-to-a-tree) · [The document's layout](#the-documents-layout) · [Selectors](#selectors) · [Serialization](#serialization)
+On this page: [The crates, and how they fit](#the-crates-and-how-they-fit) · [The files](#the-files) · [From a string to a tree](#from-a-string-to-a-tree) · [The document's layout](#the-documents-layout) · [Selectors](#selectors) · [Serialization](#serialization)
 
 ## The crates, and how they fit
 

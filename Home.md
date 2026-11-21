@@ -2,9 +2,11 @@
   <img src="images/parsec-header.svg" alt="Parsec: a line-drawn rocket leaving HTML tags in its exhaust" width="100%">
 </p>
 
-Parsec is an HTML parser written in Rust. It reads a page the way a browser does, following the WHATWG HTML Standard, gives you a tree you can walk and change, finds what you're after with CSS selectors from Selectors Level 4, and writes the tree back out as HTML.
+Parsec is a set of parsers for the web, written in Rust, that you can take one at a time. HTML came first, then CSS with the cascade, XPath, and the WHATWG Encoding and URL standards; a JavaScript parser and an XML parser are next, each with its own tree ([Architecture](Architecture#the-crates-and-how-they-fit) says how they fit, and the [Roadmap](Roadmap) says when).
 
-It's being built for the people who use [Lexbor](https://github.com/lexbor/lexbor) today, directly or through selectolax, PHP's `Dom\HTMLDocument`, nokolexbor or lazy_html. Lexbor is fast and follows the spec. What Parsec adds, or plans to, is the list Lexbor's users keep asking for: positions on nodes, a worst case that doesn't blow up, documents you can share across threads, XPath, selectors that match everything a static page can decide, and memory safety.
+The HTML parser reads a page the way a browser does, following the WHATWG HTML Standard, gives you a tree you can walk and change, finds what you're after with CSS selectors from Selectors Level 4, and writes the tree back out as HTML.
+
+The HTML parser is built for the people who use [Lexbor](https://github.com/lexbor/lexbor) today, directly or through selectolax, PHP's `Dom\HTMLDocument`, nokolexbor or lazy_html. Lexbor is fast and follows the spec. What Parsec adds, or plans to, is the list Lexbor's users keep asking for: positions on nodes, a worst case that doesn't blow up, documents you can share across threads, XPath, selectors that match everything a static page can decide, and memory safety.
 
 This wiki is Parsec's only documentation. There's no website and no rustdoc site yet, so the reference pages here list every public item, taken from the source on `main`.
 

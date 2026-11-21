@@ -1,4 +1,4 @@
-Parsec has one aim: to be the parser you'd pick over Lexbor on every count that matters to you. Faster on the same pages, measured in one process against Lexbor's own C; at least as conformant on every public suite; memory-safe; and pleasant to use from Rust, C, Python and the browser.
+Milestones M0 to M8 had one aim: an HTML parser you'd pick over Lexbor on every count that matters to you. They're done. M9 to M16 make Parsec a set of parsers for the web you can take one at a time: a JavaScript parser of our own, an XML parser, the shared plumbing under them, and every binding for each. The [Road to the parsing platform](https://github.com/orgs/parsec-html/projects/2) board tracks who has what.
 
 This page follows [ROADMAP.md](https://github.com/parsec-html/parsec/blob/main/ROADMAP.md) and the [milestones](https://github.com/parsec-html/parsec/milestones) on GitHub, adding the issues in each.
 
@@ -14,13 +14,21 @@ The marks are the ones used across this wiki: ✅ shipped and checked by `cargo 
 | ✅ | [M0. Foundations](#m0-foundations) | The parser core, CI, fuzzing, this wiki. Merged in [#1](https://github.com/parsec-html/parsec/pull/1). |
 | ✅ | [M1. Proof](#m1-proof) | Benchmarks against Lexbor, conformance counts from CI |
 | ✅ | [M2. HTML, past Lexbor](#m2-html-past-lexbor) | Bytes, chunks, parse errors, positions, a depth limit, ids that know their node was removed |
-| 🚧 | [M3. Selectors](#m3-selectors-that-match-what-a-page-can-decide) | The pseudo-classes a static page can decide |
-| 📋 | [M4. Every way in](#m4-every-way-in) | C, Python and WebAssembly |
+| ✅ | [M3. Selectors](#m3-selectors-that-match-what-a-page-can-decide) | The pseudo-classes a static page can decide |
+| ✅ | [M4. Every way in](#m4-every-way-in) | C, Python and WebAssembly |
 | ✅ | [M5. Encoding](#m5-encoding) | The WHATWG Encoding Standard |
 | ✅ | [M6. URL](#m6-url) | WHATWG URL |
-| 🚧 | [M7. CSS](#m7-css) | A CSS parser and computed values |
+| ✅ | [M7. CSS](#m7-css) | A CSS parser and computed values |
 | ✅ | [M8. XPath](#m8-xpath) | XPath 1.0 |
-| 📋 | [0.1.0](#010) | The first release |
+| ✅ | [0.1.0](#010) | The first release, then 0.2.0 with security fixes |
+| 🚧 | [M15. One toolkit, in pieces](#m15-one-toolkit-in-pieces) | The shared foundation (input, positions, diagnostics, limits), a CI check that each crate pulls in only what it needs, the architecture written down, and Parsec described as what it now is |
+| 🚧 | [M9. JavaScript tokens](#m9-javascript-tokens) | parsec-js begins |
+| 📋 | [M10. JavaScript syntax tree](#m10-javascript-syntax-tree) | Every script and module ECMAScript 2025 allows, parsed to an arena AST with spans, written out as ESTree JSON, passing test262's syntax tests, and benchmarked on real bundles |
+| 📋 | [M11. JavaScript scope and modules](#m11-javascript-scope-and-modules) | Scopes and bindings, the spec's early errors, and import and export records, so tools can ask what a name refers to without running anything |
+| 📋 | [M12. Data from scripts](#m12-data-from-scripts) | The state pages ship inside <script>, turned into JSON without executing a line |
+| 📋 | [M14. XML](#m14-xml) | parsec-xml |
+| 📋 | [M16. Every language, every way in](#m16-every-language-every-way-in) | JavaScript and XML through the C API, Python and WebAssembly, the way HTML is today, plus a native Node |
+| 📋 | [M13. JavaScript diagnostics and incremental parsing](#m13-javascript-diagnostics-and-incremental-parsing) | Errors with codes, labels and code frames; comments kept for tools; reparsing only what an edit touched |
 
 The milestones run in order, and the release doesn't wait for all of them:
 
@@ -35,6 +43,16 @@ flowchart LR
     m6 --> m7["M7<br/>CSS"]
     m7 --> m8["M8<br/>XPath"]
     m4 ==>|"M1 to M4 done, and ahead<br/>on every page in the corpus"| rel(["0.1.0"])
+    m8 --> m15["M15<br/>One toolkit"]
+    m15 --> m9["M9<br/>JS tokens"]
+    m9 --> m10["M10<br/>JS syntax tree"]
+    m10 --> m11["M11<br/>JS scope"]
+    m10 --> m12["M12<br/>Data from scripts"]
+    m11 --> m13["M13<br/>JS diagnostics"]
+    m15 --> m14["M14<br/>XML"]
+    m10 --> m16["M16<br/>Every binding"]
+    m14 --> m16
+    m10 ==> r3(["0.3.0"])
 ```
 
 ## M0. Foundations
@@ -123,6 +141,76 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 [Milestone](https://github.com/parsec-html/parsec/milestone/10). The first release goes to crates.io, PyPI and npm as `parsec-html` once M1 to M4 are done and the benchmarks show Parsec ahead on every page in the corpus.
 
 - [#32](https://github.com/parsec-html/parsec/issues/32) Release 0.1.0
+
+## M15. One toolkit, in pieces
+
+[Milestone](https://github.com/parsec-html/parsec/milestone/17) · epic [#140](https://github.com/parsec-html/parsec/issues/140). The shared foundation (input, positions, diagnostics, limits), a CI check that each crate pulls in only what it needs, the architecture written down, and Parsec described as what it now is.
+
+- 📋 [#141](https://github.com/parsec-html/parsec/issues/141) Describe Parsec as a modular parsing toolkit
+- 📋 [#142](https://github.com/parsec-html/parsec/issues/142) Write down the architecture: separate trees over shared plumbing
+- 📋 [#143](https://github.com/parsec-html/parsec/issues/143) A shared foundation crate: input, positions, diagnostics, limits
+- 📋 [#144](https://github.com/parsec-html/parsec/issues/144) CI check: each crate pulls in only what it needs
+- 📋 [#145](https://github.com/parsec-html/parsec/issues/145) Pinned dashboards on the issues page
+
+## M9. JavaScript tokens
+
+[Milestone](https://github.com/parsec-html/parsec/milestone/11) · epic [#146](https://github.com/parsec-html/parsec/issues/146). parsec-js begins: the whole ECMAScript lexical grammar, regex and template goals included, with test262 in CI and a lexer bench against oxc and swc.
+
+- 📋 [#147](https://github.com/parsec-html/parsec/issues/147) parsec-js: the ECMAScript lexical grammar
+- 📋 [#148](https://github.com/parsec-html/parsec/issues/148) test262 in CI
+- 📋 [#149](https://github.com/parsec-html/parsec/issues/149) Lexer bench against oxc and swc
+- 📋 [#150](https://github.com/parsec-html/parsec/issues/150) Fuzz the JavaScript lexer
+
+## M10. JavaScript syntax tree
+
+[Milestone](https://github.com/parsec-html/parsec/milestone/12) · epic [#151](https://github.com/parsec-html/parsec/issues/151). Every script and module ECMAScript 2025 allows, parsed to an arena AST with spans, written out as ESTree JSON, passing test262's syntax tests, and benchmarked on real bundles.
+
+- 📋 [#152](https://github.com/parsec-html/parsec/issues/152) The AST: arena nodes, spans, ESTree JSON out
+- 📋 [#153](https://github.com/parsec-html/parsec/issues/153) Scripts: statements, expressions and ASI
+- 📋 [#154](https://github.com/parsec-html/parsec/issues/154) Modules: import, export and import attributes
+- 📋 [#155](https://github.com/parsec-html/parsec/issues/155) Limits: depth, step budget, no stack overflow
+- 📋 [#156](https://github.com/parsec-html/parsec/issues/156) Parse bench against oxc and swc on real bundles
+
+## M11. JavaScript scope and modules
+
+[Milestone](https://github.com/parsec-html/parsec/milestone/13) · epic [#157](https://github.com/parsec-html/parsec/issues/157). Scopes and bindings, the spec's early errors, and import and export records, so tools can ask what a name refers to without running anything.
+
+- 📋 [#158](https://github.com/parsec-html/parsec/issues/158) Scope and binding analysis
+- 📋 [#159](https://github.com/parsec-html/parsec/issues/159) The spec's early errors
+- 📋 [#160](https://github.com/parsec-html/parsec/issues/160) Import and export records
+
+## M12. Data from scripts
+
+[Milestone](https://github.com/parsec-html/parsec/milestone/14) · epic [#161](https://github.com/parsec-html/parsec/issues/161). The state pages ship inside <script>, turned into JSON without executing a line: literals, JSON.parse strings, Next.js and Nuxt payloads. Netweir is the first user.
+
+- 📋 [#162](https://github.com/parsec-html/parsec/issues/162) Literals to JSON without running code
+- 📋 [#163](https://github.com/parsec-html/parsec/issues/163) Recognize the common page-state shapes
+- 📋 [#164](https://github.com/parsec-html/parsec/issues/164) Netweir reads page state through parsec-js
+
+## M14. XML
+
+[Milestone](https://github.com/parsec-html/parsec/milestone/16) · epic [#168](https://github.com/parsec-html/parsec/issues/168). parsec-xml: XML 1.0 and Namespaces with XML's own rules, not HTML's recovery. Non-validating, entity expansion capped, nothing fetched. W3C conformance suite in CI, XPath over it, benched against libxml2.
+
+- 📋 [#169](https://github.com/parsec-html/parsec/issues/169) parsec-xml: XML 1.0 and Namespaces
+- 📋 [#170](https://github.com/parsec-html/parsec/issues/170) The W3C XML conformance suite in CI
+- 📋 [#171](https://github.com/parsec-html/parsec/issues/171) Serialize XML, and XPath over it
+- 📋 [#172](https://github.com/parsec-html/parsec/issues/172) XML bench against libxml2, quick-xml and roxmltree
+
+## M16. Every language, every way in
+
+[Milestone](https://github.com/parsec-html/parsec/milestone/18) · epic [#173](https://github.com/parsec-html/parsec/issues/173). JavaScript and XML through the C API, Python and WebAssembly, the way HTML is today, plus a native Node.js package.
+
+- 📋 [#174](https://github.com/parsec-html/parsec/issues/174) JavaScript and XML in the C API
+- 📋 [#175](https://github.com/parsec-html/parsec/issues/175) JavaScript and XML in Python
+- 📋 [#176](https://github.com/parsec-html/parsec/issues/176) JavaScript and XML in WebAssembly
+- 📋 [#177](https://github.com/parsec-html/parsec/issues/177) A native Node.js package
+
+## M13. JavaScript diagnostics and incremental parsing
+
+[Milestone](https://github.com/parsec-html/parsec/milestone/15) · epic [#165](https://github.com/parsec-html/parsec/issues/165). Errors with codes, labels and code frames; comments kept for tools; reparsing only what an edit touched.
+
+- 📋 [#166](https://github.com/parsec-html/parsec/issues/166) Diagnostics with codes, labels and code frames
+- 📋 [#167](https://github.com/parsec-html/parsec/issues/167) Incremental reparsing
 
 ## Why this order
 
