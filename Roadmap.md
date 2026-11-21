@@ -1,4 +1,4 @@
-Milestones M0 to M8 had one aim: an HTML parser you'd pick over Lexbor on every count that matters to you. They're done. M9 to M16 make Parsec a set of parsers for the web you can take one at a time: a JavaScript parser of our own, an XML parser, the shared plumbing under them, and every binding for each. The [Road to the parsing platform](https://github.com/orgs/parsec-html/projects/2) board tracks who has what.
+Milestones M0 to M8 had one aim: an HTML parser you'd pick over Lexbor on every count that matters to you. They're done. M9 to M16 make Parsec the parsing foundation for the web, one crate per language: a JavaScript parser of our own, an XML parser, the shared plumbing under them, and every binding for each. The [Road to the parsing platform](https://github.com/orgs/parsec-html/projects/2) board tracks who has what.
 
 This page follows [ROADMAP.md](https://github.com/parsec-html/parsec/blob/main/ROADMAP.md) and the [milestones](https://github.com/parsec-html/parsec/milestones) on GitHub, adding the issues in each.
 

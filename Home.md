@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="images/parsec-header.svg" alt="Parsec: a line-drawn rocket leaving HTML tags in its exhaust" width="100%">
+  <img src="images/parsec-header.svg" alt="Parsec, the parsing foundation for the web, in Rust: a line-drawn rocket leaving pieces of HTML, CSS, JavaScript and XML in its exhaust" width="100%">
 </p>
 
-Parsec is a set of parsers for the web, written in Rust, that you can take one at a time. HTML came first, then CSS with the cascade, XPath, and the WHATWG Encoding and URL standards; a JavaScript parser and an XML parser are next, each with its own tree ([Architecture](Architecture#the-crates-and-how-they-fit) says how they fit, and the [Roadmap](Roadmap) says when).
+Parsec is the parsing foundation for the web, in Rust: HTML, CSS, JavaScript and XML, one crate at a time, so you build on exactly the parsers you need. HTML came first, then CSS with the cascade, XPath, and the WHATWG Encoding and URL standards; a JavaScript parser and an XML parser are next, each with its own tree ([Architecture](Architecture#the-crates-and-how-they-fit) says how they fit, and the [Roadmap](Roadmap) says when).
 
 The HTML parser reads a page the way a browser does, following the WHATWG HTML Standard, gives you a tree you can walk and change, finds what you're after with CSS selectors from Selectors Level 4, and writes the tree back out as HTML.
 
