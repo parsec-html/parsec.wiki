@@ -566,6 +566,9 @@ cargo run --release --example parse /tmp/spec.html
 
 The times exclude reading the file. They're best-of-N, which shows what the code can do on a warm cache rather than what a cold first parse costs. If you compare against another parser, give it the same bytes, the same number of runs, and the same machine, and include the cost of decoding if the other parser decodes for you.
 
+> [!TIP]
+> The [Real-world benchmarks](Real-world-benchmarks) page runs the same three parsers over 1,731 production pages.
+
 ## See also
 
 - [Limits and hostile input](Limits-and-hostile-input), for the hostile inputs `hostile.rs` times.

@@ -244,6 +244,9 @@ Lexbor's README says it "passes all tree construction tests" but doesn't publish
 
 Those numbers aren't directly comparable with Parsec's: they're from a different WPT commit and count cases once rather than once per scripting mode. By those measures, both pass everything they run. Lexbor vendors the html5lib tokenizer tests too but doesn't publish a pass rate.
 
+> [!TIP]
+> [Testing](Testing) has how the suites, the stress tests and the real web fit together, and the release gates.
+
 ## See also
 
 - [Contributing](Contributing#building-and-testing), for building and running everything CI runs.

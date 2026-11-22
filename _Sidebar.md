@@ -48,6 +48,8 @@
 - [Security review](Security-review)
 - [Conformance](Conformance)
 - [Benchmarks](Benchmarks)
+- [Real-world benchmarks](Real-world-benchmarks)
+- [Testing](Testing)
 - [Comparison with Lexbor](Comparison-with-Lexbor)
 
 </details>
