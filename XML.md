@@ -175,5 +175,5 @@ On 102 MB of real XML (sitemaps, RSS and Atom feeds, SVGs, the XML spec, and a W
 
 ## What's next
 
-- XPath over XML documents ([#171](https://github.com/parsec-html/parsec/issues/171)). `parsec-xpath` reads only the HTML tree today; it needs to read a tree through a trait, and that change starts in Netweir, where `parsec-xpath` comes from. The issue has the proposed trait.
+- XPath over XML documents ([#171](https://github.com/parsec-html/parsec/issues/171)). `parsec-xpath` reads any tree through its `Tree` trait since #197; what's left is `parsec-xml` implementing it, behind an `xpath` feature, and libxml2's document tests running against it.
 - XML in the C API, Python and WebAssembly ([M16](Roadmap#m16-every-language-every-way-in)).
