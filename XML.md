@@ -1,6 +1,6 @@
 `parsec-xml` is Parsec's XML parser: [XML 1.0 (Fifth Edition)](https://www.w3.org/TR/xml/) and [Namespaces in XML 1.0 (Third Edition)](https://www.w3.org/TR/xml-names/), not validating. It has its own tokenizer and its own tree, and shares nothing with the HTML parser but `parsec-base`. XML's rules apply all the way through: a well-formedness error is fatal, a name is its namespace and local part, and entities are expanded only as far as you allow. It's [M14](Roadmap#m14-xml).
 
-On this page: [Install](#install) · [Parsing](#parsing) · [Names and namespaces](#names-and-namespaces) · [Attributes](#attributes) · [Entities and the DTD](#entities-and-the-dtd) · [What Parsec never reads](#what-parsec-never-reads) · [Limits](#limits) · [Errors](#errors) · [Positions](#positions) · [Bytes in](#bytes-in) · [Writing XML back](#writing-xml-back) · [Conformance](#conformance) · [Speed](#speed) · [What's next](#whats-next)
+On this page: [Install](#install) · [Parsing](#parsing) · [Names and namespaces](#names-and-namespaces) · [Attributes](#attributes) · [Entities and the DTD](#entities-and-the-dtd) · [What Parsec never reads](#what-parsec-never-reads) · [Limits](#limits) · [Errors](#errors) · [Positions](#positions) · [Bytes in](#bytes-in) · [Writing XML back](#writing-xml-back) · [Conformance](#conformance) · [XPath](#xpath) · [Speed](#speed) · [What's next](#whats-next)
 
 > [!NOTE]
 > `parsec-xml` ships from the next release. Until then, depend on it from Git:
@@ -12,7 +12,7 @@ On this page: [Install](#install) · [Parsing](#parsing) · [Names and namespace
 cargo add parsec-xml
 ```
 
-It depends on `parsec-base` and encoding_rs, and nothing else. You don't compile the HTML parser to use it ([Architecture](Architecture#the-crates-and-how-they-fit) says why).
+It depends on `parsec-base` and encoding_rs, and nothing else. You don't compile the HTML parser to use it ([Architecture](Architecture#the-crates-and-how-they-fit) says why). The `xpath` feature adds `parsec-xpath` and its one dependency, stacker, and still no HTML parser ([XPath](#xpath)).
 
 ## Parsing
 
@@ -169,11 +169,46 @@ The [W3C XML Conformance Test Suite](https://www.w3.org/XML/Test/) runs in `carg
 
 `valid` and `invalid` documents must parse (a processor that doesn't validate accepts invalid ones), `not-wf` ones must be errors, and a valid one with canonical output must give exactly that. Every document that parses is also written back out and must parse to the same thing. One case, `ibm-valid-P29-ibm29v01.xml`, parses but isn't compared: its expected output puts a PI from the internal subset before the `<!DOCTYPE>`, which no canonical form does.
 
+## XPath
+
+Turn on the `xpath` feature and a `Document` is a tree XPath 1.0 can query. `parsec_xml::xpath` is `parsec-xpath`, re-exported without its HTML tree, so no HTML parser comes into your build:
+
+```toml
+parsec-xml = { version = "0.2", features = ["xpath"] }
+```
+
+Build the `Index` once per document; every query reads it, and none builds it.
+
+```rust
+use parsec_xml::xpath::{Doc, Index, Item, NoExtensions, Value, XPath};
+
+let doc = parsec_xml::parse(r#"<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry><title>Ships</title></entry><entry><title>Ports</title></entry>
+</feed>"#)?;
+let index = Index::build(&doc, &[0]);
+let atom = [("a".to_string(), "http://www.w3.org/2005/Atom".to_string())];
+let query = XPath::new("//a:entry[2]/a:title")?;
+if let Value::Nodes(hits) = query.evaluate(Doc::new(&doc, &index), 0, &[], &atom, &NoExtensions)? {
+    if let Item::Node(n) = hits[0] {
+        assert_eq!(doc.text(parsec_xml::NodeId::from_index(n as usize)), "Ports");
+    }
+}
+```
+
+What changes from XPath over HTML:
+
+- Names compare exactly: `//Item` doesn't find `<item>`.
+- A query's prefixes come from the namespaces you run it with, not the document's. An unprefixed name test is in no namespace, so elements in a default namespace need a prefix bound to it, as `a:` is above.
+- `xmlns` and `xmlns:*` aren't attributes; `//@*` leaves them out. The namespace axis is empty, as Parsec's XPath has no namespace nodes.
+- `id()` finds `xml:id` and attributes the internal subset declares `ID`. `lang()` reads `xml:lang` on the node or above it.
+- The doctype isn't a node: `/node()` is the document element and the comments and PIs around it.
+
+libxml2's XPath document tests (`test/XPath/tests` against `test/XPath/docs`, from the `bench/libxml2` submodule at v2.15.4) run in `cargo test -p parsec-xml --features xpath`. Each result is printed as libxml2 prints it and compared with libxml2's: 79 of 84 queries pass and none fail. The 5 skipped use the namespace axis.
+
 ## Speed
 
 On 102 MB of real XML (sitemaps, RSS and Atom feeds, SVGs, the XML spec, and a Wikipedia dump slice), Parsec parses 1,314 MB/s, 2.66 times libxml2's 495 and four times roxmltree's 327, ahead of both on every document. [Benchmarks](Benchmarks#xml) has the table, the method and how to run it.
 
 ## What's next
 
-- XPath over XML documents ([#171](https://github.com/parsec-html/parsec/issues/171)). `parsec-xpath` reads any tree through its `Tree` trait since #197; what's left is `parsec-xml` implementing it, behind an `xpath` feature, and libxml2's document tests running against it.
 - XML in the C API, Python and WebAssembly ([M16](Roadmap#m16-every-language-every-way-in)).
