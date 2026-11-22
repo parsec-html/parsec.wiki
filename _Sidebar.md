@@ -28,6 +28,7 @@
 - [URL](URL)
 - [CSS](CSS)
 - [JavaScript](JavaScript)
+- [XML](XML)
 - [CSS values](CSS-values)
 - [Cascade](Cascade)
 - [C API](C-API)
