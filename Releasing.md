@@ -1,6 +1,6 @@
 This is how a Parsec release goes out, from an empty registry to `cargo add parsec-html`. Most of it happens once, before 0.1.0; after that, a release is a version bump, a changelog entry and a signed tag.
 
-On this page: [What gets published](#what-gets-published) · [How the workflows fit](#how-the-workflows-fit) · [Before the first release](#before-the-first-release) · [Every release](#every-release) · [Check what went out](#check-what-went-out) · [After the release](#after-the-release) · [If something fails](#if-something-fails)
+On this page: [What gets published](#what-gets-published) · [How the workflows fit](#how-the-workflows-fit) · [The gates](#the-gates) · [Before the first release](#before-the-first-release) · [Every release](#every-release) · [Check what went out](#check-what-went-out) · [After the release](#after-the-release) · [If something fails](#if-something-fails)
 
 Every command runs from your home folder as written. Paths are absolute and `gh` gets `--repo`, so nothing depends on where your shell is.
 
@@ -23,12 +23,51 @@ Why six crates and not one? The modules all depend on the parser, so the parser 
 
 Pushing a signed `v*` tag starts four workflows at once:
 
-- **`release.yml`** checks the tag's signature against `.github/allowed_signers` on `main`, and that `Cargo.toml`'s version is the tag's. It packages all six crates twice from fresh checkouts, fails if the two differ by a byte, attests them and makes the GitHub release. Then, if `CRATES_PUBLISH` is `true`, its `crates-io` job publishes them in dependency order and checks each one's checksum on crates.io against the attested package.
+- **`release.yml`** checks the tag's signature against `.github/allowed_signers` on `main`, and that `Cargo.toml`'s version is the tag's. It runs [the gates](#the-gates), and nothing is built until they pass. It packages all six crates twice from fresh checkouts, fails if the two differ by a byte, attests them and makes the GitHub release. Then, if `CRATES_PUBLISH` is `true`, its `crates-io` job publishes them in dependency order and checks each one's checksum on crates.io against the attested package.
 - **`release-python.yml`** builds the wheels and the sdist, waits for that GitHub release, then publishes to PyPI if `PYPI_PUBLISH` is `true`.
 - **`release-npm.yml`** builds and tests the package, waits for the release, then publishes to npm if `NPM_PUBLISH` is `true`.
 - **`release-capi.yml`** builds the C packages, waits for the release, then attests them and attaches them to it.
 
-No release, no publishing: a tag with a bad signature or the wrong version stops at the first job, and the other three time out waiting after 30 minutes without publishing anything. All three publish jobs run in the `release` environment and use trusted publishing, so no registry token is stored in GitHub. Each one skips a version that's already up, so a failed run can be run again.
+No release, no publishing: a tag with a bad signature, the wrong version or a failed gate stops before the build, and the other three time out waiting after 30 minutes without publishing anything. All three publish jobs run in the `release` environment and use trusted publishing, so no registry token is stored in GitHub. Each one skips a version that's already up, so a failed run can be run again.
+
+## The gates
+
+`release.yml` runs three gates beside the tag check, and its `build` job waits for its `gates` job, which passes only when all three did. A manual run of `release.yml` runs them too.
+
+| Job | Fails the release when |
+|---|---|
+| `conformance` | Any suite in `conformance/baseline.json` passes fewer cases or fails more than the last release did, or writes no counts at all, or writes counts the gate can't read (a missing number, or a file that isn't JSON). `cargo test --workspace` failing fails it too. |
+| `boss` | The final boss (`-- boss --gate`: all 1,000 pages, once, through Parsec and html5ever) crashes, passes 10 s on a page, leaves a page without a document, or builds a different number of elements in Parsec and html5ever on any page. |
+| `fuzz` | Five minutes of `cargo fuzz run` on any target in `crates/*/fuzz` finds a crash. Every target runs at once, one job each; whatever it found is kept as the job's artifact. |
+
+The same comparison against the baseline runs on every pull request as CI's `conformance` job. It isn't a required check, but a drop shows red on the pull request that made it, not on release day. To run it on your machine:
+
+```sh
+cd ~/Documents/GitHub/parsec
+CONFORMANCE_DIR=target/conformance cargo test --workspace
+scripts/conformance-gate.sh conformance/baseline.json target/conformance
+```
+
+### The baseline
+
+`conformance/baseline.json` is each suite's `passed`, `failed` and `skipped` at the last release. It changes only in a release pull request (step 2 of [Every release](#every-release)), never to make another pull request pass. A pull request that trades a case away says so, and the release pull request takes the new counts in on purpose.
+
+A suite that's new since the last release has counts but no entry yet. The gate lists it as new and doesn't hold it to anything; the release pull request adds it, and from then on it's gated like the rest. test262 (from `parsec-js`) and the W3C XML suite (from `parsec-xml`) come in this way when their pull requests land.
+
+### Speed, by hand
+
+CI runners are too noisy to time on, so speed isn't a gate in the workflow. Before tagging, run the benchmark against the previous tag on a quiet machine, with the one-minute load average under 3:
+
+```sh
+uptime    # the first of the three load averages: under 3
+git -C ~/Documents/GitHub/parsec worktree add "$HOME/parsec-prev" v0.1.0    # the previous tag
+cargo run --release --manifest-path "$HOME/parsec-prev/bench/Cargo.toml" > "$HOME/bench-prev.txt"
+cargo run --release --manifest-path ~/Documents/GitHub/parsec/bench/Cargo.toml > "$HOME/bench-now.txt"
+diff "$HOME/bench-prev.txt" "$HOME/bench-now.txt"
+git -C ~/Documents/GitHub/parsec worktree remove "$HOME/parsec-prev"
+```
+
+Any page or table that's more than 5% slower than at the previous tag is explained in the release notes: what got slower, and why it's worth it. If you can't explain it, it's a bug to fix before the release.
 
 ## Before the first release
 
@@ -166,9 +205,22 @@ gh issue view 32 --repo parsec-html/parsec
 gh run list --repo parsec-html/parsec --branch main --workflow ci.yml --limit 1
 ```
 
-### 2. Set the version and the changelog
+### 2. Set the version, the changelog and the baseline
 
 For 0.1.0 this is done: every version is already 0.1.0. For the next one, change `version` in `~/Documents/GitHub/parsec/Cargo.toml` (`[workspace.package]`), the `version = "…"` requirements in `crates/*/Cargo.toml`, `bindings/python/Cargo.toml`, `bindings/wasm/Cargo.toml`, `bindings/wasm/npm/package.json` and the `PARSEC_VERSION` lines in `crates/parsec-capi/cbindgen.toml` (then run the cbindgen command at its top, so `include/parsec.h` follows; a test fails if they disagree), and add the release to `CHANGELOG.md`, in a pull request like any other.
+
+The same pull request moves `conformance/baseline.json` to `main`'s counts, from the `conformance` artifact of `main`'s latest CI run:
+
+```sh
+run=$(gh run list --repo parsec-html/parsec --branch main --workflow ci.yml --status success --limit 1 --json databaseId -q '.[0].databaseId')
+gh run download "$run" --repo parsec-html/parsec -n conformance -D "$HOME/parsec-conformance"
+jq -s 'map({key: .suite, value: {passed, failed, skipped}}) | sort_by(.key) | from_entries' "$HOME"/parsec-conformance/*.json \
+  > ~/Documents/GitHub/parsec/conformance/baseline.json
+git -C ~/Documents/GitHub/parsec diff conformance/baseline.json
+rm -rf "$HOME/parsec-conformance"
+```
+
+Read the diff: every count that went down is a case the release gives up, and the pull request says why. New suites appear in it as new entries.
 
 ### 3. Try the release without publishing
 
@@ -261,6 +313,8 @@ Also look at [docs.rs/parsec-html](https://docs.rs/parsec-html), which builds a 
 - Post the release in [Discussions](https://github.com/parsec-html/parsec/discussions) (Announcements), and close [#32](https://github.com/parsec-html/parsec/issues/32).
 
 ## If something fails
+
+- **A gate fails.** Nothing was built or published. The job's summary says which suite, page or fuzz target. Fix it on `main`, delete the tag (as for the tag check, below) and tag the fixed commit. If a drop in a suite is meant, the baseline moves in a release pull request first.
 
 - **The tag check fails.** Nothing was published. Delete the tag (`git -C ~/Documents/GitHub/parsec push origin :refs/tags/v0.1.0` and `git -C ~/Documents/GitHub/parsec tag -d v0.1.0`), fix what it says, and tag again.
 - **A publish job fails after others succeeded.** Fix the cause (usually a trusted publisher field that doesn't match), then `gh run rerun RUN_ID --failed --repo parsec-html/parsec`. Versions already up are skipped.
