@@ -27,6 +27,7 @@
 - [Tokenizer](Tokenizer)
 - [URL](URL)
 - [CSS](CSS)
+- [JavaScript](JavaScript)
 - [CSS values](CSS-values)
 - [Cascade](Cascade)
 - [C API](C-API)
