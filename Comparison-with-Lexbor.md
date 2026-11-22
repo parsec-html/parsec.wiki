@@ -13,11 +13,11 @@ On this page:
 
 ## The short version
 
-Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selectors, encodings, URL and Unicode modules, used inside PHP 8.4's `Dom\HTMLDocument`, selectolax, nokolexbor and more, and tested against 200 million pages under AddressSanitizer by its own account ([README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#html-module)). Parsec is unreleased, and today it covers three of those areas: HTML parsing, the tree, selectors and serialization; URLs; and CSS Syntax, the first part of CSS. Within that area it already does some things Lexbor doesn't. Everything else is planned.
+Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selectors, encodings, URL and Unicode modules, used inside PHP 8.4's `Dom\HTMLDocument`, selectolax, nokolexbor and more, and tested against 200 million pages under AddressSanitizer by its own account ([README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#html-module)). Parsec's first release was 0.1.0 in November 2026, and 0.2.0 covers HTML parsing, the tree, selectors and serialization, XPath, the encodings, URLs, and CSS through the cascade. Within that it already does some things Lexbor doesn't. Its JavaScript and XML parsers are on `main` but not released yet.
 
 | | Lexbor | Parsec today | Parsec planned | Parsec |
 |---|---|---|---|---|
-| Released, packaged | Yes: 3.0.0, in vcpkg, Homebrew, Debian and others | No; from git | 0.1.0 on crates.io, PyPI and npm ([#32](https://github.com/parsec-html/parsec/issues/32)) | 📋 |
+| Released, packaged | Yes: 3.0.0, in vcpkg, Homebrew, Debian and others | Yes: 0.2.0 on crates.io, PyPI and npm, and C packages on each GitHub release ([#32](https://github.com/parsec-html/parsec/issues/32)) | | ✅ |
 | HTML parsing, fragments | Yes | Yes | | ✅ |
 | Bytes in, encoding sniffed | Yes | Yes, `parse_bytes`, with the late-`<meta>` reparse | | ✅ |
 | Bytes streamed, encoding sniffed as they arrive | No: `lxb_engine_parse` takes the whole page | Yes, `ByteParser`, the same result as `parse_bytes` for any split ([Encoding](Encoding#byteparser-bytes-as-they-arrive)) | | ✅ |
@@ -35,8 +35,8 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | Typed property values | Yes, 105 properties | Yes, all 822 in the specs, generated from w3c/webref; `calc()` and the other math functions, CSS Color 4 and 5, shorthands, custom properties and `var()`; WPT's parsing cases in `cargo test`, 99% passing | | ✅ |
 | Cascade, media queries, computed values | Partly: its style module attaches styles; no media queries or computed values | Yes, `parsec_css::cascade`: origins, layers, `!important`, `style=""`, inheritance, `revert`, `var()`; media queries against an environment you give; WPT's counts in `cargo test` | | ✅ |
 | C API | Yes, it's C; structs exposed, packages x86-64 only | Opaque handles and error codes; shared and static libraries, pkg-config and CMake; packages for Linux, macOS and Windows on x86-64 and ARM; XPath, source positions and parse errors | | ✅ |
-| Python | Through selectolax, maintained by others; no XPath or positions | Yes: `bindings/python`, selectolax's API, free-threaded too, with XPath as lxml answers it, positions and parse errors ([Python](Python)) | Wheels on PyPI with 0.1.0 | ✅ 📋 |
-| WebAssembly | WASM build | Yes: `bindings/wasm`, the npm package with TypeScript types, XPath, spans and parse errors ([WASM](WASM)) | On npm | ✅ 📋 |
+| Python | Through selectolax, maintained by others; no XPath or positions | Yes: `bindings/python`, selectolax's API, free-threaded too, with XPath as lxml answers it, positions and parse errors ([Python](Python)); wheels on PyPI | | ✅ |
+| WebAssembly | WASM build | Yes: `bindings/wasm`, the npm package with TypeScript types, XPath, spans and parse errors, on npm ([WASM](WASM)) | | ✅ |
 
 The last column uses the marks from [Home](Home#what-works-today-and-whats-next): ✅ shipped and checked by `cargo test`, 🚧 in progress, 📋 planned. A row with both has a part of each. Thread-safe documents and node lifetime get no ✅ yet: what Parsec does today there is true of the code, but no test checks it.
 
@@ -136,7 +136,7 @@ Parsec is Rust with one `unsafe` block, and its nodes are indexes, so a stale ha
 
 ## Speed
 
-Measured in one process against Lexbor 3.0.1's own C, on 13 real pages: Parsec parses 370 MB a second to Lexbor's 242, is ahead on every page by 1.4 to 2.7 times, and holds less memory on each. Parsec is ahead on all eight hostile inputs too ([#68](https://github.com/parsec-html/parsec/issues/68) closed the last two); one, 80,000 unclosed `<div>`s, takes Lexbor 5.2 seconds and Parsec 3 ms. On ten real stylesheets, Parsec's CSS tokenizer runs at 389 MB a second to Lexbor's 210, and its parser at 211 to Lexbor's 112, ahead on every sheet. Typing every declaration's value too, all 822 properties to Lexbor's 105, Parsec runs at 120 to Lexbor's 116. [Benchmarks](Benchmarks) has the method and every number.
+Measured in one process against Lexbor 3.0.1's own C, on 13 real pages: Parsec parses 370 MB a second to Lexbor's 242, is ahead on every page by 1.4 to 2.7 times, and holds less memory on each. Parsec is ahead on all eight hostile inputs too ([#68](https://github.com/parsec-html/parsec/issues/68) closed the last two); one, 80,000 unclosed `<div>`s, takes Lexbor 5.2 seconds and Parsec 3 ms. On ten real stylesheets, Parsec's CSS tokenizer runs at 389 MB a second to Lexbor's 210, and its parser at 211 to Lexbor's 112, ahead on every sheet. Typing every declaration's value too, all 822 properties to Lexbor's 105, Parsec runs at 145 to Lexbor's 114. [Benchmarks](Benchmarks) has the method and every number.
 
 ## Sources
 

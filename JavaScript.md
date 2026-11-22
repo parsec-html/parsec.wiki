@@ -1,4 +1,4 @@
-`parsec-js` is Parsec's JavaScript parser, written from scratch. It's a parser, not an engine: nothing in it runs code, and nothing ever will. Today it's the lexer, the first piece of [M9](Roadmap#m9-javascript-tokens). The syntax tree comes in [M10](Roadmap#m10-javascript-syntax-tree).
+`parsec-js` is Parsec's JavaScript parser, written from scratch. It's a parser, not an engine: nothing in it runs code, and nothing ever will. It has the lexer from [M9](Roadmap#m9-javascript-tokens) and, from [M10](Roadmap#m10-javascript-syntax-tree), a parser for scripts: `parse_script` gives a tree with a span on every node, and `Ast::to_estree` writes it as acorn's ESTree JSON. Both are on `main`, not in a release yet. This page covers the lexer; modules come next.
 
 On this page: [Install](#install) · [Reading tokens](#reading-tokens) · [Goals](#goals-or-why-the-lexer-never-guesses) · [Tokens](#tokens) · [Diagnostics](#diagnostics) · [Limits](#limits) · [Positions](#positions) · [Conformance](#conformance) · [What's next](#whats-next)
 
@@ -122,7 +122,7 @@ let at16 = index.line_col_utf16(token.span.start); // what editors and JS tools 
 
 ## What's next
 
-- **M10:** the syntax tree, ESTree JSON out, test262's syntax tests, and a bench against oxc and swc.
+- **M10:** the rest of the syntax tree: modules, the depth and step limits with their tests, and a bench against oxc and swc. Scripts already parse, all 47,895 test262 scripts that should.
 - **M11:** scopes, bindings and early errors.
 - **M12:** data from `<script>` tags as JSON, without running anything.
 

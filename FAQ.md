@@ -34,9 +34,9 @@ Short answers to what people ask first about Parsec, each pointing at the page w
 
 Yes. 0.2.0 is on crates.io, PyPI and npm as `parsec-html`: `cargo add parsec-html` and `use parsec`. Until 1.0, a minor release can change the API and a patch release won't. [Getting started](Getting-started) has the details.
 
-## When is the first release?
+## When was the first release?
 
-When milestones M1 to M4 are done and the benchmarks show Parsec ahead of Lexbor on every page in the corpus ([#32](https://github.com/parsec-html/parsec/issues/32)). There's no date. [Roadmap](Roadmap) has what's in each milestone.
+0.1.0 came out on 20 November 2026, once milestones M1 to M4 were done and the benchmarks showed Parsec ahead of Lexbor on every page in the corpus ([#32](https://github.com/parsec-html/parsec/issues/32)). 0.2.0 followed the next day with security fixes. The JavaScript and XML parsers are on `main` but not in a release yet; 0.3.0 is the first with `parsec-js`. [Roadmap](Roadmap) has what's in each milestone.
 
 ## Is it a fork of Lexbor, or html5ever?
 
@@ -78,9 +78,9 @@ Because `xlink:href` is in the XLink namespace and `[href]` means no namespace, 
 
 The HTML Standard keeps [template contents](Glossary#template-contents) out of the tree, and Parsec follows it. Run the selector on `doc.template_contents(id)`, or call `doc.adopt_template_contents()` once to move all contents into the tree, as lxml and Beautiful Soup show them. See [The document tree](The-document-tree#template-contents).
 
-## Why is `:blank` (or `::before`) an error?
+## Why is `:fullscreen` (or `:host`) an error?
 
-Parsec refuses selectors it doesn't match yet, rather than parse them and silently match nothing. Each missing pseudo-class has an issue; pseudo-elements select parts of elements, not elements, so `select` can't return them. [Selectors](Selectors#whats-refused) has the list.
+Parsec refuses pseudo-classes it doesn't match, rather than parse them and silently match nothing. `:blank` used to be one of them; it matches now. Pseudo-elements such as `::before` parse, as `querySelector` has them, and match nothing, since they select parts of elements, not elements. [Selectors](Selectors#whats-refused) has the list.
 
 ## How do I read one attribute?
 
@@ -119,11 +119,11 @@ Yes. For text, `parsec::Parser::new(options)`, then `feed(&str)` as each piece a
 
 ## Is there XPath?
 
-Yes, XPath 1.0, in `parsec-xpath` ([XPath](XPath)), and from Python (`page.xpath("//a/@href")`, answering as lxml does), C (`parsec_xpath_evaluate`) and JavaScript (`doc.xpath()`). There's no XML parser; `Ns::Xml` is for trees you build yourself.
+Yes, XPath 1.0, in `parsec-xpath` ([XPath](XPath)), and from Python (`page.xpath("//a/@href")`, answering as lxml does), C (`parsec_xpath_evaluate`) and JavaScript (`doc.xpath()`). For XML documents, `parsec-xml` is on `main` but not released yet ([XML](XML)); XPath over its trees is still to come.
 
 ## Can I use it from C, Python or JavaScript?
 
-From C and Python, yes. [C API](C-API) has the header, the libraries and how to link them, and [Moving from Lexbor](Moving-from-Lexbor) maps Lexbor's calls to it. `bindings/python` is a package with selectolax's API, built from git until its wheels go to PyPI with 0.1.0; [Python](Python) has it all. WebAssembly isn't there yet: [#24](https://github.com/parsec-html/parsec/issues/24).
+Yes, all three. [C API](C-API) has the header, the libraries on each GitHub release and how to link them, and [Moving from Lexbor](Moving-from-Lexbor) maps Lexbor's calls to it. For Python, `pip install parsec-html` gets a package with selectolax's API; [Python](Python) has it all. For JavaScript, `npm install parsec-html` gets WebAssembly with TypeScript types, for Node and browsers ([WASM](WASM)), and the next release adds a native build for Node ([Node.js](Node)).
 
 ## Why does it need a CLA if it's Apache-2.0?
 

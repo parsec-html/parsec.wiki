@@ -7,7 +7,7 @@ This page follows [ROADMAP.md](https://github.com/parsec-html/parsec/blob/main/R
 
 ## At a glance
 
-The marks are the ones used across this wiki: ✅ shipped and checked by `cargo test`, 🚧 in progress, 📋 planned ([Home](Home#what-works-today-and-whats-next) has the key).
+The marks are the ones used across this wiki: ✅ shipped and checked by `cargo test`, 🚧 in progress, 📋 planned ([Home](Home#what-works-today-and-whats-next) has the key). From M15 on, a ✅ means merged on `main` with its tests, not released: none of M9 to M16 is in 0.2.0, and 0.3.0 is the first release with `parsec-js`.
 
 | | Milestone | What it brings |
 |---|---|---|
@@ -23,11 +23,11 @@ The marks are the ones used across this wiki: ✅ shipped and checked by `cargo 
 | ✅ | [0.1.0](#010) | The first release, then 0.2.0 with security fixes |
 | 🚧 | [M15. One toolkit, in pieces](#m15-one-toolkit-in-pieces) | The shared foundation (input, positions, diagnostics, limits), a CI check that each crate pulls in only what it needs, the architecture written down, and Parsec described as what it now is |
 | 🚧 | [M9. JavaScript tokens](#m9-javascript-tokens) | parsec-js begins |
-| 📋 | [M10. JavaScript syntax tree](#m10-javascript-syntax-tree) | Every script and module ECMAScript 2025 allows, parsed to an arena AST with spans, written out as ESTree JSON, passing test262's syntax tests, and benchmarked on real bundles |
+| 🚧 | [M10. JavaScript syntax tree](#m10-javascript-syntax-tree) | Every script and module ECMAScript 2025 allows, parsed to an arena AST with spans, written out as ESTree JSON, passing test262's syntax tests, and benchmarked on real bundles |
 | 📋 | [M11. JavaScript scope and modules](#m11-javascript-scope-and-modules) | Scopes and bindings, the spec's early errors, and import and export records, so tools can ask what a name refers to without running anything |
 | 📋 | [M12. Data from scripts](#m12-data-from-scripts) | The state pages ship inside <script>, turned into JSON without executing a line |
-| 📋 | [M14. XML](#m14-xml) | parsec-xml |
-| 📋 | [M16. Every language, every way in](#m16-every-language-every-way-in) | JavaScript and XML through the C API, Python and WebAssembly, the way HTML is today, plus a native Node |
+| 🚧 | [M14. XML](#m14-xml) | parsec-xml |
+| 🚧 | [M16. Every language, every way in](#m16-every-language-every-way-in) | JavaScript and XML through the C API, Python and WebAssembly, the way HTML is today, plus a native Node |
 | 📋 | [M13. JavaScript diagnostics and incremental parsing](#m13-javascript-diagnostics-and-incremental-parsing) | Errors with codes, labels and code frames; comments kept for tools; reparsing only what an edit touched |
 
 The milestones run in order, and the release doesn't wait for all of them:
@@ -103,7 +103,7 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 - ✅ [#20](https://github.com/parsec-html/parsec/issues/20) A C API with a generated header: see [C API](C-API)
 - ✅ [#21](https://github.com/parsec-html/parsec/issues/21) Prebuilt C libraries for Linux, macOS and Windows: built by `release-capi.yml` for each release
 - ✅ [#22](https://github.com/parsec-html/parsec/issues/22) A guide for moving from Lexbor: [Moving from Lexbor](Moving-from-Lexbor)
-- ✅ [#23](https://github.com/parsec-html/parsec/issues/23) A Python package: [`bindings/python`](Python), with XPath, positions and parse errors, which the C API and WebAssembly got too; merged in [#108](https://github.com/parsec-html/parsec/pull/108); wheels go to PyPI with 0.1.0
+- ✅ [#23](https://github.com/parsec-html/parsec/issues/23) A Python package: [`bindings/python`](Python), with XPath, positions and parse errors, which the C API and WebAssembly got too; merged in [#108](https://github.com/parsec-html/parsec/pull/108); wheels on PyPI since 0.1.0
 - ✅ [#24](https://github.com/parsec-html/parsec/issues/24) WebAssembly for npm: [`bindings/wasm`](WASM), merged in [#97](https://github.com/parsec-html/parsec/pull/97)
 
 ## M5. Encoding
@@ -138,35 +138,35 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 
 ## 0.1.0
 
-[Milestone](https://github.com/parsec-html/parsec/milestone/10). The first release goes to crates.io, PyPI and npm as `parsec-html` once M1 to M4 are done and the benchmarks show Parsec ahead on every page in the corpus.
+[Milestone](https://github.com/parsec-html/parsec/milestone/10). The first release went to crates.io, PyPI and npm as `parsec-html` on 20 November 2026, once M1 to M4 were done and the benchmarks showed Parsec ahead on every page in the corpus. 0.2.0 followed on 21 November with security fixes.
 
-- [#32](https://github.com/parsec-html/parsec/issues/32) Release 0.1.0
+- ✅ [#32](https://github.com/parsec-html/parsec/issues/32) Release 0.1.0
 
 ## M15. One toolkit, in pieces
 
 [Milestone](https://github.com/parsec-html/parsec/milestone/17) · epic [#140](https://github.com/parsec-html/parsec/issues/140). The shared foundation (input, positions, diagnostics, limits), a CI check that each crate pulls in only what it needs, the architecture written down, and Parsec described as what it now is.
 
-- 📋 [#141](https://github.com/parsec-html/parsec/issues/141) Describe Parsec as a modular parsing toolkit
-- 📋 [#142](https://github.com/parsec-html/parsec/issues/142) Write down the architecture: separate trees over shared plumbing
-- 📋 [#143](https://github.com/parsec-html/parsec/issues/143) A shared foundation crate: input, positions, diagnostics, limits
+- ✅ [#141](https://github.com/parsec-html/parsec/issues/141) Describe Parsec as a modular parsing toolkit
+- ✅ [#142](https://github.com/parsec-html/parsec/issues/142) Write down the architecture: separate trees over shared plumbing
+- ✅ [#143](https://github.com/parsec-html/parsec/issues/143) A shared foundation crate: input, positions, diagnostics, limits
 - 📋 [#144](https://github.com/parsec-html/parsec/issues/144) CI check: each crate pulls in only what it needs
-- 📋 [#145](https://github.com/parsec-html/parsec/issues/145) Pinned dashboards on the issues page
+- ✅ [#145](https://github.com/parsec-html/parsec/issues/145) Pinned dashboards on the issues page
 
 ## M9. JavaScript tokens
 
 [Milestone](https://github.com/parsec-html/parsec/milestone/11) · epic [#146](https://github.com/parsec-html/parsec/issues/146). parsec-js begins: the whole ECMAScript lexical grammar, regex and template goals included, with test262 in CI and a lexer bench against oxc and swc.
 
-- 📋 [#147](https://github.com/parsec-html/parsec/issues/147) parsec-js: the ECMAScript lexical grammar
-- 📋 [#148](https://github.com/parsec-html/parsec/issues/148) test262 in CI
+- ✅ [#147](https://github.com/parsec-html/parsec/issues/147) parsec-js: the ECMAScript lexical grammar
+- ✅ [#148](https://github.com/parsec-html/parsec/issues/148) test262 in CI
 - 📋 [#149](https://github.com/parsec-html/parsec/issues/149) Lexer bench against oxc and swc
-- 📋 [#150](https://github.com/parsec-html/parsec/issues/150) Fuzz the JavaScript lexer
+- ✅ [#150](https://github.com/parsec-html/parsec/issues/150) Fuzz the JavaScript lexer
 
 ## M10. JavaScript syntax tree
 
 [Milestone](https://github.com/parsec-html/parsec/milestone/12) · epic [#151](https://github.com/parsec-html/parsec/issues/151). Every script and module ECMAScript 2025 allows, parsed to an arena AST with spans, written out as ESTree JSON, passing test262's syntax tests, and benchmarked on real bundles.
 
-- 📋 [#152](https://github.com/parsec-html/parsec/issues/152) The AST: arena nodes, spans, ESTree JSON out
-- 📋 [#153](https://github.com/parsec-html/parsec/issues/153) Scripts: statements, expressions and ASI
+- 🚧 [#152](https://github.com/parsec-html/parsec/issues/152) The AST: arena nodes, spans, ESTree JSON out
+- ✅ [#153](https://github.com/parsec-html/parsec/issues/153) Scripts: statements, expressions and ASI
 - 📋 [#154](https://github.com/parsec-html/parsec/issues/154) Modules: import, export and import attributes
 - 📋 [#155](https://github.com/parsec-html/parsec/issues/155) Limits: depth, step budget, no stack overflow
 - 📋 [#156](https://github.com/parsec-html/parsec/issues/156) Parse bench against oxc and swc on real bundles
@@ -191,10 +191,10 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 
 [Milestone](https://github.com/parsec-html/parsec/milestone/16) · epic [#168](https://github.com/parsec-html/parsec/issues/168). parsec-xml: XML 1.0 and Namespaces with XML's own rules, not HTML's recovery. Non-validating, entity expansion capped, nothing fetched. W3C conformance suite in CI, XPath over it, benched against libxml2.
 
-- 📋 [#169](https://github.com/parsec-html/parsec/issues/169) parsec-xml: XML 1.0 and Namespaces
-- 📋 [#170](https://github.com/parsec-html/parsec/issues/170) The W3C XML conformance suite in CI
+- ✅ [#169](https://github.com/parsec-html/parsec/issues/169) parsec-xml: XML 1.0 and Namespaces
+- ✅ [#170](https://github.com/parsec-html/parsec/issues/170) The W3C XML conformance suite in CI
 - 📋 [#171](https://github.com/parsec-html/parsec/issues/171) Serialize XML, and XPath over it
-- 📋 [#172](https://github.com/parsec-html/parsec/issues/172) XML bench against libxml2, quick-xml and roxmltree
+- ✅ [#172](https://github.com/parsec-html/parsec/issues/172) XML bench against libxml2, quick-xml and roxmltree
 
 ## M16. Every language, every way in
 
@@ -203,7 +203,7 @@ M1 is done. The parser and selector results have replaced the borrowed numbers o
 - 📋 [#174](https://github.com/parsec-html/parsec/issues/174) JavaScript and XML in the C API
 - 📋 [#175](https://github.com/parsec-html/parsec/issues/175) JavaScript and XML in Python
 - 📋 [#176](https://github.com/parsec-html/parsec/issues/176) JavaScript and XML in WebAssembly
-- 📋 [#177](https://github.com/parsec-html/parsec/issues/177) A native Node.js package
+- ✅ [#177](https://github.com/parsec-html/parsec/issues/177) A native Node.js package
 
 ## M13. JavaScript diagnostics and incremental parsing
 

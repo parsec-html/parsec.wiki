@@ -45,7 +45,7 @@ For any input across those boundaries:
 | Quadratic or worse time | Patterns that make each tag rescan the stack | Counts of open elements by tag and by name, a flag per node for "is open", and the spec's own bounds on the adoption agency | [Limits and hostile input](Limits-and-hostile-input), plus tests that fail if four times the input takes over eight times as long |
 | Unbounded memory | Inputs that grow buffers faster than the input | A cap on input size, and text that's moved once instead of copied on every append | [Limits and hostile input](Limits-and-hostile-input) |
 | Hangs | Anything slow that's been missed | The per-parse time budget turns it into an error | [Parsing](Parsing) |
-| Malicious dependencies | A compromised crate | One runtime dependency (`memchr`), pinned in `Cargo.lock`, checked by cargo-deny and Dependabot | [Cargo.toml](https://github.com/parsec-html/parsec/blob/main/crates/parsec/Cargo.toml) |
+| Malicious dependencies | A compromised crate | Two runtime dependencies (`memchr` and `url`), pinned in `Cargo.lock`, checked by cargo-deny and Dependabot | [Cargo.toml](https://github.com/parsec-html/parsec/blob/main/crates/parsec/Cargo.toml) |
 
 On top of the design, three checks keep looking for what the design missed:
 
@@ -59,15 +59,14 @@ On top of the design, three checks keep looking for what the design missed:
 - The organization requires two-factor authentication. Secret scanning with push protection is on.
 - Every GitHub Action is pinned to a full commit hash. Workflows run with read-only tokens unless a job needs more, and say so.
 - The parser core is shared with Netweir. A drift check fails the build if Parsec's copy differs from the commit it claims to come from, and it accepts only a full commit hash.
+- Releases are tags signed by a maintainer's key in [`.github/allowed_signers`](https://github.com/parsec-html/parsec/blob/main/.github/allowed_signers), and the release workflow refuses any other. The crates rebuild byte for byte, the crates and C libraries carry GitHub attestations, and PyPI and npm get theirs through trusted publishing ([#57](https://github.com/parsec-html/parsec/issues/57)). [SECURITY.md](https://github.com/parsec-html/parsec/blob/main/SECURITY.md#verifying-a-release) shows how to check each.
+- The parser's recorded security review is [Security review](Security-review) ([#58](https://github.com/parsec-html/parsec/issues/58)).
 - Vulnerabilities are reported privately and answered within a week, as [SECURITY.md](https://github.com/parsec-html/parsec/blob/main/SECURITY.md) explains.
 
 ## What isn't covered yet
 
 Honest gaps, each with its issue:
 
-- A recorded, dated security review of the parser against this case: [#58](https://github.com/parsec-html/parsec/issues/58).
 - Linear time proven for every input, rather than for the patterns tested so far. Until then, set a budget. A depth limit (`Options::max_depth`) keeps the tree shallow, but it doesn't bound the time, since the parse runs the same steps ([Limits and hostile input](Limits-and-hostile-input#a-depth-limit)).
-- Run-time assertions inside the parser for fuzzing to trip: [#52](https://github.com/parsec-html/parsec/issues/52).
-- Signed releases, once there are releases: [#57](https://github.com/parsec-html/parsec/issues/57).
 
 See also: [Thread safety and memory safety](Thread-safety-and-memory-safety) · [Limits and hostile input](Limits-and-hostile-input) · [SECURITY.md](https://github.com/parsec-html/parsec/blob/main/SECURITY.md)
