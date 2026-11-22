@@ -1,6 +1,6 @@
 `parsec-js` is Parsec's JavaScript parser, written from scratch. It's a parser, not an engine: nothing in it runs code, and nothing ever will. It has the lexer from [M9](Roadmap#m9-javascript-tokens) and, from [M10](Roadmap#m10-javascript-syntax-tree), a parser for scripts: `parse_script` gives a tree with a span on every node, and `Ast::to_estree` writes it as acorn's ESTree JSON. Both are on `main`, not in a release yet. This page covers the lexer; modules come next.
 
-On this page: [Install](#install) · [Reading tokens](#reading-tokens) · [Goals](#goals-or-why-the-lexer-never-guesses) · [Tokens](#tokens) · [Diagnostics](#diagnostics) · [Limits](#limits) · [Positions](#positions) · [Conformance](#conformance) · [What's next](#whats-next)
+On this page: [Install](#install) · [Parsing](#parsing) · [ESTree out](#estree-out) · [Reading tokens](#reading-tokens) · [Goals](#goals-or-why-the-lexer-never-guesses) · [Tokens](#tokens) · [Diagnostics](#diagnostics) · [Limits](#limits) · [Positions](#positions) · [Conformance](#conformance) · [What's next](#whats-next)
 
 > [!NOTE]
 > `parsec-js` ships from the next release. Until then, depend on it from Git:
@@ -13,6 +13,29 @@ cargo add parsec-js
 ```
 
 It depends on `parsec-base` and nothing else. You don't compile the HTML parser to use it ([Architecture](Architecture#the-crates-and-how-they-fit) says why).
+
+## Parsing
+
+```rust
+use parsec_js::{Node, parse_script};
+
+let src = "const total = items.reduce((sum, x) => sum + x, 0);";
+let ast = parse_script(src).unwrap();
+let Node::Program { body, .. } = *ast.node(ast.root()) else { unreachable!() };
+let first = ast.get(body)[0];
+assert_eq!(ast.span(first).text(src), src);
+assert!(ast.to_estree(src).contains(r#""type":"ArrowFunctionExpression""#));
+```
+
+`parse_script(src)` parses a script. `parse(src, &options)` takes `Options`: `source_type` (`SourceType::Script` or `SourceType::Module`; a module is strict, may `await` at the top, and has `import` and `export`) and `limits`. The result is an `Ast` or the first syntax error as a `Diagnostic`.
+
+- **The tree.** Every node lives in one arena as a `Node`, an enum with a variant per ESTree type, addressed by `NodeId`. `ast.node(id)` reads one, `ast.span(id)` gives its byte range in the source, and `ast.get(list)` turns a `List` (a statement body, arguments, properties) into a slice of ids. Comments are kept on the side, in `ast.comments()`.
+- **Everything ECMAScript 2025 allows,** with Annex B's additions for sloppy scripts: destructuring, classes with private names and static blocks, async functions and generators, optional chaining, automatic semicolon insertion, and in modules every `import` and `export` form, `import.meta`, dynamic `import()`, top-level `await` and import attributes (`with { type: "json" }`).
+- **No backtracking.** The parser chooses each `/` and `}` goal for the lexer, and reads arrow parameters and assignment patterns once, turning the cover grammar into patterns in place.
+
+### ESTree out
+
+`ast.to_estree(src)` writes the tree as ESTree JSON in the shape acorn 8 gives, offsets in UTF-16 code units as JavaScript counts them, so tools written for acorn or espree can read it. `to_estree_with(src, EstreeOptions { loc: true })` adds a `loc` on every node, as acorn's `locations` option does. `scripts/compare-acorn.sh` checks the output against acorn's: it's the same on every test262 file both parse.
 
 ## Reading tokens
 
@@ -102,6 +125,9 @@ let lexer = Lexer::with_limits(src, SourceType::Script, &limits);
 
 Lexing is linear in the input whatever the input is: 12 hostile 1 MB inputs are in the test suite, and the `lex` fuzz target runs nightly. `max_input` turns away an input before any work starts. `max_depth` and `max_steps` are for the parser.
 
+
+The parser recurses at most `Limits::max_depth` deep, `DEFAULT_MAX_DEPTH` (256) when you don't say, and returns a `too-deep` error past it, never a stack overflow: a million nested `((((` fails in linear time. Real code stays far below it; typescript.js, 9 MB, needs 53. At 256 the parser uses at most about 250 KB of stack in a release build and 700 KB in a debug one, so a higher limit needs a bigger thread, about 1 KB a level in release. `max_steps` bounds the tokens read, and a `parse` fuzz target runs nightly.
+
 ## Positions
 
 A `Span` is a byte range into your source, two `u32`s. For line and column, build a `LineIndex` once:
@@ -118,7 +144,7 @@ let at16 = index.line_col_utf16(token.span.start); // what editors and JS tools 
 
 ## Conformance
 
-[test262](https://github.com/tc39/test262), the official ECMAScript suite, runs in CI on every pull request, and the counts are in each run's summary ([Conformance](Conformance)). For the lexer, every file that should parse must tokenize without an error: all 49,655 do. Of the 4,676 files that shouldn't parse, the lexer catches the 267 whose fault is in the tokens; the rest need the parser.
+[test262](https://github.com/tc39/test262), the official ECMAScript suite, runs in CI on every pull request, and the counts are in each run's summary ([Conformance](Conformance)). Every test262 file that should parse does, 48,408 of them, scripts and modules; of the 4,374 that shouldn't, 3,824 fail to parse, and the other 550 are early errors (a name declared twice, a regular expression's own grammar) that come with scope analysis in M11. For the lexer alone, all 49,655 files tokenize. Of the 4,676 files that shouldn't parse, the lexer catches the 267 whose fault is in the tokens; the rest need the parser.
 
 ## What's next
 
