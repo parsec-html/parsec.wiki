@@ -414,8 +414,80 @@ for m in &record.requested_modules {
 - `import_entries`: what each import binds, and from which request.
 - `local_export_entries`, `indirect_export_entries`, `star_export_entries`: the exports, sorted as the spec sorts them. `import { a } from "m"; export { a }` lands in the indirect list as a re-export of `m`'s `a`; `export default 42` is a local export of `*default*`.
 
+## From Python, JavaScript and C
+
+The parser and the page-state reader are in every binding. Each gives the same ESTree that `Ast::to_estree` writes, and the same pieces of page state, in the form that language reads best. Where they differ is what `start` and `end` count: indexes into a Python `str`, into a JavaScript string (UTF-16 units, as acorn counts), or bytes in C. A syntax error carries its code from [Codes](#codes), its line and column (from 1, the column in characters) and the code frame from [Code frames](#code-frames).
+
+`max_depth` is at most 256, the default: a deeper limit needs more stack than a thread is sure to have, so each binding refuses one. Too deep is an error with the code `too-deep`, never a crash.
+
+A piece of page state is `{"name": …, "value": …}`, or, when the value would need code to run, `{"name": …, "error": {"code": …, "source": …}}`: `code` is the reason from [Literals](#literals) and `source` the first 80 characters of what stopped it. The page versions read each inline `<script>` a browser would run, scripts and modules alike, in document order; they pass over a script with `src`, a data block like `type="application/json"` (read that one with your language's JSON parser), anything in a `<template>`, and a script that doesn't parse.
+
+### Python
+
+```python
+from parsec_html import HTMLParser, js
+
+tree = js.parse("export const a = [1, 2];", module=True)
+tree["body"][0]["type"]                  # 'ExportNamedDeclaration'
+
+try:
+    js.parse("let x = ;", max_depth=64, max_steps=1_000_000)
+except js.JSSyntaxError as e:            # a ValueError
+    print(e.code, e.line, e.column)      # unexpected-token 1 9
+    print(e.frame)
+except TimeoutError:
+    ...                                  # past max_steps
+
+js.page_state('window.__S = {user: "Ada"}')   # [{'name': 'window.__S', 'value': {'user': 'Ada'}}]
+HTMLParser(html).page_state()                 # every script on the page
+```
+
+`import parsec_html.js` works too. The parse runs with the GIL released, and on free-threaded Python any number of threads can parse at once.
+
+### JavaScript
+
+```js
+import { parse, parseJs, pageState } from "parsec-html";
+
+const tree = parseJs("export const a = [1, 2];", { module: true });
+try {
+  parseJs("let x = ;", { maxDepth: 64, maxSteps: 1_000_000 });
+} catch (e) {
+  if (e instanceof SyntaxError) console.log(e.code, e.line, e.column, e.frame);
+  else throw e;                          // an Error naming maxSteps
+}
+pageState('window.__S = {user: "Ada"}');
+parse(html).pageState();
+```
+
+The JavaScript parser adds 193 KB to the package's `.wasm` (79 KB gzipped). Build with `--no-default-features` for the HTML parser alone.
+
+### C
+
+```c
+#include <parsec.h>
+
+char *json;
+size_t len;
+parsec_js_error *err;
+parsec_js_options opts = {PARSEC_JS_MODULE, 0, 1000000}; /* flags, max_depth (0 is 256), max_steps (0 is none) */
+parsec_status s = parsec_js_parse(src, src_len, &opts, &json, &len, &err);
+if (s == PARSEC_OK) {
+    /* json is ESTree, len bytes, NUL-terminated */
+    parsec_string_free(json);
+} else if (err != NULL) {               /* PARSEC_ERR_JS, or PARSEC_ERR_TIMEOUT past max_steps */
+    fprintf(stderr, "%.*s at %zu:%zu\n%s", (int)err->code_len, err->code, err->line, err->column, err->frame);
+    parsec_js_error_free(err);
+}
+
+parsec_js_page_state(script, script_len, &json, &len, &err);  /* one script */
+parsec_js_document_state(doc, &json, &len);                   /* every script in a parsed page */
+```
+
+The source must be UTF-8 (anything else is `PARSEC_ERR_INVALID`), since the offsets count the bytes you passed. Pass NULL for `opts` to parse a script with the defaults, and NULL for `err` if you only want the status.
+
 ## What's next
 
-- **M16:** JavaScript from Python, WebAssembly and C.
+- **M12:** Netweir reads page state through `parsec-js` once it's in a release ([#164](https://github.com/parsec-html/parsec/issues/164)).
 
 The [Roadmap](Roadmap) has the rest.
