@@ -169,6 +169,35 @@ for d in parse_recovering(src, &Options::default()).unwrap_err() {
 
 The first error is always the one `parse` gives. Later ones can follow from it now and then, as with any compiler. A program with no errors gives the same tree either way, and `parse` itself doesn't slow down: the only cost is a flag it checks once a statement. The depth and step limits still stop the parse.
 
+## Incremental parsing
+
+An editor reparses on every keystroke. `Ast::reparse` takes the edit, the bytes in `range` replaced by `text`, and parses only the smallest function body or statement around it again. The rest of the tree is kept, with its spans moved.
+
+```rust
+use parsec_js::{Edit, Options, Span, parse_script};
+
+let src = "function f() {\n  return 1;\n}\nf();\n";
+let mut ast = parse_script(src)?;
+let done = ast.reparse(src, &Edit { range: Span::new(24, 25), text: "42" }, &Options::default())?;
+// done.source is the new source, and done.reparsed is the
+// `return 42;` it parsed again
+```
+
+The tree you get is the one `parse` would give for the new source, node for node. A test makes random edits to test262's files and the benchmark bundles and checks every one against a full parse, and a fuzz target does the same.
+
+To get that, `reparse` parses the whole source when it can't be sure a piece would come out the same:
+
+- the edit opens or closes something that reaches outside the piece, like a `/*`, a string, a template or a `}`;
+- it's in a directive prologue, where `"use strict"` changes what follows, or a parameter list;
+- the statement starts with `import` or `export`, which the module as a whole checks;
+- `max_steps` is set, since the step budget counts the whole source.
+
+An edit inside a comment that stays one comment, like fixing a typo in a doc comment, changes no token, and only moves the spans after it.
+
+On typescript.js, 9 MB, a single-character edit takes 2.2 ms against 33 ms for a parse (`bench js-reparse`, the median of 400 edits on an Apple M-series laptop). The piece parsed again is a median 152 bytes; most of the 2.2 ms is moving the spans and node ids after it.
+
+A syntax error in the new source is the `Err`, and the tree stays as it was.
+
 ## Limits
 
 ```rust
@@ -387,7 +416,6 @@ for m in &record.requested_modules {
 
 ## What's next
 
-- **M13:** incremental reparsing.
 - **M16:** JavaScript from Python, WebAssembly and C.
 
 The [Roadmap](Roadmap) has the rest.
