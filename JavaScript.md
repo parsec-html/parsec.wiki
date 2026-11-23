@@ -1,6 +1,6 @@
 `parsec-js` is Parsec's JavaScript parser, written from scratch. It's a parser, not an engine: nothing in it runs code, and nothing ever will. It has the lexer from [M9](Roadmap#m9-javascript-tokens) and, from [M10](Roadmap#m10-javascript-syntax-tree), a parser for scripts: `parse_script` gives a tree with a span on every node, and `Ast::to_estree` writes it as acorn's ESTree JSON. Both are on `main`, not in a release yet. This page covers the lexer; modules come next.
 
-On this page: [Install](#install) · [Parsing](#parsing) · [ESTree out](#estree-out) · [Reading tokens](#reading-tokens) · [Goals](#goals-or-why-the-lexer-never-guesses) · [Tokens](#tokens) · [Diagnostics](#diagnostics) · [Limits](#limits) · [Positions](#positions) · [Conformance](#conformance) · [Data from scripts](#data-from-scripts) · [Scopes and early errors](#scopes-and-early-errors) · [What's next](#whats-next)
+On this page: [Install](#install) · [Parsing](#parsing) · [ESTree out](#estree-out) · [Reading tokens](#reading-tokens) · [Goals](#goals-or-why-the-lexer-never-guesses) · [Tokens](#tokens) · [Diagnostics](#diagnostics) · [Limits](#limits) · [Positions](#positions) · [Conformance](#conformance) · [Data from scripts](#data-from-scripts) · [Scopes and early errors](#scopes-and-early-errors) · [Modules](#modules) · [What's next](#whats-next)
 
 > [!NOTE]
 > `parsec-js` ships from the next release. Until then, depend on it from Git:
@@ -310,9 +310,28 @@ The lexer only finds where a regular expression literal ends. What's between the
 
 With `early_errors`, all 4,374 of test262's parse negatives fail and all 48,408 files that should parse still do. The harness doesn't skip any negative for the kind of error it has; the only files it leaves out are the module fixtures, which aren't tests, and those using syntax past ES2025.
 
+## Modules
+
+`parsec_js::module::ModuleRecord` is what a module imports and exports, as the spec's ParseModule records it. It's what you need for a module graph, and nothing gets resolved or loaded:
+
+```rust
+use parsec_js::module::ModuleRecord;
+use parsec_js::{Options, SourceType, parse};
+
+let options = Options { source_type: SourceType::Module, ..Options::default() };
+let ast = parse(src, &options)?;
+let record = ModuleRecord::new(&ast, src);
+for m in &record.requested_modules {
+    println!("{} {:?}", m.specifier, m.attributes);
+}
+```
+
+- `requested_modules`: each module asked for, once, with its import attributes sorted by key. Two requests are one only when their specifiers and attributes have the same UTF-16 value, so two different lone surrogates stay two even though both print as U+FFFD.
+- `import_entries`: what each import binds, and from which request.
+- `local_export_entries`, `indirect_export_entries`, `star_export_entries`: the exports, sorted as the spec sorts them. `import { a } from "m"; export { a }` lands in the indirect list as a re-export of `m`'s `a`; `export default 42` is a local export of `*default*`.
+
 ## What's next
 
-- **M11:** a module's import and export records, as ParseModule builds them.
 - **M13:** diagnostics with labels and code frames, and incremental reparsing.
 - **M16:** JavaScript from Python, WebAssembly and C.
 
