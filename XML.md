@@ -1,6 +1,6 @@
 `parsec-xml` is Parsec's XML parser: [XML 1.0 (Fifth Edition)](https://www.w3.org/TR/xml/) and [Namespaces in XML 1.0 (Third Edition)](https://www.w3.org/TR/xml-names/), not validating. It has its own tokenizer and its own tree, and shares nothing with the HTML parser but `parsec-base`. XML's rules apply all the way through: a well-formedness error is fatal, a name is its namespace and local part, and entities are expanded only as far as you allow. It's [M14](Roadmap#m14-xml).
 
-On this page: [Install](#install) · [Parsing](#parsing) · [Names and namespaces](#names-and-namespaces) · [Attributes](#attributes) · [Entities and the DTD](#entities-and-the-dtd) · [What Parsec never reads](#what-parsec-never-reads) · [Limits](#limits) · [Errors](#errors) · [Positions](#positions) · [Bytes in](#bytes-in) · [Writing XML back](#writing-xml-back) · [Conformance](#conformance) · [XPath](#xpath) · [Speed](#speed) · [What's next](#whats-next)
+On this page: [Install](#install) · [Parsing](#parsing) · [Names and namespaces](#names-and-namespaces) · [Attributes](#attributes) · [Entities and the DTD](#entities-and-the-dtd) · [What Parsec never reads](#what-parsec-never-reads) · [Limits](#limits) · [Errors](#errors) · [Positions](#positions) · [Bytes in](#bytes-in) · [Writing XML back](#writing-xml-back) · [Conformance](#conformance) · [XPath](#xpath) · [From Python, JavaScript and C](#from-python-javascript-and-c) · [Speed](#speed)
 
 > [!NOTE]
 > `parsec-xml` ships from the next release. Until then, depend on it from Git:
@@ -206,10 +206,71 @@ What changes from XPath over HTML:
 
 libxml2's XPath document tests (`test/XPath/tests` against `test/XPath/docs`, from the `bench/libxml2` submodule at v2.15.4) run in `cargo test -p parsec-xml --features xpath`. Each result is printed as libxml2 prints it and compared with libxml2's: all 84 queries pass, the 5 on the namespace axis among them.
 
+## From Python, JavaScript and C
+
+Every binding has the XML parser, with the same options, the same errors and the same limits as the Rust crate. Each takes text or bytes, and bytes are decoded as [Bytes in](#bytes-in) says.
+
+**Python**, `parsec_html.xml`:
+
+```python
+from parsec_html import xml
+
+doc = xml.parse(b"<?xml version='1.0' encoding='ISO-8859-1'?><feed xmlns='http://www.w3.org/2005/Atom'><title>caf\xe9</title></feed>")
+doc.encoding                     # 'windows-1252'
+feed = doc.root                  # the document element; doc.document is its parent
+feed.namespace                   # 'http://www.w3.org/2005/Atom'
+feed.first_child.text()          # 'café'
+feed.first_child.source_range    # byte offsets into the bytes you passed
+doc.xml                          # written back out
+
+try:
+    xml.parse("<a>\n  <b></a>")
+except xml.XMLSyntaxError as e:  # a ValueError
+    print(e.code, e.line, e.column)   # mismatched-end-tag 2 6
+```
+
+A node's names follow the HTML parser's: `tag`, `parent`, `next`, `prev`, `first_child`, `last_child`, `children`, `attributes` (a dict by name as written), `text()`, `source_range`, `position`. Namespaces add `local_name`, `prefix`, `namespace`, `attribute(local_name, namespace=None)` and `attribute_list`. `kind` is `"element"`, `"text"`, `"cdata"`, `"comment"`, `"processing-instruction"`, `"doctype"`, `"entity-reference"` or `"document"`. The limits are keywords: `namespaces=`, `max_depth=`, `max_entity_depth=`, `entity_allowance=`, `entity_ratio=`. A document can't be changed, so threads share one freely, on free-threaded Python too.
+
+**JavaScript**, WebAssembly or the native Node build, the same API in both:
+
+```js
+import { parseXml, parseXmlBytes } from "parsec-html";
+
+const doc = parseXml(feedText, { maxDepth: 256 });
+const feed = doc.documentElement;            // doc.root is the document node
+feed.namespaceURI;
+feed.firstChild.getAttributeNS("http://www.w3.org/1999/xlink", "href");
+doc.xml;
+```
+
+Nodes have DOM names: `nodeType`, `nodeName`, `localName`, `prefix`, `namespaceURI`, `nodeValue`, `textContent`, `parentNode`, `firstChild`, `lastChild`, `nextSibling`, `previousSibling`, `childNodes`, `children`, `getAttribute`, `getAttributeNS`, `hasAttribute`, `getAttributeNames`, `span`, `xml`. `attributes` is an array of `{ name, localName, prefix, namespaceURI, value, specified, span }`. An error is a `SyntaxError` with `code`, `line` and `column`. Spans index a string in UTF-16 units and bytes in bytes. The options are `namespaces`, `maxDepth`, `maxEntityDepth`, `entityAllowance` and `entityRatio`. XML adds 113 KB to the `.wasm` (44 KB gzipped); a build with `--no-default-features` leaves it out.
+
+**C**, in `parsec.h`:
+
+```c
+parsec_xml_document *doc = NULL;
+parsec_xml_error *err = NULL;
+if (parsec_xml_parse(bytes, len, NULL, &doc, &err) != PARSEC_OK) {
+    fprintf(stderr, "%zu:%zu: %s\n", err->line, err->column, err->message);
+    parsec_xml_error_free(err);
+    return;
+}
+parsec_node feed = parsec_xml_document_element(doc);
+size_t n;
+const char *ns = parsec_xml_namespace_uri(doc, feed, &n);    /* borrowed */
+for (parsec_node c = parsec_xml_first_child(doc, feed); c != PARSEC_NO_NODE;
+     c = parsec_xml_next_sibling(doc, c)) {
+    parsec_xml_attr a;
+    for (size_t i = 0; parsec_xml_attr_at(doc, c, i, &a) == PARSEC_OK; i++)
+        printf("%.*s = %.*s\n", (int)a.name_len, a.name, (int)a.value_len, a.value);
+}
+char *out = parsec_xml_serialize(doc, parsec_root(), &n);   /* owned */
+parsec_string_free(out);
+parsec_xml_document_free(doc);
+```
+
+The functions mirror the HTML ones with a `parsec_xml_` prefix: `parent`, `first_child`, `last_child`, `next_sibling`, `prev_sibling`, `node_type` (with `PARSEC_NODE_ENTITY_REFERENCE`, 5), `node_name`, `local_name`, `prefix`, `namespace_uri`, `node_value`, `attr_count`, `attr_at`, `attr_get`, `attr_get_ns`, `text`, `serialize`, `node_span`, `line_col`, `warnings_count` and `warnings_get`. There are no edits, since a document can't be changed, and no JSON dump: the walk above reaches everything, without a JSON parser on your side. `parsec_xml_options` holds `flags` (`PARSEC_XML_NO_NAMESPACES`), `max_depth`, `max_entity_depth`, `entity_allowance` and `entity_ratio`, each 0 for its default. An error is `PARSEC_ERR_XML` (or `PARSEC_ERR_TOO_LARGE` over 4 GiB) with a `parsec_xml_error`: `code`, `message`, `line`, `column`. Offsets are into the bytes you passed, whatever their encoding.
+
 ## Speed
 
 On 102 MB of real XML (sitemaps, RSS and Atom feeds, SVGs, the XML spec, and a Wikipedia dump slice), Parsec parses 1,314 MB/s, 2.66 times libxml2's 495 and four times roxmltree's 327, ahead of both on every document. [Benchmarks](Benchmarks#xml) has the table, the method and how to run it.
-
-## What's next
-
-- XML in the C API, Python and WebAssembly ([M16](Roadmap#m16-every-language-every-way-in)).
