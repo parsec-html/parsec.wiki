@@ -1,6 +1,6 @@
 `parsec-js` is Parsec's JavaScript parser, written from scratch. It's a parser, not an engine: nothing in it runs code, and nothing ever will. It has the lexer from [M9](Roadmap#m9-javascript-tokens) and, from [M10](Roadmap#m10-javascript-syntax-tree), a parser for scripts: `parse_script` gives a tree with a span on every node, and `Ast::to_estree` writes it as acorn's ESTree JSON. Both are on `main`, not in a release yet. This page covers the lexer; modules come next.
 
-On this page: [Install](#install) · [Parsing](#parsing) · [ESTree out](#estree-out) · [Reading tokens](#reading-tokens) · [Goals](#goals-or-why-the-lexer-never-guesses) · [Tokens](#tokens) · [Diagnostics](#diagnostics) · [Limits](#limits) · [Positions](#positions) · [Conformance](#conformance) · [Data from scripts](#data-from-scripts) · [What's next](#whats-next)
+On this page: [Install](#install) · [Parsing](#parsing) · [ESTree out](#estree-out) · [Reading tokens](#reading-tokens) · [Goals](#goals-or-why-the-lexer-never-guesses) · [Tokens](#tokens) · [Diagnostics](#diagnostics) · [Limits](#limits) · [Positions](#positions) · [Conformance](#conformance) · [Data from scripts](#data-from-scripts) · [Scopes and early errors](#scopes-and-early-errors) · [What's next](#whats-next)
 
 > [!NOTE]
 > `parsec-js` ships from the next release. Until then, depend on it from Git:
@@ -240,9 +240,80 @@ Anything else gets refused, along with the span that stopped it:
 
 `Json` is a plain enum: `Null`, `Bool`, `Number(f64)`, `String`, `Array` and `Object(Vec<(String, Json)>)`. `to_json_string` writes it out the way `JSON.stringify` does, so `1e400` becomes `null` there too.
 
+## Scopes and early errors
+
+A syntax tree tells you what the code says. It doesn't tell you what a name means: whether the `x` on line 40 is the parameter, the `let` in the block around it, or a global some other script set. `parsec_js::scope` works that out, from the tree alone.
+
+```rust
+use parsec_js::parse_script;
+use parsec_js::scope::{BindingKind, Scopes};
+
+let src = "let total = 0; for (const x of items) total += x; console.log(total);";
+let ast = parse_script(src)?;
+let scopes = Scopes::analyze(&ast, src);
+
+assert_eq!(scopes.free_names(), ["items", "console"]);
+for r in scopes.references() {
+    match r.binding {
+        Some(b) => println!("{} -> {:?}", r.name(&ast, src), scopes.binding(b).kind),
+        None => println!("{} is free", r.name(&ast, src)),
+    }
+}
+```
+
+`analyze` is a separate pass, and only runs if you call it, so parsing costs the same whether you want scopes or not. It's one walk over the tree with its own stack, so a deep tree can't overflow yours.
+
+### What you get
+
+- **Scopes**, each with its `kind`, its `parent`, the `node` that made it, and whether it's `strict`. The kinds follow the spec's environments: `Global` or `Module` at the top, `Function`, `Block` (a block, a `switch`'s cases, a `for` with `let` or `const` in its head), `Catch`, `With`, `Class`, `ClassField` (the implicit function each field initializer runs in), `StaticBlock`, and `FunctionBody` for a function whose parameters have a default or a computed key, since what the body declares can't be seen from them.
+- **Bindings**, each with its `name`, `kind` (`Var`, `Let`, `Const`, `Function`, `Class`, `Param`, `CatchParam`, `Import`, a function expression's or class's own name, `Arguments`), the scope it lives in, and the identifier that declares it.
+- **References**, one per IdentifierReference, each resolved to its binding or left free, with its `access` (`Read`, `Write`, `ReadWrite`) and a `tdz` flag.
+- **Lookups by node**: `scope_of(node)` for the scope a node makes, `reference(node)` and `declaration(node)` for an identifier, and `lookup(scope, name)` for what a name would mean anywhere.
+
+### The rules it follows
+
+- `var` and function declarations hoist to their function. In sloppy code, a function declared in a block is also a `var` in its function (Annex B), unless a `var` of that name would be an error there or it's a parameter's name. Inside the block, references go to the block's binding; outside, to the `var`.
+- `let`, `const` and `class` live in their block. A reference that comes before its declaration in the same function gets `tdz: true`: `let x = x;`, `class C extends C {}`, `for (let x of x)`. One in a nested function doesn't, since that function may run later.
+- `arguments` is a binding in every function that isn't an arrow, made only when something refers to it.
+- A direct `eval(…)` marks its scope and every scope around it `dynamic`, since the eval'd code can read and add names there. A `with` body gets a `With` scope of its own, also dynamic. `eval?.(…)` and `(0, eval)(…)` aren't direct, and don't count.
+
+### Early errors
+
+Some programs are SyntaxErrors though every token is where the grammar allows it. The spec calls these early errors. The parser checks most of them as it goes: a `break` with nothing to break, `with` in strict code, a duplicate `__proto__`, `super` outside a method. Three kinds need the whole program or a grammar of their own, and `early_errors` checks them on a tree the parser accepted:
+
+```rust
+use parsec_js::{early_errors, parse_script};
+
+let src = "let total = 0;\nvar total;\nconst digits = /[9-0]/;";
+let ast = parse_script(src)?;
+for d in early_errors(&ast, src) {
+    println!("{}: {}", d.code, d.message);
+}
+// lexical-var-conflict: `total` is declared both with `var` and as a lexical name in this scope
+// regexp-range-order: this range's start is after its end
+```
+
+| Code | What's wrong |
+|---|---|
+| `duplicate-declaration` | a lexical name declared twice in one scope, or as a parameter too |
+| `lexical-var-conflict` | a `var` and a `let`, `const`, `class` or block function of the same name |
+| `export-undeclared` | `export { a }` in a module that never declares `a` |
+| `regexp-…` | a regular expression pattern that wouldn't compile |
+
+Every diagnostic has a span in your source, and a duplicate has a label on the first declaration. If you've already called `Scopes::analyze`, pass its result to `early_errors_in` and the analysis isn't run twice. The `parsec_js::early` docs list every early error in the spec, its code, and whether the parser or `early_errors` checks it.
+
+### Regular expressions
+
+The lexer only finds where a regular expression literal ends. What's between the slashes is a language of its own, and `parsec_js::regexp::validate(pattern, flags)` reads it the way a `RegExp` would be built, without building one. It knows all three modes: no flag, with Annex B's looser rules (`/\8/`, `/a{/` and `/[\d-z]/` are fine there); `u`; and `v`, with nested classes, `&&`, `--`, `\q{…}` and properties of strings. It checks named groups (one name may repeat only in separate alternatives), modifiers like `(?i:…)`, backreferences, and every `\p{…}` name and value in Unicode 17.0. Each error has its own code, like `regexp-property` or `regexp-duplicate-group-name`.
+
+### Conformance
+
+With `early_errors`, all 4,374 of test262's parse negatives fail and all 48,408 files that should parse still do. The harness doesn't skip any negative for the kind of error it has; the only files it leaves out are the module fixtures, which aren't tests, and those using syntax past ES2025.
+
 ## What's next
 
-- **M10:** the rest of the syntax tree: modules, the depth and step limits with their tests. Scripts already parse, all 47,895 test262 scripts that should.
-- **M11:** scopes, bindings and early errors.
+- **M11:** a module's import and export records, as ParseModule builds them.
+- **M13:** diagnostics with labels and code frames, and incremental reparsing.
+- **M16:** JavaScript from Python, WebAssembly and C.
 
 The [Roadmap](Roadmap) has the rest.
