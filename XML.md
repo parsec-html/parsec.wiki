@@ -199,11 +199,12 @@ What changes from XPath over HTML:
 
 - Names compare exactly: `//Item` doesn't find `<item>`.
 - A query's prefixes come from the namespaces you run it with, not the document's. An unprefixed name test is in no namespace, so elements in a default namespace need a prefix bound to it, as `a:` is above.
-- `xmlns` and `xmlns:*` aren't attributes; `//@*` leaves them out. The namespace axis is empty, as Parsec's XPath has no namespace nodes.
+- `xmlns` and `xmlns:*` aren't attributes; `//@*` leaves them out. They're on the namespace axis instead: `//item/namespace::*` gives `xml` first, then the bindings in scope, the outermost element's first. A namespace node's name is its prefix (`""` for the default) and its string value is its URI. `xmlns=""` takes the default namespace away and leaves no node for it.
+- In a result, `Item::Ns { owner, decl }` is a namespace node; `Doc::namespace_at(decl)` gives its prefix and URI.
 - `id()` finds `xml:id` and attributes the internal subset declares `ID`. `lang()` reads `xml:lang` on the node or above it.
 - The doctype isn't a node: `/node()` is the document element and the comments and PIs around it.
 
-libxml2's XPath document tests (`test/XPath/tests` against `test/XPath/docs`, from the `bench/libxml2` submodule at v2.15.4) run in `cargo test -p parsec-xml --features xpath`. Each result is printed as libxml2 prints it and compared with libxml2's: 79 of 84 queries pass and none fail. The 5 skipped use the namespace axis.
+libxml2's XPath document tests (`test/XPath/tests` against `test/XPath/docs`, from the `bench/libxml2` submodule at v2.15.4) run in `cargo test -p parsec-xml --features xpath`. Each result is printed as libxml2 prints it and compared with libxml2's: all 84 queries pass, the 5 on the namespace axis among them.
 
 ## Speed
 
