@@ -1,6 +1,6 @@
 `parsec-js` is Parsec's JavaScript parser, written from scratch. It's a parser, not an engine: nothing in it runs code, and nothing ever will. It has the lexer from [M9](Roadmap#m9-javascript-tokens) and, from [M10](Roadmap#m10-javascript-syntax-tree), a parser for scripts: `parse_script` gives a tree with a span on every node, and `Ast::to_estree` writes it as acorn's ESTree JSON. Both are on `main`, not in a release yet. This page covers the lexer; modules come next.
 
-On this page: [Install](#install) · [Parsing](#parsing) · [ESTree out](#estree-out) · [Reading tokens](#reading-tokens) · [Goals](#goals-or-why-the-lexer-never-guesses) · [Tokens](#tokens) · [Diagnostics](#diagnostics) · [Limits](#limits) · [Positions](#positions) · [Conformance](#conformance) · [What's next](#whats-next)
+On this page: [Install](#install) · [Parsing](#parsing) · [ESTree out](#estree-out) · [Reading tokens](#reading-tokens) · [Goals](#goals-or-why-the-lexer-never-guesses) · [Tokens](#tokens) · [Diagnostics](#diagnostics) · [Limits](#limits) · [Positions](#positions) · [Conformance](#conformance) · [Data from scripts](#data-from-scripts) · [What's next](#whats-next)
 
 > [!NOTE]
 > `parsec-js` ships from the next release. Until then, depend on it from Git:
@@ -146,10 +146,103 @@ let at16 = index.line_col_utf16(token.span.start); // what editors and JS tools 
 
 [test262](https://github.com/tc39/test262), the official ECMAScript suite, runs in CI on every pull request, and the counts are in each run's summary ([Conformance](Conformance)). Every test262 file that should parse does, 48,408 of them, scripts and modules; of the 4,374 that shouldn't, 3,824 fail to parse, and the other 550 are early errors (a name declared twice, a regular expression's own grammar) that come with scope analysis in M11. For the lexer alone, all 49,655 files tokenize. Of the 4,676 files that shouldn't parse, the lexer catches the 267 whose fault is in the tokens; the rest need the parser.
 
+## Data from scripts
+
+Plenty of pages ship their data inside a `<script>`: Nuxt's `window.__NUXT__`, Next.js's streamed payload, a Redux store dropped into a variable. Usually you'd start a browser to get at it, or write a regex and watch it break on the first nested brace. `parsec_js::data` reads it straight from the syntax tree instead. Nothing runs: no property is read, no function called, no name looked up.
+
+Hand `page_state` the text of one script and it gives back every piece of state it recognizes:
+
+```rust
+use parsec_js::data::page_state;
+
+let src = r#"window.__NUXT__=(function(a,b){return {layout:a,data:[{title:b}]}}("default","Home"));"#;
+let found = page_state(src)?;
+assert_eq!(found[0].name, "window.__NUXT__");
+assert_eq!(
+    found[0].value.as_ref().unwrap().to_json_string(),
+    r#"{"layout":"default","data":[{"title":"Home"}]}"#
+);
+```
+
+Each `Found` carries a `name`, the `span` of the value in your source, and a `value` that's either a `Json` or a `Refused` saying why it isn't data. A syntax error in the script comes back as the outer `Err`. If you've already parsed the script, `page_state_in(&ast, src)` skips the second parse.
+
+### The shapes it finds
+
+Only statements at the top of the script count. Code inside a function or an `if` might never run, so it isn't state.
+
+| Shape | `name` |
+|---|---|
+| `window.X = …`, `self.X = …`, `globalThis.X = …`, any depth, `window["X"]` too | `window.X`, `window.X.config` |
+| `var X = …`, `let X = …`, `const X = …` | `X` |
+| `self.__next_f.push([…])`, Next.js App Router | `self.__next_f`, one per push |
+
+The value on the right can be a literal, or one of two shapes that wrap one:
+
+- **`JSON.parse("…")`** with a single string literal. The string is parsed as JSON. Because the string's escapes stand between the JSON text and your source, a refusal points at the string as a whole.
+- **A function called on the spot**, the way Nuxt 2 writes its state: `(function(a,b,…){return {…}}(null,"x",…))`. Each parameter takes the value of its argument, and the arguments have to be literals themselves. The function has to be plain, with plain parameters and a body that does nothing but `return`. Any parameter without an argument is `undefined`. Substitution may copy at most 16 bytes per byte of source, so a script can't name one large argument ten thousand times to make you build a gigabyte.
+
+### Next.js payloads
+
+Next.js App Router streams its payload as a run of `self.__next_f.push(…)` calls, often one per `<script>`. Run `page_state` over each script in page order, collect what it finds, and `next_flight` joins the text:
+
+```rust
+use parsec_js::data::{next_flight, page_state};
+
+let mut found = Vec::new();
+for script in scripts {
+    found.extend(page_state(script)?);
+}
+let flight = next_flight(&found);
+```
+
+A row of the payload can start in one push and end in the next, which is why only the joined text makes sense. What you get is React's Flight format: rows of `id:value`, each ending in a newline, most of whose values are JSON. Reading the rows is up to you.
+
+### JSON in a script
+
+Some state is plain JSON in a script element of its own, like Next.js's `<script id="__NEXT_DATA__" type="application/json">`. Pass the element's text to `json`:
+
+```rust
+use parsec_js::data::json;
+
+let data = json(next_data_text)?;
+```
+
+It's as strict as `JSON.parse`: no comments, no trailing commas, no single quotes, and nesting deeper than 256 levels is `too-deep`. Nuxt 3's `__NUXT_DATA__` reads the same way, though what you get is devalue's flat array, where numbers point at other entries; `json` leaves it as that array.
+
+### Literals
+
+`literal(&ast, src, expr)` is the piece underneath, for any expression you've found yourself. It accepts what JSON can say, written the ways JavaScript allows:
+
+- objects with plain keys (names, strings, numbers), arrays, strings, numbers in every notation, `true`, `false`, `null`, and templates without `${…}`;
+- `-` and `+` on a number, and `!` on a number or a boolean, since minifiers write `!0` for `true` and `!1` for `false`;
+- `undefined` and `void 0`, which, as in `JSON.stringify`, leave a key out of an object and turn into `null` in an array. So does a hole, `[1, , 3]`.
+
+When a key turns up twice, it keeps its first place and its last value. Keys stay in source order; JavaScript itself would move keys that look like array indices to the front.
+
+Anything else gets refused, along with the span that stopped it:
+
+| `reason` | What stopped it |
+|---|---|
+| `not-a-literal` | a name, a call, an operator, a function: anything that would have to run |
+| `substitution` | a template's `${…}` |
+| `bigint` | a BigInt, which JSON can't write |
+| `regexp` | a regular expression |
+| `computed-key` | `{[k]: v}` |
+| `method` | a method, getter or setter |
+| `spread` | `...x` |
+| `proto` | `__proto__: v`, which sets the prototype rather than a key |
+| `not-a-number` | `-`, `+` or `!` on something else |
+| `undefined` | a value that's `undefined` as a whole |
+| `lone-surrogate` | half a surrogate pair, which a Rust `String` can't hold |
+| `parameters`, `function-body` | a called function that isn't the plain kind above |
+| `too-large` | substitution past its cap |
+| `json-syntax`, `too-deep` | JSON that `JSON.parse` would reject, or nesting past 256 |
+
+`Json` is a plain enum: `Null`, `Bool`, `Number(f64)`, `String`, `Array` and `Object(Vec<(String, Json)>)`. `to_json_string` writes it out the way `JSON.stringify` does, so `1e400` becomes `null` there too.
+
 ## What's next
 
-- **M10:** the rest of the syntax tree: modules, the depth and step limits with their tests, and a bench against oxc and swc. Scripts already parse, all 47,895 test262 scripts that should.
+- **M10:** the rest of the syntax tree: modules, the depth and step limits with their tests. Scripts already parse, all 47,895 test262 scripts that should.
 - **M11:** scopes, bindings and early errors.
-- **M12:** data from `<script>` tags as JSON, without running anything.
 
 The [Roadmap](Roadmap) has the rest.
