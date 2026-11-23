@@ -1,4 +1,4 @@
-Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. On the links in those pages, its URL parser is 2.28 times as fast as Lexbor's and 1.33 times as fast as Ada's. On real stylesheets it tokenizes 1.85 times as fast as Lexbor's CSS module and parses 1.9 times as fast, and parses 1.08 times as fast as Servo's cssparser. Its JavaScript parser is 1.26 times as fast as swc's on real bundles and 0.57 times as fast as oxc's, with less memory than either. It's ahead on all eight hostile inputs too, and they're in the tables below with the rest.
+Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. On the links in those pages, its URL parser is 2.28 times as fast as Lexbor's and 1.33 times as fast as Ada's. On real stylesheets it tokenizes 1.85 times as fast as Lexbor's CSS module and parses 1.9 times as fast, and parses 1.08 times as fast as Servo's cssparser. Its JavaScript parser is 1.26 times as fast as swc's on real bundles and 0.57 times as fast as oxc's, with less memory than either; its lexer alone is 1.06 times as fast as swc's and 0.61 times as fast as oxc's. It's ahead on all eight hostile inputs too, and they're in the tables below with the rest.
 
 > [!NOTE]
 > These are one machine's numbers: an Apple M2 Max (12 cores, 32 GB), macOS 26.7, Rust 1.100, on 15 November 2026, Parsec at the commit that added `bench/` for the parse tables, and with netweir-html at 6034a8e synced in for the selector table. Run it on yours: it takes about five minutes.
@@ -318,6 +318,57 @@ whatwg-parsing <script>                  0.2       185      0.0       388      0
 whatwg-full <script>                     0.2       185      0.0       388      0.0       139      0.0   0.48x  1.33x
 all                                  11578.2       202     44.1       356     67.1       160     90.5   0.57x  1.26x
   ("vs" is Parsec's speed over the other's; 0 inline scripts left out because a parser rejects them)
+```
+
+</details>
+
+### Lexing
+
+Only the tokens, with `parsec-html-bench js-lex`: parsec-js's `Lexer` against the lexers inside oxc_parser 0.157.0 and swc_ecma_parser 47.0.0, on the same 11.6 MB, the three bundles and each page's inline scripts.
+
+A lexer can't tell on its own whether a `/` divides or starts a regular expression, or whether a `}` goes back into a template. Parsec's is told, with a `Goal`; oxc's and swc's ask their parser, and that part isn't public. So before anything is timed, each regular expression, and each template with a `${`, is written over as a string of the same length in bytes, `"xx…x"`, found from Parsec's own syntax tree. oxc's lexer bench cleans its corpus the same way. That's 0.4% of the corpus. What's left has one reading: every `/` divides and every `}` is a punctuator, which is the goal Parsec's parser would choose, so Parsec's lexer is given `Goal::Div` for every token. Templates without a `${` are left alone; all three lex them whole.
+
+- **Parsec** is `Lexer::new(src, SourceType)` and `next_token(Goal::Div)` to the end, counting all but comments.
+- **oxc** is `lexer::Lexer::new_for_benchmarks` with `NoTokensLexerConfig`, made public by oxc_parser's `benchmarking` feature, then `first_token` and `next_token_for_benchmarks` to the end, with a fresh `Allocator` each time. It skips comments itself.
+- **swc** is `Lexer::new(Syntax::Es(..), EsVersion::latest(), StringInput, None)`, read as an iterator. With no comment store it keeps no comments.
+
+Before the clock starts, all three are checked against each other on every piece: the same tokens at the same byte spans, and no errors. Two splits are joined first, where each parser would join them. oxc reads every `>` on its own, so that TypeScript's `a<b<c>>` can close twice, and its parser puts `>=`, `>>`, `>>=`, `>>>` and `>>>=` back together; swc reads `?.` as `?` then `.`. Neither is joined across a space. After that the three agree on every token of all 107 sources, so the tolerance is none. Tokens a second counts tokens as Parsec splits them, the same count for all three.
+
+A time is the median of at least five runs after one warm-up, as for parsing.
+
+| | Parsec MB/s | oxc MB/s | swc MB/s | Parsec M tokens/s | oxc M tokens/s | swc M tokens/s | Parsec vs oxc | Parsec vs swc |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| react-dom 19.2.0, 82,293 tokens | 309 | 493 | 287 | 47.4 | 75.7 | 44.0 | 0.63× | 1.08× |
+| three.js 0.181.0, 76,697 tokens | 358 | 579 | 345 | 43.8 | 70.9 | 42.3 | 0.62× | 1.04× |
+| typescript.js 5.9.3, 1,311,509 tokens | 337 | 547 | 327 | 48.4 | 78.8 | 47.1 | 0.61× | 1.03× |
+| Inline scripts, 174,951 tokens | 278 to 583 | 490 to 1,561 | 210 to 422 | 59.9 to 102.7 | 98.8 to 226.2 | 43.0 to 75.7 | 0.33× to 0.61× | 1.19× to 1.75× |
+| **All, 1,645,450 tokens** | **347** | **568** | **328** | **49.3** | **80.7** | **46.6** | **0.61×** | **1.06×** |
+
+Parsec's lexer is ahead of swc's on every source, by the most on the small inline scripts, and behind oxc's on every one, as its parser is. On 22 November 2026, at the commit that added the lexer bench, with the one-minute load at 3.2; the run just before it, at 3.5, gave the same totals within 1%.
+
+<details>
+<summary>The raw output</summary>
+
+```text
+JavaScript lexing: oxc_parser 0.157.0, swc_ecma_parser 47.0.0. MB/s and millions of tokens a second, median of at least 5 runs
+                                          KB cleaned   tokens         Parsec            oxc            swc  vs oxc vs swc
+react-dom-19.2.0.js                    536.0    0.0%    82293     309   47.4     493   75.7     287   44.0   0.63x  1.08x
+three-0.181.0.mjs                      626.2    0.3%    76697     358   43.8     579   70.9     345   42.3   0.62x  1.04x
+typescript-5.9.3.js                   9112.6    0.5%  1311509     337   48.4     547   78.8     327   47.1   0.61x  1.03x
+wikipedia-html <script>                  8.1    0.9%     1046     522   67.7    1561  202.4     422   54.7   0.33x  1.24x
+wikipedia-population <script>            7.6    0.9%     1016     520   69.9    1500  201.5     414   55.7   0.35x  1.25x
+mdn-html <script>                        0.3    0.0%       77     455  102.7     909  205.3     327   73.9   0.50x  1.39x
+bbc-news <script>                        3.5    0.0%      754     460   98.3    1057  226.2     334   71.5   0.43x  1.37x
+stackoverflow <script>                   6.9    1.3%      949     583   79.9    1240  170.0     417   57.1   0.47x  1.40x
+python-stdtypes <script>                 1.3    0.0%      262     484   99.8     953  196.5     367   75.7   0.51x  1.32x
+nytimes <script>                       982.7    0.3%   125321     470   59.9     775   98.8     337   43.0   0.61x  1.39x
+reddit-programming <script>             40.2    1.6%    11345     278   78.4     490  138.4     210   59.4   0.57x  1.32x
+ebay <script>                          252.4    0.1%    34115     463   62.6    1190  160.8     389   52.6   0.39x  1.19x
+whatwg-parsing <script>                  0.2    0.0%       33     486   99.1     970  197.6     278   56.6   0.50x  1.75x
+whatwg-full <script>                     0.2    0.0%       33     486   99.1     970  197.6     299   60.9   0.50x  1.63x
+all                                  11578.2    0.4%  1645450     347   49.3     568   80.7     328   46.6   0.61x  1.06x
+  ("cleaned" is the share written over as strings; "vs" is Parsec's speed over the other's; 0 inline scripts left out because a parser rejects them)
+  All three lexers read the same tokens, at the same spans, with no errors, in every piece.
 ```
 
 </details>
