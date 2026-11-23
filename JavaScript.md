@@ -114,6 +114,61 @@ for d in lexer.diagnostics() {
 
 A `Diagnostic` (from `parsec-base`) has a stable `code`, a `Severity`, the `Span` it's about, a message and optional labels. Every Parsec parser that isn't synced from Netweir reports errors this way. `take_diagnostics()` hands them over and clears the list.
 
+### Codes
+
+A code is for matching on: `unexpected-token`, `duplicate-label`, `with-in-strict`. It won't be renamed, and it won't come to mean something else. The message beside it is for people and may be reworded. Every code `parsec-js` gives is in the [`parsec_js::diagnostics`](https://docs.rs/parsec-js/latest/parsec_js/diagnostics/) table, with what's wrong and the ECMAScript 2025 section the rule is in, and a test fails if one is missing.
+
+### Labels
+
+When an error involves a second place, a label points at it: the `(` that's still open when the parser finds `{` instead of `)`, the first of two declarations, labels, `default`s or constructors, the `"use strict"` that makes a legacy octal escape before it an error.
+
+```rust
+let err = parse_script("if (ready { go() }").unwrap_err();
+assert_eq!(err.labels[0].message, "this `(` is still open");
+```
+
+### Code frames
+
+`Diagnostic::render` prints a diagnostic the way a compiler does:
+
+```rust
+use parsec_js::{LineIndex, RenderOptions, parse_script};
+
+let src = "outer: outer: total++;\n";
+let err = parse_script(src).unwrap_err();
+let frame = err.render(src, &LineIndex::ecmascript(src), &RenderOptions::default());
+print!("{frame}");
+```
+
+```text
+error[duplicate-label]: the label `outer` is already in use here
+ --> 1:8
+  |
+1 | outer: outer: total++;
+  | -----  ^^^^^
+  | |
+  | the label is defined here
+```
+
+Columns are what a terminal shows: tabs expand to `tab_width`, Chinese, Japanese and Korean characters and most emoji take two columns, combining accents none. A minified bundle's one long line is cut to `max_width` columns around the error, with `…` where it's cut. Control and bidirectional characters print as `�`, so a frame of hostile input can't move your cursor or reorder the line. Set `path` to show a file name. The renderer is in `parsec-base`, so the CSS and XML parsers will print the same frames.
+
+### Every error in one parse
+
+`parse` stops at the first error. `parse_recovering` keeps going: when a statement fails, it skips to the next `;`, to the `}` that closes the block, or to a statement keyword at the start of a line, and parses on from there.
+
+```rust
+use parsec_js::{Options, parse_recovering};
+
+let src = "let a = ;\nlet b = 2;\nif (b { go() }\n";
+for d in parse_recovering(src, &Options::default()).unwrap_err() {
+    println!("{d}");
+}
+// error[unexpected-token] at 8..9: `;` can't go here
+// error[unexpected-token] at 27..28: `{` can't go here
+```
+
+The first error is always the one `parse` gives. Later ones can follow from it now and then, as with any compiler. A program with no errors gives the same tree either way, and `parse` itself doesn't slow down: the only cost is a flag it checks once a statement. The depth and step limits still stop the parse.
+
 ## Limits
 
 ```rust
@@ -332,7 +387,7 @@ for m in &record.requested_modules {
 
 ## What's next
 
-- **M13:** diagnostics with labels and code frames, and incremental reparsing.
+- **M13:** incremental reparsing.
 - **M16:** JavaScript from Python, WebAssembly and C.
 
 The [Roadmap](Roadmap) has the rest.
