@@ -45,7 +45,7 @@ What does get shared is the part that's identical everywhere and tedious to get 
 
 ### Where the code is written
 
-The HTML parser core (`parsec-html-core`) is written in Netweir first and copied here by `scripts/sync-from-netweir.sh`, with a CI check that fails on drift. Everything new, `parsec-base`, `parsec-js` and `parsec-xml` included, is written here first, and Netweir takes it from crates.io.
+Every crate is written here, the HTML parser core (`parsec-html-core`) and `parsec-xpath` included. The parser core and XPath used to be written in Netweir and copied here by a sync script; that stopped with [#208](https://github.com/parsec-html/parsec/issues/208). Netweir keeps its own copy of both until it moves to Parsec's released crates ([#209](https://github.com/parsec-html/parsec/issues/209)).
 
 ## The files
 

@@ -40,7 +40,7 @@ Yes. 0.2.0 is on crates.io, PyPI and npm as `parsec-html`: `cargo add parsec-htm
 
 ## Is it a fork of Lexbor, or html5ever?
 
-Neither. It's its own parser, written in Rust from the HTML Standard. It's developed inside [Netweir](https://github.com/netweir/netweir) as `crates/netweir-html` and synced here; [Contributing](Contributing#the-sync-with-netweir) explains how.
+Neither. It's its own parser, written in Rust from the HTML Standard. It started inside [Netweir](https://github.com/netweir/netweir) as `crates/netweir-html` and is now written here; [Contributing](Contributing#where-a-change-goes) explains.
 
 ## Is it faster than Lexbor?
 

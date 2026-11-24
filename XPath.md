@@ -1,4 +1,4 @@
-`parsec-xpath` is XPath 1.0 over Parsec's document tree. Lexbor has no XPath at all, which is why nokolexbor ported libxml2's to get one ([lexbor#23](https://github.com/lexbor/lexbor/issues/23)). The engine is shared with Netweir, the way the parser core is: its source is Netweir's `crates/netweir-xpath`, and `scripts/sync-from-netweir.sh` copies it here ([Contributing](Contributing)).
+`parsec-xpath` is XPath 1.0 over Parsec's document tree. Lexbor has no XPath at all, which is why nokolexbor ported libxml2's to get one ([lexbor#23](https://github.com/lexbor/lexbor/issues/23)). Like the parser core, it started in Netweir as `crates/netweir-xpath` and is now written here ([Contributing](Contributing#where-a-change-goes)).
 
 ```rust
 use parsec_xpath::{Doc, Index, NoExtensions, Value, XPath};

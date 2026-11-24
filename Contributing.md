@@ -1,6 +1,6 @@
 Pages Parsec parses differently from a browser, selectors it gets wrong, things Lexbor does that Parsec can't, fixes, faster loops: all welcome. This page covers how the code is organised for contributors, how to build and test, and how a change gets in. The rules themselves are in [CONTRIBUTING.md](https://github.com/parsec-html/parsec/blob/main/CONTRIBUTING.md); this is the longer explanation.
 
-On this page: [The sync with Netweir](#the-sync-with-netweir) · [Building and testing](#building-and-testing) · [Fuzzing](#fuzzing) · [Writing a change](#writing-a-change) · [The CLA](#the-cla) · [The wiki](#the-wiki) · [Being decent](#being-decent)
+On this page: [Where a change goes](#where-a-change-goes) · [Building and testing](#building-and-testing) · [Fuzzing](#fuzzing) · [Writing a change](#writing-a-change) · [The CLA](#the-cla) · [The wiki](#the-wiki) · [Being decent](#being-decent)
 
 Questions go to [Discussions](https://github.com/parsec-html/parsec/discussions) and bugs to [Issues](https://github.com/parsec-html/parsec/issues).
 
@@ -9,50 +9,11 @@ Questions go to [Discussions](https://github.com/parsec-html/parsec/discussions)
 
 For anything bigger than a small fix, open an issue first so we can agree on the shape. Issues labelled `good first issue` are small and self-contained, and you'll get help through them.
 
-## The sync with Netweir
+## Where a change goes
 
-Parsec's parser has two homes. It's developed in [Netweir](https://github.com/netweir/netweir), a scraping library, as `crates/netweir-html`, and copied into this repository as `crates/parsec`. That way one parser gets the testing of both projects, and a fix in either reaches both.
+Every crate is written here: the HTML parser in `crates/parsec`, XPath in `crates/parsec-xpath`, and everything beside them. Make your change in this repository, as a pull request with its test, and that's the whole route.
 
-### What's synced
-
-These paths in `crates/parsec` are copies of Netweir's `crates/netweir-html`:
-
-- `src`
-- `tests/css.rs`, `tests/tokenizer.rs`, `tests/tree.rs`
-- `examples`
-- `scripts`
-- `fuzz/fuzz_targets`
-
-`scripts/sync-from-netweir.sh` does the copying, renaming as it goes (`netweir_html` becomes `parsec`, `netweir-html` becomes `parsec-html`), and records the Netweir commit it copied from in `NETWEIR_COMMIT` at the repository root.
-
-Everything else is Parsec's own and changes here directly: the manifests (`Cargo.toml` files), the test data (the html5lib-tests submodule and the pinned WPT files in `tests/tree-construction`), the CI workflows, the documents at the root, and every crate other than `crates/parsec`.
-
-### How a parser change gets in
-
-> [!IMPORTANT]
-> Parser changes start in Netweir, never here. Edit a synced path in this repository alone and the [drift check](Glossary#drift-check) turns red.
-
-```mermaid
-flowchart LR
-    pr["Netweir PR<br/>crates/netweir-html, with its test"] -->|"merged"| sync["sync-from-netweir.sh<br/>run from a Netweir checkout"]
-    sync --> ppr["Parsec PR<br/>copied files and NETWEIR_COMMIT"]
-    ppr --> drift{"Drift check<br/>matches Netweir?"}
-    drift -->|"yes"| green["Drift check passes"]
-    drift -->|"no"| red["Red: crates/parsec<br/>differs from Netweir"]
-```
-
-1. Make it in Netweir, in `crates/netweir-html`, as a pull request there, with its test.
-2. Once it's merged, open a pull request here that runs the sync from a Netweir checkout:
-
-   ```sh
-   scripts/sync-from-netweir.sh ../netweir
-   ```
-
-   That copies the files and moves `NETWEIR_COMMIT` to the commit you synced from.
-
-3. CI's `drift` job checks out Netweir at the commit in `NETWEIR_COMMIT` and runs `scripts/sync-from-netweir.sh --check` against it. If `crates/parsec` doesn't match, it fails. That's what an edit made here alone looks like, so don't edit the synced paths in this repository; it'll be red.
-
-The issues for parser work say this too, and if you'd like to take one, say so on the issue and you'll be pointed at the right place in both repositories.
+It used to be different. Until [#208](https://github.com/parsec-html/parsec/issues/208), the parser and XPath were developed in [Netweir](https://github.com/netweir/netweir) as `crates/netweir-html` and `crates/netweir-xpath` and copied here by a sync script, with a CI job that failed any edit made in Parsec alone. Older issues and pull requests that say "merged in Netweir and synced" come from then; the `netweir-first` label marks them. Netweir keeps its own copy for now and moves to Parsec's released crates in [#209](https://github.com/parsec-html/parsec/issues/209), so a parser fix reaches Netweir through a Parsec release.
 
 ## Building and testing
 
@@ -83,7 +44,7 @@ cargo test --workspace
 cargo deny check
 ```
 
-CI runs formatting and clippy with warnings as errors, `cargo deny` for licences, bans and sources (and separately for advisories, which shows red without blocking), the drift check, and `cargo test --workspace` on Ubuntu, macOS and Windows. A CLA check and an OpenSSF Scorecard run as well.
+CI runs formatting and clippy with warnings as errors, `cargo deny` for licences, bans and sources (and separately for advisories, which shows red without blocking); that every Rust file starts with its licence header; and `cargo test --workspace` on Ubuntu, macOS and Windows. A CLA check and an OpenSSF Scorecard run as well.
 
 ## Fuzzing
 
@@ -107,7 +68,7 @@ A crash goes in a private report, as [SECURITY.md](https://github.com/parsec-htm
 ## Writing a change
 
 - A bug fix comes with the test that would have caught it. A new feature comes with tests, and with an update to the wiki page that documents it.
-- A new hostile input that's slow goes into `examples/hostile.rs` (in Netweir) with the fix that makes it linear.
+- A new hostile input that's slow goes into `crates/parsec/examples/hostile.rs` with the fix that makes it linear.
 - Commit subjects take a [conventional](https://www.conventionalcommits.org/) prefix, describe the problem rather than the action, and stay within 72 characters: `fix(tree): a table inside a template lost its foster parent`. The body, wrapped at 72 columns, says what was wrong and what changed.
 - One change per pull request. The template asks what it fixes and how you tested it.
 

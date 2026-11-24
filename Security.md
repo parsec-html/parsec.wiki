@@ -58,7 +58,6 @@ On top of the design, three checks keep looking for what the design missed:
 - `main` changes only through pull requests that pass CI on Linux, macOS and Windows. Force pushes and deletion are blocked, and release tags can't be moved.
 - The organization requires two-factor authentication. Secret scanning with push protection is on.
 - Every GitHub Action is pinned to a full commit hash. Workflows run with read-only tokens unless a job needs more, and say so.
-- The parser core is shared with Netweir. A drift check fails the build if Parsec's copy differs from the commit it claims to come from, and it accepts only a full commit hash.
 - Releases are tags signed by a maintainer's key in [`.github/allowed_signers`](https://github.com/parsec-html/parsec/blob/main/.github/allowed_signers), and the release workflow refuses any other. The crates rebuild byte for byte, the crates and C libraries carry GitHub attestations, and PyPI and npm get theirs through trusted publishing ([#57](https://github.com/parsec-html/parsec/issues/57)). [SECURITY.md](https://github.com/parsec-html/parsec/blob/main/SECURITY.md#verifying-a-release) shows how to check each.
 - The parser's recorded security review is [Security review](Security-review) ([#58](https://github.com/parsec-html/parsec/issues/58)).
 - Vulnerabilities are reported privately and answered within a week, as [SECURITY.md](https://github.com/parsec-html/parsec/blob/main/SECURITY.md) explains.

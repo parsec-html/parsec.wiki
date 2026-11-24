@@ -1,6 +1,6 @@
 The HTML Standard has a vocabulary of its own, and Parsec adds a few words to it. When a page in this wiki uses one of them, its first use links here. Each entry says what the word means in a sentence or two, then points you at the page that goes deeper.
 
-[A](#active-formatting-elements) · [C](#cdata-section) · [D](#drift-check) · [F](#foreign-content) · [I](#insertion-mode) · [N](#named-character-references) · [P](#preprocessing) · [Q](#quirks-mode) · [R](#raw-text-elements) · [S](#scripting-flag) · [T](#template-contents) · [V](#void-elements)
+[A](#active-formatting-elements) · [C](#cdata-section) · [F](#foreign-content) · [I](#insertion-mode) · [N](#named-character-references) · [P](#preprocessing) · [Q](#quirks-mode) · [R](#raw-text-elements) · [S](#scripting-flag) · [T](#template-contents) · [V](#void-elements)
 
 ## Active formatting elements
 
@@ -25,10 +25,6 @@ The character U+FEFF at the very start of a file, which some editors write to ma
 ## Context element
 
 The element a fragment is parsed inside, as if you were setting its `innerHTML`. The context decides how the tokenizer starts and which [insertion mode](#insertion-mode) the tree builder starts in: `<td>a<td>b` keeps its cells in a `tr` context and loses them in a `div` one. Also called the fragment context. See [Parsing](Parsing#what-the-context-decides).
-
-## Drift check
-
-The CI job that keeps Parsec's parser in step with Netweir's. It checks out Netweir at the commit in `NETWEIR_COMMIT`, runs the sync script with `--check`, and fails if `crates/parsec` doesn't match. See [Contributing](Contributing#the-sync-with-netweir).
 
 ## Foreign content
 

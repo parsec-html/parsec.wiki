@@ -166,7 +166,7 @@ Added `crates/parsec-url` ([#26](https://github.com/parsec-html/parsec/issues/26
 
 - The parser core, `crates/parsec`. The package is `parsec-html` and the library is `parsec`. It's Netweir's `crates/netweir-html`, copied by `scripts/sync-from-netweir.sh` with its crate names changed, and `NETWEIR_COMMIT` records the commit it came from. Everything marked ✅ on [Home](Home#what-works-today-and-whats-next) arrived here.
 - Its tests, as Netweir runs them: the html5lib tokenizer tests from a submodule, the web-platform-tests tree-construction cases pinned in `crates/parsec/tests/tree-construction`, the selector and editing tests, and the fuzz target. [Conformance](Conformance) has the counts.
-- CI: fmt, clippy, cargo-deny and `cargo test` on Linux, macOS and Windows; the [drift check](Glossary#drift-check) against Netweir; nightly fuzzing, OpenSSF Scorecard and a CLA check.
+- CI: fmt, clippy, cargo-deny and `cargo test` on Linux, macOS and Windows; a drift check against Netweir; nightly fuzzing, OpenSSF Scorecard and a CLA check.
 - The project files: the README, ROADMAP, CONTRIBUTING, the CLA, the Code of Conduct, SECURITY, GOVERNANCE, SUPPORT, NOTICE, issue and pull request templates, Dependabot and `deny.toml`.
 
 ## See also
