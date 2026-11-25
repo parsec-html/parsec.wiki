@@ -9,7 +9,7 @@ Every command runs from your home folder as written. Paths are absolute and `gh`
 | Where | Name | What it is |
 |---|---|---|
 | crates.io | `parsec-web` | The crate people depend on. `use parsec::...`, with `encoding`, `url` and `xpath` on by default and `css` off. |
-| crates.io | `parsec-web-core` | The parser, selectors and DOM, synced from Netweir. |
+| crates.io | `parsec-web-core` | The parser, selectors and DOM. |
 | crates.io | `parsec-web-encoding`, `parsec-url`, `parsec-xpath`, `parsec-web-css`, `parsec-base`, `parsec-js`, `parsec-xml` | The modules behind the features. |
 | PyPI | `parsec-web` | Wheels for CPython 3.9 to 3.15, free-threaded too, and an sdist. |
 | npm | `parsec-web` | The WebAssembly build, for browsers and Node. |
