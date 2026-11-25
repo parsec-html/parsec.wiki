@@ -1,8 +1,5 @@
 In Node, `npm install parsec-web` gives you Parsec built for your machine, not only WebAssembly. Each platform's build is an optional dependency of the package, so npm fetches the one that fits and skips the rest; the package loads it when it's there and falls back to the WebAssembly when it isn't. It's the same API either way, and code written for one runs on the other.
 
-> [!NOTE]
-> The native builds ship from the next release. Until then, `npm install parsec-web` gives you the WebAssembly build alone.
-
 What you get for it: about 1.5 times the parse speed, and `parseAsync`, which parses on a worker thread while your code carries on.
 
 On this page: [Which build you get](#which-build-you-get) · [parseAsync](#parseasync) · [What differs](#what-differs) · [Speed](#speed) · [How it's built and released](#how-its-built-and-released) · [Working on it](#working-on-it)

@@ -88,7 +88,7 @@ for c in parsec-web parsec-web-core parsec-web-css parsec-web-encoding parsec-ba
 done
 ```
 
-**PyPI.** Add a pending publisher, as in [step 4](#4-add-a-pending-publisher-on-pypi), with PyPI Project Name `parsec-web`, Owner `parsec-html`, Repository name `parsec`, Workflow name `release-python.yml` and Environment name `release`.
+**PyPI.** Add a pending publisher, as in [step 4](#4-add-a-pending-publisher-on-pypi), with PyPI Project Name `parsec-web`, Owner `parsec-html`, Repository name `parsec`, Workflow name `release-python.yml` and Environment name `release`. Done on 25 November 2026.
 
 **npm.** Nine packages need to exist first: `parsec-web` and the eight native builds in the `@parsec-web` scope. Make sure the `parsec-web` npm organization exists, then publish the placeholders. npm asks for your 2FA code each time:
 

@@ -95,13 +95,13 @@ outer: <li class="hit">one</li>
 **CMake.** Point `CMAKE_PREFIX_PATH` at the package and link one of its two targets:
 
 ```cmake
-find_package(parsec 0.2 REQUIRED CONFIG)
+find_package(parsec 0.3 REQUIRED CONFIG)
 target_link_libraries(app PRIVATE parsec::parsec)          # the shared library
 # or
 target_link_libraries(app PRIVATE parsec::parsec_static)   # the static one
 ```
 
-`parsec::parsec_static` brings the system libraries Rust's standard library needs along with it. Before 1.0, `find_package(parsec 0.2)` accepts any 0.2.x at or above what you ask for, and no 0.3.
+`parsec::parsec_static` brings the system libraries Rust's standard library needs along with it. Before 1.0, `find_package(parsec 0.3)` accepts any 0.3.x at or above what you ask for, and no 0.4.
 
 **pkg-config.** Point `PKG_CONFIG_PATH` at the package's `lib/pkgconfig`:
 

@@ -32,11 +32,11 @@ Short answers to what people ask first about Parsec, each pointing at the page w
 
 ## Can I use Parsec today?
 
-Yes. 0.2.0 is on crates.io, PyPI and npm as `parsec-html`, and from 0.3.0 Parsec publishes as `parsec-web`: `cargo add parsec-web` and `use parsec`. Until 1.0, a minor release can change the API and a patch release won't. [Getting started](Getting-started) has the details.
+Yes. 0.3.0 is on crates.io, PyPI and npm as `parsec-web`: `cargo add parsec-web` and `use parsec`. Up to 0.2 it was `parsec-html`. Until 1.0, a minor release can change the API and a patch release won't. [Getting started](Getting-started) has the details.
 
 ## When was the first release?
 
-0.1.0 came out on 20 November 2026, once milestones M1 to M4 were done and the benchmarks showed Parsec ahead of Lexbor on every page in the corpus ([#32](https://github.com/parsec-html/parsec/issues/32)). 0.2.0 followed the next day with security fixes. The JavaScript and XML parsers are on `main` but not in a release yet; 0.3.0 is the first with `parsec-js`. [Roadmap](Roadmap) has what's in each milestone.
+0.1.0 came out on 20 November 2026, once milestones M1 to M4 were done and the benchmarks showed Parsec ahead of Lexbor on every page in the corpus ([#32](https://github.com/parsec-html/parsec/issues/32)). 0.2.0 followed the next day with security fixes. 0.3.0, on 25 November 2026, is the first with the JavaScript and XML parsers, and the first as `parsec-web`. [Roadmap](Roadmap) has what's in each milestone.
 
 ## Is it a fork of Lexbor, or html5ever?
 
@@ -119,11 +119,11 @@ Yes. For text, `parsec::Parser::new(options)`, then `feed(&str)` as each piece a
 
 ## Is there XPath?
 
-Yes, XPath 1.0, in `parsec-xpath` ([XPath](XPath)), and from Python (`page.xpath("//a/@href")`, answering as lxml does), C (`parsec_xpath_evaluate`) and JavaScript (`doc.xpath()`). For XML documents, `parsec-xml` is on `main` but not released yet ([XML](XML)); XPath over its trees is still to come.
+Yes, XPath 1.0, in `parsec-xpath` ([XPath](XPath)), and from Python (`page.xpath("//a/@href")`, answering as lxml does), C (`parsec_xpath_evaluate`) and JavaScript (`doc.xpath()`). For XML documents, `parsec-xml` has it behind its `xpath` feature ([XML](XML#xpath)).
 
 ## Can I use it from C, Python or JavaScript?
 
-Yes, all three. [C API](C-API) has the header, the libraries on each GitHub release and how to link them, and [Moving from Lexbor](Moving-from-Lexbor) maps Lexbor's calls to it. For Python, `pip install parsec-web` gets a package with selectolax's API; [Python](Python) has it all. For JavaScript, `npm install parsec-web` gets WebAssembly with TypeScript types, for Node and browsers ([WASM](WASM)), and the next release adds a native build for Node ([Node.js](Node)).
+Yes, all three. [C API](C-API) has the header, the libraries on each GitHub release and how to link them, and [Moving from Lexbor](Moving-from-Lexbor) maps Lexbor's calls to it. For Python, `pip install parsec-web` gets a package with selectolax's API; [Python](Python) has it all. For JavaScript, `npm install parsec-web` gets WebAssembly with TypeScript types, for Node and browsers ([WASM](WASM)), and in Node a native build where there's one for the machine ([Node.js](Node)).
 
 ## Why does it need a CLA if it's Apache-2.0?
 

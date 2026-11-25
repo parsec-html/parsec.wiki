@@ -2,7 +2,7 @@
   <img src="images/parsec-header.svg" alt="Parsec, the parsing foundation for the web, in Rust: a line-drawn rocket leaving pieces of HTML, CSS, JavaScript and XML in its exhaust" width="100%">
 </p>
 
-Parsec is the parsing foundation for the web, in Rust: HTML, CSS, JavaScript and XML, one crate at a time, so you build on exactly the parsers you need. HTML came first, then CSS with the cascade, XPath, and the WHATWG Encoding and URL standards; a JavaScript parser and an XML parser are next, each with its own tree ([Architecture](Architecture#the-crates-and-how-they-fit) says how they fit, and the [Roadmap](Roadmap) says when).
+Parsec is the parsing foundation for the web, in Rust: HTML, CSS, JavaScript and XML, one crate at a time, so you build on exactly the parsers you need. HTML came first, then CSS with the cascade, XPath, and the WHATWG Encoding and URL standards; then a JavaScript parser and an XML parser, each with its own tree, in 0.3.0 ([Architecture](Architecture#the-crates-and-how-they-fit) says how they fit, and the [Roadmap](Roadmap) says when).
 
 The HTML parser reads a page the way a browser does, following the WHATWG HTML Standard, gives you a tree you can walk and change, finds what you're after with CSS selectors from Selectors Level 4, and writes the tree back out as HTML.
 
@@ -13,7 +13,7 @@ This wiki is Parsec's only documentation. There's no website and no rustdoc site
 ## Where things stand
 
 > [!NOTE]
-> Parsec 0.2.0 is out, on crates.io, PyPI and npm as `parsec-html`. From 0.3.0 it publishes as `parsec-web`, and what you import stays the same. Until 1.0, a minor release can change the API and a patch release won't.
+> Parsec 0.3.0 is out, on crates.io, PyPI and npm as `parsec-web`, with the C library on the [GitHub release](https://github.com/parsec-html/parsec/releases/tag/v0.3.0). Up to 0.2 the packages were `parsec-html`; what you import stays the same. Until 1.0, a minor release can change the API and a patch release won't.
 
 ```sh
 cargo add parsec-web
@@ -31,7 +31,7 @@ assert_eq!(doc.text(hits[0]), "one");
 
 ## What works today, and what's next
 
-Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has an issue and a milestone, and [Roadmap](Roadmap) has the order.
+Everything marked ✅ is in 0.3.0, and `cargo test` checks it. The rest has an issue and a milestone, and [Roadmap](Roadmap) has the order.
 
 | | Area | Where it stands |
 |---|---|---|
@@ -51,9 +51,13 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | ✅ | Chunked input | `Parser::feed` and `finish` build exactly the tree the whole page would, tested at every cut of every test input. See [Parsing](Parsing#chunked-input). |
 | ✅ | Parse errors | With the HTML Standard's names, byte offset, line and column. See [Parsing](Parsing#parse-errors). |
 | ✅ | Source positions | A byte range for every node and attribute, with line and column. See [Parsing](Parsing#source-positions). |
-| ✅ | A Python package | selectolax's API, documents shared across threads, free-threaded Python with the GIL off, plus XPath that answers as lxml's does, positions and parse errors; pytest checks it in CI. See [Python](Python). Wheels go to PyPI with 0.1.0. |
-| ✅ | WebAssembly | The npm package `parsec-web`, with TypeScript types, XPath, spans and parse errors; tested in Node and Firefox. See [WASM](WASM). |
+| ✅ | A Python package | selectolax's API, documents shared across threads, free-threaded Python with the GIL off, plus XPath that answers as lxml's does, positions and parse errors; pytest checks it in CI. `parsec_html.js` and `parsec_html.xml` for JavaScript and XML. See [Python](Python). |
+| ✅ | WebAssembly | The npm package `parsec-web`, with TypeScript types, XPath, spans and parse errors; tested in Node and Firefox; `parseJs`, `pageState` and `parseXml` for JavaScript and XML. See [WASM](WASM). |
+| ✅ | Native Node.js | The same package loads a native build on Linux, macOS and Windows, x86-64 and ARM: about 1.5 times as fast, with `parseAsync`. See [Node.js](Node). |
 | ✅ | XPath | XPath 1.0 in `parsec-xpath`, shared with Netweir, passing libxml2's expression tests; a work limit stops queries that stay quadratic. See [XPath](XPath). |
+| ✅ | JavaScript | `parsec-js`: ECMAScript 2025 scripts and modules to a tree and ESTree JSON, scopes, module records, diagnostics with code frames and incremental reparsing; all 48,408 test262 files that should parse do and all 4,374 that shouldn't fail, at 1.05 times oxc's speed. See [JavaScript](JavaScript). |
+| ✅ | State from a page's scripts | `parsec_js::data`: `window.X = …`, `JSON.parse("…")`, Nuxt's and Next.js's shapes, to JSON, without running anything. See [JavaScript](JavaScript). |
+| ✅ | XML | `parsec-xml`: XML 1.0 and Namespaces, not validating, with every W3C conformance case that applies passing, entity expansion capped and nothing fetched; XPath over it with the `xpath` feature. See [XML](XML). |
 | ✅ | CSS Syntax | `parsec-web-css`: the tokenizer, every parser entry point of the current draft with nesting, An+B, `<urange>` and serialization, with a byte span on every rule, declaration and token. Passes css-parsing-tests but for 12 cases that predate the draft, and every CSS tokenizer test. See [CSS](CSS). |
 | ✅ | Typed CSS values | Every property in the specs (822, generated from w3c/webref), each value parsed against its grammar; units, math functions, CSS Color 4 and most of 5; shorthands into longhands; custom properties and `var()`. Each value written in the shortest form CSSOM gives it. 14,758 of WPT's 15,022, with 129 skipped that need computed values, layout or a DOM static CSS parsing cases pass. See [CSS values](CSS-values). |
 | ✅ | The cascade, media queries, computed values | Origins, layers, specificity, `!important` and `style=""` on a Parsec document; `@media` and `@supports` against an environment you give; `@scope`, `@container` against sizes you give, with `style()` ranges and container query units, `@import` through your fetch, `@property`; `@keyframes` and `@counter-style` parsed; computed values as `getComputedStyle()` writes them, for pseudo-elements too (`::before`, `::after`, `::marker`, `::first-line` and the rest). All 1,370 of WPT's media query cases pass, and 11,356 of its 12,111 computed-value cases. See [Cascade](Cascade). |

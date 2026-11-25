@@ -1,4 +1,14 @@
-Parsec 0.1.0, the first release, came out on 20 November 2026: on crates.io, PyPI and npm as `parsec-html`, with the C library on the [GitHub release](https://github.com/parsec-html/parsec/releases/tag/v0.1.0). Everything below is in it.
+Parsec 0.3.0 came out on 25 November 2026, the first release as `parsec-web` on crates.io, PyPI and npm, with the C library on the [GitHub release](https://github.com/parsec-html/parsec/releases/tag/v0.3.0). Before it, 0.1.0 and 0.2.0 went out as `parsec-html`. [CHANGELOG.md](https://github.com/parsec-html/parsec/blob/main/CHANGELOG.md) has every release in full; this page has 0.3.0 in short and 0.1.0 in detail.
+
+## 0.3.0, 25 November 2026
+
+- **JavaScript.** `parsec-js` parses ECMAScript 2025 scripts and modules to a tree and to ESTree JSON in acorn's shape, at 1.05 times `oxc_parser`'s speed. It has scopes, module records, regular expression checking, every early error, diagnostics with codes and code frames, incremental reparsing, and `parsec_js::data` for the state pages keep in their scripts. See [JavaScript](JavaScript).
+- **XML.** `parsec-xml` parses XML 1.0 and Namespaces, not validating, with entity expansion capped and nothing ever fetched, and XPath over it with the `xpath` feature. See [XML](XML).
+- **Every binding.** JavaScript and XML in the C API, Python and WebAssembly; a native Node.js build in the npm package ([Node.js](Node)); and a step limit on selector matching in all of them.
+- **Fixed.** XPath name tests like `@id` took quadratic time on an element with many attributes, and the `namespace::` axis was always empty.
+- **Breaking.** The packages are `parsec-web`, `parsec-web-core`, `parsec-web-css` and `parsec-web-encoding`; what you import doesn't change. Python wheels need 3.10 or newer. `parsec_xpath::Item` has a third variant, `Item::Ns`, and `parsec-xpath` reads trees through a `Tree` trait.
+
+Everything below is in 0.1.0.
 
 ## 0.1.0, 20 November 2026
 

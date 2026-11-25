@@ -13,11 +13,11 @@ On this page:
 
 ## The short version
 
-Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selectors, encodings, URL and Unicode modules, used inside PHP 8.4's `Dom\HTMLDocument`, selectolax, nokolexbor and more, and tested against 200 million pages under AddressSanitizer by its own account ([README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#html-module)). Parsec's first release was 0.1.0 in November 2026, and 0.2.0 covers HTML parsing, the tree, selectors and serialization, XPath, the encodings, URLs, and CSS through the cascade. Within that it already does some things Lexbor doesn't. Its JavaScript and XML parsers are on `main` but not released yet.
+Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selectors, encodings, URL and Unicode modules, used inside PHP 8.4's `Dom\HTMLDocument`, selectolax, nokolexbor and more, and tested against 200 million pages under AddressSanitizer by its own account ([README](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22d923afcd3c386a21e59f9a0e2/README.md#html-module)). Parsec's first release was 0.1.0 in November 2026, and 0.3.0 covers HTML parsing, the tree, selectors and serialization, XPath, the encodings, URLs, CSS through the cascade, and JavaScript and XML parsers of its own. Within that it already does some things Lexbor doesn't.
 
 | | Lexbor | Parsec today | Parsec planned | Parsec |
 |---|---|---|---|---|
-| Released, packaged | Yes: 3.0.0, in vcpkg, Homebrew, Debian and others | Yes: 0.2.0 on crates.io, PyPI and npm, and C packages on each GitHub release ([#32](https://github.com/parsec-html/parsec/issues/32)) | | ✅ |
+| Released, packaged | Yes: 3.0.0, in vcpkg, Homebrew, Debian and others | Yes: 0.3.0 on crates.io, PyPI and npm as `parsec-web`, and C packages on each GitHub release ([#32](https://github.com/parsec-html/parsec/issues/32)) | | ✅ |
 | HTML parsing, fragments | Yes | Yes | | ✅ |
 | Bytes in, encoding sniffed | Yes | Yes, `parse_bytes`, with the late-`<meta>` reparse | | ✅ |
 | Bytes streamed, encoding sniffed as they arrive | No: `lxb_engine_parse` takes the whole page | Yes, `ByteParser`, the same result as `parse_bytes` for any split ([Encoding](Encoding#byteparser-bytes-as-they-arrive)) | | ✅ |

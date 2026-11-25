@@ -174,7 +174,7 @@ The [W3C XML Conformance Test Suite](https://www.w3.org/XML/Test/) runs in `carg
 Turn on the `xpath` feature and a `Document` is a tree XPath 1.0 can query. `parsec_xml::xpath` is `parsec-xpath`, re-exported without its HTML tree, so no HTML parser comes into your build:
 
 ```toml
-parsec-xml = { version = "0.2", features = ["xpath"] }
+parsec-xml = { version = "0.3", features = ["xpath"] }
 ```
 
 Build the `Index` once per document; every query reads it, and none builds it.

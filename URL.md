@@ -6,7 +6,7 @@ On this page: [Using it](#using-it) · [`Url`](#url) · [`SearchParams`](#search
 
 ```toml
 [dependencies]
-parsec-url = "0.2"
+parsec-url = "0.3"
 ```
 
 It's also in `parsec-web` by default, as `parsec::url`.

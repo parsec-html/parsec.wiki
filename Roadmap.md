@@ -7,7 +7,7 @@ This page follows [ROADMAP.md](https://github.com/parsec-html/parsec/blob/main/R
 
 ## At a glance
 
-The marks are the ones used across this wiki: ✅ shipped and checked by `cargo test`, 🚧 in progress, 📋 planned ([Home](Home#what-works-today-and-whats-next) has the key). From M15 on, a ✅ means merged on `main` with its tests, not released: none of M9 to M16 is in 0.2.0, and 0.3.0 is the first release with `parsec-js`.
+The marks are the ones used across this wiki: ✅ shipped and checked by `cargo test`, 🚧 in progress, 📋 planned ([Home](Home#what-works-today-and-whats-next) has the key). M9 to M14, M16 and M17 shipped in 0.3.0, the first release with `parsec-js` and `parsec-xml`.
 
 | | Milestone | What it brings |
 |---|---|---|
@@ -20,15 +20,15 @@ The marks are the ones used across this wiki: ✅ shipped and checked by `cargo 
 | ✅ | [M6. URL](#m6-url) | WHATWG URL |
 | ✅ | [M7. CSS](#m7-css) | A CSS parser and computed values |
 | ✅ | [M8. XPath](#m8-xpath) | XPath 1.0 |
-| ✅ | [0.1.0](#010) | The first release, then 0.2.0 with security fixes |
+| ✅ | [0.1.0](#010) | The first release, then 0.2.0 with security fixes, and 0.3.0 with JavaScript and XML |
 | 🚧 | [M15. One toolkit, in pieces](#m15-one-toolkit-in-pieces) | The shared foundation (input, positions, diagnostics, limits), a CI check that each crate pulls in only what it needs, the architecture written down, and Parsec described as what it now is |
-| 🚧 | [M9. JavaScript tokens](#m9-javascript-tokens) | parsec-js begins |
-| 🚧 | [M10. JavaScript syntax tree](#m10-javascript-syntax-tree) | Every script and module ECMAScript 2025 allows, parsed to an arena AST with spans, written out as ESTree JSON, passing test262's syntax tests, and benchmarked on real bundles |
-| 📋 | [M11. JavaScript scope and modules](#m11-javascript-scope-and-modules) | Scopes and bindings, the spec's early errors, and import and export records, so tools can ask what a name refers to without running anything |
-| 📋 | [M12. Data from scripts](#m12-data-from-scripts) | The state pages ship inside <script>, turned into JSON without executing a line |
-| 🚧 | [M14. XML](#m14-xml) | parsec-xml |
-| 🚧 | [M16. Every language, every way in](#m16-every-language-every-way-in) | JavaScript and XML through the C API, Python and WebAssembly, the way HTML is today, plus a native Node |
-| 📋 | [M13. JavaScript diagnostics and incremental parsing](#m13-javascript-diagnostics-and-incremental-parsing) | Errors with codes, labels and code frames; comments kept for tools; reparsing only what an edit touched |
+| ✅ | [M9. JavaScript tokens](#m9-javascript-tokens) | parsec-js begins |
+| ✅ | [M10. JavaScript syntax tree](#m10-javascript-syntax-tree) | Every script and module ECMAScript 2025 allows, parsed to an arena AST with spans, written out as ESTree JSON, passing test262's syntax tests, and benchmarked on real bundles |
+| ✅ | [M11. JavaScript scope and modules](#m11-javascript-scope-and-modules) | Scopes and bindings, the spec's early errors, and import and export records, so tools can ask what a name refers to without running anything |
+| 🚧 | [M12. Data from scripts](#m12-data-from-scripts) | The state pages ship inside <script>, turned into JSON without executing a line |
+| ✅ | [M14. XML](#m14-xml) | parsec-xml |
+| ✅ | [M16. Every language, every way in](#m16-every-language-every-way-in) | JavaScript and XML through the C API, Python and WebAssembly, the way HTML is today, plus a native Node |
+| ✅ | [M13. JavaScript diagnostics and incremental parsing](#m13-javascript-diagnostics-and-incremental-parsing) | Errors with codes, labels and code frames; comments kept for tools; reparsing only what an edit touched |
 
 The milestones run in order, and the release doesn't wait for all of them:
 
