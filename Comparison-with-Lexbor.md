@@ -31,7 +31,7 @@ Lexbor is a mature C library: released since 2018, with HTML, DOM, CSS, selector
 | XPath | No | Yes, XPath 1.0 ([XPath](XPath)) | | ✅ |
 | Encodings | 40, Shift_JIS wrong for lead bytes 0xE1 to 0xFB in 3.0.1 | 40, through encoding_rs, passing the WPT encoding data | | ✅ |
 | URL | Yes; no WPT count published | Yes, `parsec-url`, a parser of its own: all 4,565 WPT cases pass, and Unicode normalization passes all of NormalizationTest | | ✅ |
-| CSS Syntax parser | Yes; its own tests, no outside suite | Yes, `parsec-html-css`: the current draft with nesting, spans on every rule and declaration, css-parsing-tests in `cargo test` | | ✅ |
+| CSS Syntax parser | Yes; its own tests, no outside suite | Yes, `parsec-web-css`: the current draft with nesting, spans on every rule and declaration, css-parsing-tests in `cargo test` | | ✅ |
 | Typed property values | Yes, 105 properties | Yes, all 822 in the specs, generated from w3c/webref; `calc()` and the other math functions, CSS Color 4 and 5, shorthands, custom properties and `var()`; WPT's parsing cases in `cargo test`, 99% passing | | ✅ |
 | Cascade, media queries, computed values | Partly: its style module attaches styles; no media queries or computed values | Yes, `parsec_css::cascade`: origins, layers, `!important`, `style=""`, inheritance, `revert`, `var()`; media queries against an environment you give; WPT's counts in `cargo test` | | ✅ |
 | C API | Yes, it's C; structs exposed, packages x86-64 only | Opaque handles and error codes; shared and static libraries, pkg-config and CMake; packages for Linux, macOS and Windows on x86-64 and ARM; XPath, source positions and parse errors | | ✅ |
@@ -82,7 +82,7 @@ Lexbor's [css module](https://github.com/lexbor/lexbor/tree/145872a2e5d6c22d923a
 
 Lexbor's syntax tests are its own, 17 files in its own format, and it publishes no pass count. Its rules and declarations carry no source positions ([lexbor#374](https://github.com/lexbor/lexbor/issues/374)).
 
-Parsec today: a selector parser, and `parsec-html-css`, CSS Syntax Level 3 as the current editor's draft has it. Every entry point is there, nesting's block contents included, with An+B, `<urange>`, `@charset` decoding and serialization, and a byte span on every token, rule and declaration, with lines and columns on request. `cargo test` runs css-parsing-tests and Romain Menke's tokenizer tests; 293 of the 305 syntax cases pass, and the 12 that don't are where the suite predates the draft. All 287 tokenizer cases pass, positions included. See [CSS](CSS).
+Parsec today: a selector parser, and `parsec-web-css`, CSS Syntax Level 3 as the current editor's draft has it. Every entry point is there, nesting's block contents included, with An+B, `<urange>`, `@charset` decoding and serialization, and a byte span on every token, rule and declaration, with lines and columns on request. `cargo test` runs css-parsing-tests and Romain Menke's tokenizer tests; 293 of the 305 syntax cases pass, and the 12 that don't are where the suite predates the draft. All 287 tokenizer cases pass, positions included. See [CSS](CSS).
 
 And `parsec_css::values`, which types a value for any of the 822 properties in the specs, against the grammar the spec gives it: Values 4's units and math functions, CSS Color 4 and most of 5, shorthands split into longhands, and custom properties resolved, cycles and all, with `var()` substituted, which Lexbor doesn't have. 14,758 of web-platform-tests' 14,893 static CSS parsing cases pass, each value written in the shortest form CSSOM gives it. See [CSS values](CSS-values).
 
@@ -94,7 +94,7 @@ Lexbor's [encoding module](https://github.com/lexbor/lexbor/blob/145872a2e5d6c22
 
 Run over the web-platform-tests Shift_JIS page, Lexbor up to 3.0.1 decodes 5,240 of 7,393 characters as the standard does: it refuses lead bytes 0xE1 to 0xFB. Its single-byte decoders also drop a byte that lands on a full output buffer. Both are fixed on its master ([lexbor#424](https://github.com/lexbor/lexbor/pull/424), [lexbor#425](https://github.com/lexbor/lexbor/pull/425)), not yet released.
 
-Parsec today: `parsec-html-encoding`, built on encoding_rs, Firefox's implementation. `parse_bytes` sniffs as the HTML Standard says (BOM, transport, prescan, fallback) and reparses once when a later `<meta>` disagrees with a guess; every encoding decodes and encodes, passing the WPT encoding data and the html5lib `encoding/` cases. `ByteParser` does the same for bytes as they arrive, sniffing from the first bytes and decoding each piece into the chunked parser. Lexbor's `lxb_engine_parse` sniffs and decodes too, but takes the whole page. See [Encoding](Encoding).
+Parsec today: `parsec-web-encoding`, built on encoding_rs, Firefox's implementation. `parse_bytes` sniffs as the HTML Standard says (BOM, transport, prescan, fallback) and reparses once when a later `<meta>` disagrees with a guess; every encoding decodes and encodes, passing the WPT encoding data and the html5lib `encoding/` cases. `ByteParser` does the same for bytes as they arrive, sniffing from the first bytes and decoding each piece into the chunked parser. Lexbor's `lxb_engine_parse` sniffs and decodes too, but takes the whole page. See [Encoding](Encoding).
 
 ### url, punycode, unicode
 

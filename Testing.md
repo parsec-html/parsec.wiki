@@ -61,9 +61,9 @@ Speed is checked by hand, because CI runners are too noisy to time on: before a 
    cargo run -p parsec-reduce -- page.html --check panic
    ```
    `--check` takes `panic`, `hang:MS`, `differs-from-html5ever`, or `cmd:COMMAND` for anything else.
-3. Put the result in `crates/parsec-html/tests/regressions/<short-name>.html`, starting with
+3. Put the result in `crates/parsec-web/tests/regressions/<short-name>.html`, starting with
    `<!-- site: URL; date: YYYY-MM-DD; failed: what went wrong; issue: #N -->`.
-   If the tree matters, `BLESS_REGRESSIONS=1 cargo test -p parsec-html --test regressions` writes the expected `.tree` beside it.
+   If the tree matters, `BLESS_REGRESSIONS=1 cargo test -p parsec-web --test regressions` writes the expected `.tree` beside it.
 4. Fix the bug in the same pull request, so the fixture goes green.
 
 > [!IMPORTANT]

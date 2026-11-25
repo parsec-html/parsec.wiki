@@ -1,6 +1,6 @@
-This is how a Parsec release goes out, from an empty registry to `cargo add parsec-html`. Most of it happens once, before 0.1.0; after that, a release is a version bump, a changelog entry and a signed tag.
+This is how a Parsec release goes out, from an empty registry to `cargo add parsec-web`. Most of it happens once, before 0.1.0; after that, a release is a version bump, a changelog entry and a signed tag.
 
-On this page: [What gets published](#what-gets-published) · [How the workflows fit](#how-the-workflows-fit) · [The gates](#the-gates) · [Before the first release](#before-the-first-release) · [Every release](#every-release) · [Check what went out](#check-what-went-out) · [After the release](#after-the-release) · [If something fails](#if-something-fails)
+On this page: [What gets published](#what-gets-published) · [How the workflows fit](#how-the-workflows-fit) · [The gates](#the-gates) · [Before 0.3.0: the new names](#before-030-the-new-names) · [Before the first release](#before-the-first-release) · [Every release](#every-release) · [Check what went out](#check-what-went-out) · [After the release](#after-the-release) · [If something fails](#if-something-fails)
 
 Every command runs from your home folder as written. Paths are absolute and `gh` gets `--repo`, so nothing depends on where your shell is.
 
@@ -8,16 +8,16 @@ Every command runs from your home folder as written. Paths are absolute and `gh`
 
 | Where | Name | What it is |
 |---|---|---|
-| crates.io | `parsec-html` | The crate people depend on. `use parsec::...`, with `encoding`, `url` and `xpath` on by default and `css` off. |
-| crates.io | `parsec-html-core` | The parser, selectors and DOM, synced from Netweir. |
-| crates.io | `parsec-html-encoding`, `parsec-url`, `parsec-xpath`, `parsec-html-css` | The modules behind the features. |
-| PyPI | `parsec-html` | Wheels for CPython 3.9 to 3.15, free-threaded too, and an sdist. |
-| npm | `parsec-html` | The WebAssembly build, for browsers and Node. |
+| crates.io | `parsec-web` | The crate people depend on. `use parsec::...`, with `encoding`, `url` and `xpath` on by default and `css` off. |
+| crates.io | `parsec-web-core` | The parser, selectors and DOM, synced from Netweir. |
+| crates.io | `parsec-web-encoding`, `parsec-url`, `parsec-xpath`, `parsec-web-css`, `parsec-base`, `parsec-js`, `parsec-xml` | The modules behind the features. |
+| PyPI | `parsec-web` | Wheels for CPython 3.9 to 3.15, free-threaded too, and an sdist. |
+| npm | `parsec-web` | The WebAssembly build, for browsers and Node. |
 | GitHub release | `parsec-capi-VERSION-TARGET.tar.gz` / `.zip` | The C library, header, pkg-config and CMake files, for five targets. |
 
 The C API isn't on crates.io: it's a C library, and its users want the built `.so`, `.dylib` or `.dll`, not a Rust crate.
 
-Why six crates and not one? The modules all depend on the parser, so the parser can't depend on them, and its source comes from Netweir, so it can't carry the re-exports either. `parsec-html` is a thin crate on top that re-exports the lot.
+Why six crates and not one? The modules all depend on the parser, so the parser can't depend on them, and its source comes from Netweir, so it can't carry the re-exports either. `parsec-web` is a thin crate on top that re-exports the lot.
 
 ## How the workflows fit
 
@@ -68,6 +68,56 @@ git -C ~/Documents/GitHub/parsec worktree remove "$HOME/parsec-prev"
 ```
 
 Any page or table that's more than 5% slower than at the previous tag is explained in the release notes: what got slower, and why it's worth it. If you can't explain it, it's a bug to fix before the release.
+
+## Before 0.3.0: the new names
+
+From 0.3.0, Parsec publishes as `parsec-web` ([#213](https://github.com/parsec-html/parsec/issues/213)). `parsec-html`, `parsec-html-core`, `parsec-html-css` and `parsec-html-encoding` become `parsec-web`, `parsec-web-core`, `parsec-web-css` and `parsec-web-encoding`. Every other crate keeps its name. The registries know nothing about the new names yet, so do these once before tagging v0.3.0. The npm step has the same 2-day deadline as before.
+
+**crates.io.** Every new name already has a 0.0.0 placeholder, and so do `parsec-base`, `parsec-js` and `parsec-xml`, which 0.3.0 publishes for the first time. Give each of the seven the trusted publisher from [step 3](#3-add-the-trusted-publisher-on-cratesio-for-each-crate) below, with the same fields: GitHub, `parsec-html`, `parsec`, `release.yml`, `release`.
+[parsec-web](https://crates.io/crates/parsec-web/settings) ·
+[parsec-web-core](https://crates.io/crates/parsec-web-core/settings) ·
+[parsec-web-css](https://crates.io/crates/parsec-web-css/settings) ·
+[parsec-web-encoding](https://crates.io/crates/parsec-web-encoding/settings) ·
+[parsec-base](https://crates.io/crates/parsec-base/settings) ·
+[parsec-js](https://crates.io/crates/parsec-js/settings) ·
+[parsec-xml](https://crates.io/crates/parsec-xml/settings)
+
+```sh
+for c in parsec-web parsec-web-core parsec-web-css parsec-web-encoding parsec-base parsec-js parsec-xml; do
+  cargo owner --add foothillsdigital "$c"    # a token with the change-owners scope
+done
+```
+
+**PyPI.** Add a pending publisher, as in [step 4](#4-add-a-pending-publisher-on-pypi), with PyPI Project Name `parsec-web`, Owner `parsec-html`, Repository name `parsec`, Workflow name `release-python.yml` and Environment name `release`.
+
+**npm.** Nine packages need to exist first: `parsec-web` and the eight native builds in the `@parsec-web` scope. Make sure the `parsec-web` npm organization exists, then publish the placeholders. npm asks for your 2FA code each time:
+
+```sh
+names="parsec-web @parsec-web/binding-linux-x64-gnu @parsec-web/binding-linux-arm64-gnu @parsec-web/binding-linux-x64-musl @parsec-web/binding-linux-arm64-musl @parsec-web/binding-darwin-x64 @parsec-web/binding-darwin-arm64 @parsec-web/binding-win32-x64-msvc @parsec-web/binding-win32-arm64-msvc"
+npm login
+for name in $names; do
+  d=$(mktemp -d)
+  printf '{"name":"%s","version":"0.0.0","description":"Reserved for Parsec (github.com/parsec-html/parsec). The first release comes with Parsec 0.3.0.","license":"Apache-2.0","repository":{"type":"git","url":"git+https://github.com/parsec-html/parsec.git"}}\n' "$name" > "$d/package.json"
+  npm publish "$d" --access public || break
+  rm -rf "$d"
+done
+```
+
+On the day you tag, trust the workflow for all nine. Use npm 11.15 or newer:
+
+```sh
+for name in $names; do
+  npm trust github "$name" --file release-npm.yml --repo parsec-html/parsec --env release --allow-publish
+done
+```
+
+**After 0.3.0 is out:**
+
+- Release the last `parsec-html` 0.2.x patch from the `parsec-html-0.2-pointer` branch. It changes no code. Its descriptions, READMEs and changelog point to `parsec-web`.
+- Run `npm deprecate parsec-html "Parsec is parsec-web from 0.3.0: npm install parsec-web"`.
+- Yank the new names' 0.0.0 placeholders and deprecate the npm ones, as in [After the release](#after-the-release).
+
+Everything from here to [Every release](#every-release) is how 0.1.0 went out under the old names. It's kept as the record, and for the steps that don't change.
 
 ## Before the first release
 
@@ -261,12 +311,12 @@ If the `release` environment has a required reviewer, each publish job waits for
 The files on the release, and their provenance:
 
 ```sh
-gh release download v0.1.0 --repo parsec-html/parsec --dir "$HOME/parsec-0.1.0"
-for f in "$HOME"/parsec-0.1.0/*.crate; do
+gh release download v0.3.0 --repo parsec-html/parsec --dir "$HOME/parsec-0.3.0"
+for f in "$HOME"/parsec-0.3.0/*.crate; do
   gh attestation verify "$f" --repo parsec-html/parsec \
     --signer-workflow parsec-html/parsec/.github/workflows/release.yml
 done
-for f in "$HOME"/parsec-0.1.0/parsec-capi-*.tar.gz "$HOME"/parsec-0.1.0/parsec-capi-*.zip; do
+for f in "$HOME"/parsec-0.3.0/parsec-capi-*.tar.gz "$HOME"/parsec-0.3.0/parsec-capi-*.zip; do
   gh attestation verify "$f" --repo parsec-html/parsec \
     --signer-workflow parsec-html/parsec/.github/workflows/release-capi.yml
 done
@@ -275,15 +325,15 @@ done
 crates.io's checksums against the release's `SHA256SUMS` (the workflow checks this too):
 
 ```sh
-for c in parsec-html parsec-html-core parsec-html-encoding parsec-url parsec-xpath parsec-html-css; do
-  echo "$(curl -s -A "parsec-html release" "https://crates.io/api/v1/crates/$c/0.1.0" | jq -r .version.checksum)  $c-0.1.0.crate"
-done | sort -k2 | diff - <(sort -k2 "$HOME/parsec-0.1.0/SHA256SUMS") && echo "crates.io matches"
+for c in parsec-base parsec-js parsec-web parsec-web-core parsec-web-encoding parsec-url parsec-xpath parsec-xml parsec-web-css; do
+  echo "$(curl -s -A "parsec-web release" "https://crates.io/api/v1/crates/$c/0.3.0" | jq -r .version.checksum)  $c-0.3.0.crate"
+done | sort -k2 | diff - <(sort -k2 "$HOME/parsec-0.3.0/SHA256SUMS") && echo "crates.io matches"
 ```
 
 Each registry, from a clean project:
 
 ```sh
-cargo new --vcs none "$HOME/parsec-try" && cargo add --manifest-path "$HOME/parsec-try/Cargo.toml" parsec-html@0.1.0 --features css
+cargo new --vcs none "$HOME/parsec-try" && cargo add --manifest-path "$HOME/parsec-try/Cargo.toml" parsec-web@0.3.0 --features css
 cat > "$HOME/parsec-try/src/main.rs" <<'EOF'
 fn main() {
     let doc = parsec::parse("<ul><li class=hit>one<li>two</ul>", false);
@@ -293,22 +343,22 @@ fn main() {
 EOF
 cargo run -q --manifest-path "$HOME/parsec-try/Cargo.toml"    # one
 
-python3 -m venv "$HOME/parsec-venv" && "$HOME/parsec-venv/bin/pip" install -q parsec-html==0.1.0
+python3 -m venv "$HOME/parsec-venv" && "$HOME/parsec-venv/bin/pip" install -q parsec-web==0.3.0
 "$HOME/parsec-venv/bin/python" -c 'from parsec_html import HTMLParser; print(HTMLParser("<ul><li class=hit>one<li>two</ul>").css_first("li.hit").text())'    # one
 
-mkdir -p "$HOME/parsec-npm-try" && npm install -s --prefix "$HOME/parsec-npm-try" parsec-html@0.1.0
-(cd "$HOME/parsec-npm-try" && node --input-type=module -e 'import { parse } from "parsec-html"; console.log(parse("<ul><li class=hit>one<li>two</ul>").selectFirst("li.hit").textContent)')    # one
+mkdir -p "$HOME/parsec-npm-try" && npm install -s --prefix "$HOME/parsec-npm-try" parsec-web@0.3.0
+(cd "$HOME/parsec-npm-try" && node --input-type=module -e 'import { parse } from "parsec-web"; console.log(parse("<ul><li class=hit>one<li>two</ul>").selectFirst("li.hit").textContent)')    # one
 (cd "$HOME/parsec-npm-try" && npm audit signatures)
 
-rm -rf "$HOME/parsec-try" "$HOME/parsec-venv" "$HOME/parsec-npm-try" "$HOME/parsec-0.1.0"
+rm -rf "$HOME/parsec-try" "$HOME/parsec-venv" "$HOME/parsec-npm-try" "$HOME/parsec-0.3.0"
 ```
 
-Also look at [docs.rs/parsec-html](https://docs.rs/parsec-html), which builds a few minutes after the publish, with every feature on.
+Also look at [docs.rs/parsec-web](https://docs.rs/parsec-web), which builds a few minutes after the publish, with every feature on.
 
 ## After the release
 
 - Turn on **Require trusted publishing** in each crate's settings on crates.io, so a leaked token can't publish a version.
-- Yank the 0.0.0 placeholders, so nobody picks one by accident: `cargo yank --version 0.0.0 NAME` for each crate (with a token that has the **yank** scope), and `npm deprecate parsec-html@0.0.0 "Use 0.1.0 or later"`.
+- Yank the 0.0.0 placeholders, so nobody picks one by accident: `cargo yank --version 0.0.0 NAME` for each crate (with a token that has the **yank** scope), and `npm deprecate parsec-web@0.0.0 "Use 0.3.0 or later"`.
 - On the wiki: [Home](Home) and [Getting started](Getting-started) say Parsec isn't on crates.io, and [Changelog](Changelog) has the release under "Unreleased". Change all three.
 - Post the release in [Discussions](https://github.com/parsec-html/parsec/discussions) (Announcements), and close [#32](https://github.com/parsec-html/parsec/issues/32).
 

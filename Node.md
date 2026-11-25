@@ -1,7 +1,7 @@
-In Node, `npm install parsec-html` gives you Parsec built for your machine, not only WebAssembly. Each platform's build is an optional dependency of the package, so npm fetches the one that fits and skips the rest; the package loads it when it's there and falls back to the WebAssembly when it isn't. It's the same API either way, and code written for one runs on the other.
+In Node, `npm install parsec-web` gives you Parsec built for your machine, not only WebAssembly. Each platform's build is an optional dependency of the package, so npm fetches the one that fits and skips the rest; the package loads it when it's there and falls back to the WebAssembly when it isn't. It's the same API either way, and code written for one runs on the other.
 
 > [!NOTE]
-> The native builds ship from the next release. Until then, `npm install parsec-html` gives you the WebAssembly build alone.
+> The native builds ship from the next release. Until then, `npm install parsec-web` gives you the WebAssembly build alone.
 
 What you get for it: about 1.5 times the parse speed, and `parseAsync`, which parses on a worker thread while your code carries on.
 
@@ -19,7 +19,7 @@ On this page: [Which build you get](#which-build-you-get) · [parseAsync](#parse
 | Browsers and bundlers | WebAssembly |
 
 ```js
-import { backend } from "parsec-html";
+import { backend } from "parsec-web";
 backend; // "native" or "wasm"
 ```
 
@@ -30,7 +30,7 @@ On Linux the package tells glibc from musl by what Node reports about itself (`p
 ## parseAsync
 
 ```js
-import { parseAsync } from "parsec-html";
+import { parseAsync } from "parsec-web";
 
 const doc = await parseAsync(html, { spans: true });
 ```
@@ -78,20 +78,20 @@ Both builds start from a JavaScript string and pay to turn it into UTF-8 first. 
 
 CI's `node` workflow builds the eight platforms, each on its own runner (Alpine in Docker for musl), and on each runs the package's tests twice: against the native build and against the WebAssembly fallback. Each platform's package is an artifact of the run.
 
-On a `v*` tag, `release-npm.yml` publishes the eight `@parsec-web/binding-<platform>` packages and then `parsec-html`, whose `optionalDependencies` name them at the same version. It's trusted publishing with provenance, as for the WebAssembly, and it waits for `release.yml`'s release first. The package names come from one field, `napi.packageName` in `bindings/wasm/npm/package.json`.
+On a `v*` tag, `release-npm.yml` publishes the eight `@parsec-web/binding-<platform>` packages and then `parsec-web`, whose `optionalDependencies` name them at the same version. It's trusted publishing with provenance, as for the WebAssembly, and it waits for `release.yml`'s release first. The package names come from one field, `napi.packageName` in `bindings/wasm/npm/package.json`.
 
 ## Working on it
 
 ```sh
 cd bindings/wasm && ./build.sh
 cd ../node && cargo build --release
-node npm.mjs platform darwin-arm64 target/release/libparsec_html_node.dylib out
+node npm.mjs platform darwin-arm64 target/release/libparsec_web_node.dylib out
 cd ../wasm
 mkdir -p node_modules/@parsec-web
-ln -s ../pkg node_modules/parsec-html
+ln -s ../pkg node_modules/parsec-web
 ln -s ../../../node/out/darwin-arm64 node_modules/@parsec-web/binding-darwin-arm64
 PARSEC_BACKEND=native node --test tests/package.test.mjs
 PARSEC_BACKEND=wasm node --test tests/package.test.mjs
 ```
 
-On Linux the library is `libparsec_html_node.so` and the platform `linux-x64-gnu` (or `-musl`, `arm64`); on Windows, `parsec_html_node.dll` and `win32-x64-msvc`.
+On Linux the library is `libparsec_web_node.so` and the platform `linux-x64-gnu` (or `-musl`, `arm64`); on Windows, `parsec_web_node.dll` and `win32-x64-msvc`.

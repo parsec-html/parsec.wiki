@@ -1,19 +1,21 @@
-Parsec on npm is `parsec-html`: the parser compiled to WebAssembly, with TypeScript types, for Node and for browsers. Node names follow the DOM wherever the DOM has a name for the thing, so code written against a browser's tree reads the same. It also has XPath 1.0, where every node was written in the source, the parse errors, and pages as bytes in any encoding, found the way a browser finds it.
+Parsec on npm is `parsec-web`: the parser compiled to WebAssembly, with TypeScript types, for Node and for browsers. Node names follow the DOM wherever the DOM has a name for the thing, so code written against a browser's tree reads the same. It also has XPath 1.0, where every node was written in the source, the parse errors, and pages as bytes in any encoding, found the way a browser finds it.
 
 On this page: [Install](#install) · [A first page](#a-first-page) · [Loading it](#loading-it) · [Parsing](#parsing) · [Bytes](#bytes) · [Document](#document) · [Node](#node) · [XPath](#xpath) · [Spans](#spans) · [Parse errors](#parse-errors) · [Memory](#memory) · [Size](#size) · [Working on it](#working-on-it)
 
 ## Install
 
 ```sh
-npm install parsec-html
+npm install parsec-web
 ```
+
+Up to 0.2 the package was `parsec-html`; from 0.3.0, import `parsec-web` instead. Nothing else changes.
 
 To build it yourself from the repository, see [Working on it](#working-on-it).
 
 ## A first page
 
 ```js
-import { parse } from "parsec-html";
+import { parse } from "parsec-web";
 
 const doc = parse(`
   <ul>
@@ -33,11 +35,11 @@ console.log(doc.body.outerHTML);
 
 The package holds two builds, and `package.json` picks between them:
 
-- **Node** gets one that loads its `.wasm` itself, so `import { parse } from "parsec-html"` (or `require`) is all you need.
+- **Node** gets one that loads its `.wasm` itself, so `import { parse } from "parsec-web"` (or `require`) is all you need.
 - **Browsers and bundlers** get the web build, which you start once:
 
 ```js
-import init, { parse } from "parsec-html";
+import init, { parse } from "parsec-web";
 await init();
 ```
 
@@ -57,7 +59,7 @@ await init();
 Hand over what `fetch` gave you and Parsec finds the encoding by the HTML Standard's sniffing: a byte order mark, then `transportEncoding` (the `charset` from the `Content-Type`, by any label the Encoding Standard knows; one it doesn't is passed over, as browsers do), then a `<meta>` in the first 1,024 bytes, then UTF-8 if the bytes are valid UTF-8 (the standard's autodetection step, as Firefox and Chrome take it), then `defaultEncoding`, windows-1252 unless you give another. A `<meta>` the parser meets later, naming another encoding, makes it parse again in that one, once, as a browser reloads.
 
 ```js
-import { parseBytes, ByteParser } from "parsec-html";
+import { parseBytes, ByteParser } from "parsec-web";
 
 const res = await fetch(url);
 const charset = /charset=([^;]+)/i.exec(res.headers.get("content-type") ?? "")?.[1];
@@ -209,6 +211,6 @@ cd bindings/wasm
 wasm-pack test --node                               # the API, in Node
 wasm-pack test --headless --firefox --test browser  # the same, in Firefox
 ./build.sh                                          # the package, in pkg/
-mkdir -p node_modules && ln -s ../pkg node_modules/parsec-html
+mkdir -p node_modules && ln -s ../pkg node_modules/parsec-web
 node --test tests/package.test.mjs                  # the package as installed
 ```

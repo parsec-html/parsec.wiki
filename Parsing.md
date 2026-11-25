@@ -307,7 +307,7 @@ assert_eq!(doc.text(doc.root()), "a\nb");
 
 ## Parsing bytes
 
-`parsec_encoding::parse_bytes`, in the `parsec-html-encoding` package, takes the page as bytes, finds its encoding as a browser does, decodes it and calls `parse_with`:
+`parsec_encoding::parse_bytes`, in the `parsec-web-encoding` package, takes the page as bytes, finds its encoding as a browser does, decodes it and calls `parse_with`:
 
 ```rust
 use parsec_encoding::{Options, parse_bytes};

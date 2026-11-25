@@ -447,7 +447,7 @@ HTMLParser(html).page_state()                 # every script on the page
 ### JavaScript
 
 ```js
-import { parse, parseJs, pageState } from "parsec-html";
+import { parse, parseJs, pageState } from "parsec-web";
 
 const tree = parseJs("export const a = [1, 2];", { module: true });
 try {

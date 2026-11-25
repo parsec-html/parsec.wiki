@@ -13,13 +13,13 @@ This wiki is Parsec's only documentation. There's no website and no rustdoc site
 ## Where things stand
 
 > [!NOTE]
-> Parsec 0.2.0 is out, on crates.io, PyPI and npm as `parsec-html`. Until 1.0, a minor release can change the API and a patch release won't.
+> Parsec 0.2.0 is out, on crates.io, PyPI and npm as `parsec-html`. From 0.3.0 it publishes as `parsec-web`, and what you import stays the same. Until 1.0, a minor release can change the API and a patch release won't.
 
 ```sh
-cargo add parsec-html
+cargo add parsec-web
 ```
 
-The package is `parsec-html`; the crate you `use` is `parsec`. You need Rust 1.88 or newer.
+The package is `parsec-web`; the crate you `use` is `parsec`. You need Rust 1.88 or newer.
 
 ```rust
 use parsec::css::SelectorList;
@@ -52,9 +52,9 @@ Everything marked ✅ ships on `main`, and `cargo test` checks it. The rest has 
 | ✅ | Parse errors | With the HTML Standard's names, byte offset, line and column. See [Parsing](Parsing#parse-errors). |
 | ✅ | Source positions | A byte range for every node and attribute, with line and column. See [Parsing](Parsing#source-positions). |
 | ✅ | A Python package | selectolax's API, documents shared across threads, free-threaded Python with the GIL off, plus XPath that answers as lxml's does, positions and parse errors; pytest checks it in CI. See [Python](Python). Wheels go to PyPI with 0.1.0. |
-| ✅ | WebAssembly | The npm package `parsec-html`, with TypeScript types, XPath, spans and parse errors; tested in Node and Firefox. See [WASM](WASM). |
+| ✅ | WebAssembly | The npm package `parsec-web`, with TypeScript types, XPath, spans and parse errors; tested in Node and Firefox. See [WASM](WASM). |
 | ✅ | XPath | XPath 1.0 in `parsec-xpath`, shared with Netweir, passing libxml2's expression tests; a work limit stops queries that stay quadratic. See [XPath](XPath). |
-| ✅ | CSS Syntax | `parsec-html-css`: the tokenizer, every parser entry point of the current draft with nesting, An+B, `<urange>` and serialization, with a byte span on every rule, declaration and token. Passes css-parsing-tests but for 12 cases that predate the draft, and every CSS tokenizer test. See [CSS](CSS). |
+| ✅ | CSS Syntax | `parsec-web-css`: the tokenizer, every parser entry point of the current draft with nesting, An+B, `<urange>` and serialization, with a byte span on every rule, declaration and token. Passes css-parsing-tests but for 12 cases that predate the draft, and every CSS tokenizer test. See [CSS](CSS). |
 | ✅ | Typed CSS values | Every property in the specs (822, generated from w3c/webref), each value parsed against its grammar; units, math functions, CSS Color 4 and most of 5; shorthands into longhands; custom properties and `var()`. Each value written in the shortest form CSSOM gives it. 14,758 of WPT's 15,022, with 129 skipped that need computed values, layout or a DOM static CSS parsing cases pass. See [CSS values](CSS-values). |
 | ✅ | The cascade, media queries, computed values | Origins, layers, specificity, `!important` and `style=""` on a Parsec document; `@media` and `@supports` against an environment you give; `@scope`, `@container` against sizes you give, with `style()` ranges and container query units, `@import` through your fetch, `@property`; `@keyframes` and `@counter-style` parsed; computed values as `getComputedStyle()` writes them, for pseudo-elements too (`::before`, `::after`, `::marker`, `::first-line` and the rest). All 1,370 of WPT's media query cases pass, and 11,356 of its 12,111 computed-value cases. See [Cascade](Cascade). |
 
@@ -80,7 +80,7 @@ Reference
 - [Serialization](Serialization): `inner_html`, `outer_html`, `html_alone`, `text`.
 - [Selectors](Selectors): what parses, what matches, what's refused, and where Lexbor differs.
 - [Tokenizer](Tokenizer): `Tokenizer`, `Sink`, `TextMode`, `Tag`, `Attrs`, `Doctype`, `preprocess`.
-- [CSS](CSS): `parsec-html-css`, CSS Syntax Level 3: every entry point, the tree, spans and lines, An+B, serialization, its suite counts and every case it fails.
+- [CSS](CSS): `parsec-web-css`, CSS Syntax Level 3: every entry point, the tree, spans and lines, An+B, serialization, its suite counts and every case it fails.
 - [Cascade](Cascade): `parsec_css::cascade`, `::media` and `::supports`: styling a document, media queries, `@supports`, computed values, the WPT counts and what fails.
 - [CSS values](CSS-values): `parsec_css::values`: the property table, typed values, colors, math functions, shorthands, custom properties and `var()`, with WPT's counts and what fails.
 - [URL](URL): `parsec-url`'s `Url`, `SearchParams`, IDNA, Punycode and normalization, how it's built, its WPT counts and its speed.

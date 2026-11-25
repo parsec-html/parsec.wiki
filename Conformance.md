@@ -173,11 +173,11 @@ To see the counts, which the runners print to stderr, run one suite with output 
 ```sh
 cargo test --test tokenizer -- --nocapture
 cargo test --test tree -- --nocapture
-cargo test -p parsec-html-encoding --test html5lib -- --nocapture
-cargo test -p parsec-html-encoding --test wpt -- --nocapture
+cargo test -p parsec-web-encoding --test html5lib -- --nocapture
+cargo test -p parsec-web-encoding --test wpt -- --nocapture
 cargo test -p parsec-url --test wpt -- --nocapture
 cargo test -p parsec-url --test normalization -- --nocapture
-cargo test -p parsec-html-css -- --nocapture
+cargo test -p parsec-web-css -- --nocapture
 ```
 
 Two environment variables help when a tree-construction case fails:

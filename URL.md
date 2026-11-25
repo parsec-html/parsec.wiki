@@ -9,7 +9,7 @@ On this page: [Using it](#using-it) · [`Url`](#url) · [`SearchParams`](#search
 parsec-url = "0.2"
 ```
 
-It's also in `parsec-html` by default, as `parsec::url`.
+It's also in `parsec-web` by default, as `parsec::url`.
 
 ```rust
 use parsec_url::Url;

@@ -1,4 +1,4 @@
-Pages arrive as bytes, and the bytes don't say what they are. `parsec-html-encoding` works it out the way a browser does, decodes the page and parses it. The decoding itself is [encoding_rs](https://github.com/hsivonen/encoding_rs), the implementation of the WHATWG Encoding Standard that Firefox ships, so you get the same text Firefox would show.
+Pages arrive as bytes, and the bytes don't say what they are. `parsec-web-encoding` works it out the way a browser does, decodes the page and parses it. The decoding itself is [encoding_rs](https://github.com/hsivonen/encoding_rs), the implementation of the WHATWG Encoding Standard that Firefox ships, so you get the same text Firefox would show.
 
 On this page: [Add it](#add-it) · [`parse_bytes`](#parse_bytes) · [`Options`](#options) · [`Parsed` and `Confidence`](#parsed-and-confidence) · [How the encoding is chosen](#how-the-encoding-is-chosen) · [When a `<meta>` turns up late](#when-a-meta-turns-up-late) · [`sniff`](#sniff) · [`prescan`](#prescan) · [`locale_default`](#locale_default) · [Decoding and encoding text yourself](#decoding-and-encoding-text-yourself) · [`ByteParser`: bytes as they arrive](#byteparser-bytes-as-they-arrive) · [`Offsets`: positions in the bytes](#offsets-positions-in-the-bytes) · [From Python, JavaScript and C](#from-python-javascript-and-c) · [Conformance](#conformance) · [Speed](#speed) · [Next to Lexbor](#next-to-lexbor)
 
@@ -6,11 +6,11 @@ On this page: [Add it](#add-it) · [`parse_bytes`](#parse_bytes) · [`Options`](
 
 ```toml
 [dependencies]
-parsec-html = "0.2"
-parsec-html-encoding = "0.2"
+parsec-web = "0.3"
+parsec-web-encoding = "0.3"
 ```
 
-The package is `parsec-html-encoding`; the crate you `use` is `parsec_encoding`. It lives in `crates/parsec-encoding`, beside the parser core, and depends on `parsec-html` and `encoding_rs` (MIT or Apache-2.0, with BSD-3-Clause data). You need Rust 1.88 or newer.
+The package is `parsec-web-encoding`; the crate you `use` is `parsec_encoding`. It lives in `crates/parsec-encoding`, beside the parser core, and depends on `parsec-web-core` and `encoding_rs` (MIT or Apache-2.0, with BSD-3-Clause data). You need Rust 1.88 or newer.
 
 ## `parse_bytes`
 
@@ -311,7 +311,7 @@ The WPT pages are sampled because cutting each whole page at every byte would be
 
 ## Speed
 
-`parsec-html-bench encoding` times bytes to UTF-8 text, in one process, against Lexbor's encoding module built from the bench's Lexbor submodule. These numbers are from an Apple M2 Max on 18 November 2026, two runs, starting at a load average of 2.9. The two runs agree within 10%. The table shows the first run, in MB of input a second.
+`parsec-web-bench encoding` times bytes to UTF-8 text, in one process, against Lexbor's encoding module built from the bench's Lexbor submodule. These numbers are from an Apple M2 Max on 18 November 2026, two runs, starting at a load average of 2.9. The two runs agree within 10%. The table shows the first run, in MB of input a second.
 
 | Input | Size | Parsec | Lexbor to UTF-8 | Lexbor to code points | Parsec vs Lexbor to UTF-8 |
 |---|---|---|---|---|---|

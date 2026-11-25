@@ -234,7 +234,7 @@ A node's names follow the HTML parser's: `tag`, `parent`, `next`, `prev`, `first
 **JavaScript**, WebAssembly or the native Node build, the same API in both:
 
 ```js
-import { parseXml, parseXmlBytes } from "parsec-html";
+import { parseXml, parseXmlBytes } from "parsec-web";
 
 const doc = parseXml(feedText, { maxDepth: 256 });
 const feed = doc.documentElement;            // doc.root is the document node

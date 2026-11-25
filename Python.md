@@ -1,12 +1,14 @@
-Parsec's Python package is `parsec-html`, and the module you import is `parsec_html`. Its API is selectolax's, so moving over is mostly a change of import, and it adds what selectolax can't do: one parsed page shared by many threads, free-threaded Python with the GIL off, selectors selectolax can't run, such as `:lang()`, `:dir()` and `:valid`, XPath 1.0 that answers the way lxml's does, where every node was written in your input, the parse errors, and `bytes` in any encoding, found the way a browser finds it.
+Parsec's Python package is `parsec-web`, and the module you import is `parsec_html`. Its API is selectolax's, so moving over is mostly a change of import, and it adds what selectolax can't do: one parsed page shared by many threads, free-threaded Python with the GIL off, selectors selectolax can't run, such as `:lang()`, `:dir()` and `:valid`, XPath 1.0 that answers the way lxml's does, where every node was written in your input, the parse errors, and `bytes` in any encoding, found the way a browser finds it.
 
 On this page: [Install](#install) · [A first page](#a-first-page) · [Threads](#threads) · [Moving from selectolax](#moving-from-selectolax) · [HTMLParser](#htmlparser) · [Node](#node) · [Attributes](#attributes) · [XPath](#xpath) · [Bytes and encodings](#bytes-and-encodings) · [Positions](#positions) · [Parse errors](#parse-errors) · [Errors](#errors) · [Speed](#speed) · [Wheels](#wheels) · [Working on it](#working-on-it)
 
 ## Install
 
 ```sh
-pip install parsec-html
+pip install parsec-web
 ```
+
+Up to 0.2 the package was `parsec-html`. The module is still `parsec_html`, so your imports stay as they are.
 
 There are wheels for Linux (glibc and musl), macOS and Windows, on x86-64 and ARM. Anywhere else, pip builds the sdist, which needs Rust 1.88 or newer.
 

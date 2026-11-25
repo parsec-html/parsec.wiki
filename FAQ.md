@@ -32,7 +32,7 @@ Short answers to what people ask first about Parsec, each pointing at the page w
 
 ## Can I use Parsec today?
 
-Yes. 0.2.0 is on crates.io, PyPI and npm as `parsec-html`: `cargo add parsec-html` and `use parsec`. Until 1.0, a minor release can change the API and a patch release won't. [Getting started](Getting-started) has the details.
+Yes. 0.2.0 is on crates.io, PyPI and npm as `parsec-html`, and from 0.3.0 Parsec publishes as `parsec-web`: `cargo add parsec-web` and `use parsec`. Until 1.0, a minor release can change the API and a patch release won't. [Getting started](Getting-started) has the details.
 
 ## When was the first release?
 
@@ -123,7 +123,7 @@ Yes, XPath 1.0, in `parsec-xpath` ([XPath](XPath)), and from Python (`page.xpath
 
 ## Can I use it from C, Python or JavaScript?
 
-Yes, all three. [C API](C-API) has the header, the libraries on each GitHub release and how to link them, and [Moving from Lexbor](Moving-from-Lexbor) maps Lexbor's calls to it. For Python, `pip install parsec-html` gets a package with selectolax's API; [Python](Python) has it all. For JavaScript, `npm install parsec-html` gets WebAssembly with TypeScript types, for Node and browsers ([WASM](WASM)), and the next release adds a native build for Node ([Node.js](Node)).
+Yes, all three. [C API](C-API) has the header, the libraries on each GitHub release and how to link them, and [Moving from Lexbor](Moving-from-Lexbor) maps Lexbor's calls to it. For Python, `pip install parsec-web` gets a package with selectolax's API; [Python](Python) has it all. For JavaScript, `npm install parsec-web` gets WebAssembly with TypeScript types, for Node and browsers ([WASM](WASM)), and the next release adds a native build for Node ([Node.js](Node)).
 
 ## Why does it need a CLA if it's Apache-2.0?
 

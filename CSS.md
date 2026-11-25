@@ -1,4 +1,4 @@
-`parsec-html-css` (`crates/parsec-css`, crate `parsec_css`) is the CSS module's first part: [CSS Syntax Level 3](https://drafts.csswg.org/css-syntax-3/) as the current editor's draft has it, nesting included. It turns CSS text into tokens, then into rules, declarations and component values, each with its place in the source, and writes them back out as CSS. I wrote it from the spec, with no dependency but encoding_rs, which only the bytes-in function uses.
+`parsec-web-css` (`crates/parsec-css`, crate `parsec_css`) is the CSS module's first part: [CSS Syntax Level 3](https://drafts.csswg.org/css-syntax-3/) as the current editor's draft has it, nesting included. It turns CSS text into tokens, then into rules, declarations and component values, each with its place in the source, and writes them back out as CSS. I wrote it from the spec, with no dependency but encoding_rs, which only the bytes-in function uses.
 
 `color: red` comes back from here as a declaration named `color` whose value is the ident `red`. What `red` means, for that property, is [CSS values](CSS-values): `parsec_css::values`, in the same crate, types the value of any of the 822 properties in the specs. The cascade is [#30](https://github.com/parsec-html/parsec/issues/30).
 
@@ -8,10 +8,10 @@ On this page: [Using it](#using-it) · [Entry points](#entry-points) · [The tre
 
 ```toml
 [dependencies]
-parsec-html-css = "0.2"
+parsec-web-css = "0.3"
 ```
 
-Or through the umbrella crate, `cargo add parsec-html --features css`, as `parsec::stylesheet`.
+Or through the umbrella crate, `cargo add parsec-web --features css`, as `parsec::stylesheet`.
 
 ```rust
 use parsec_css::{Item, LineIndex, Rule};
@@ -157,7 +157,7 @@ The suite was written against older drafts than the one followed here, so the ru
 To run them with the counts showing:
 
 ```sh
-cargo test -p parsec-html-css -- --nocapture
+cargo test -p parsec-web-css -- --nocapture
 ```
 
 ## What fails, and why

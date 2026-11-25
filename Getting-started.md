@@ -5,10 +5,10 @@ On this page: [Add Parsec](#add-parsec) · [Parse a page](#parse-a-page) · [Fin
 ## Add Parsec
 
 ```sh
-cargo add parsec-html
+cargo add parsec-web
 ```
 
-That's `parsec-html = "0.2"` in your `Cargo.toml`. Until 1.0, a minor release can change the API and a patch release won't, so `"0.2"` takes fixes and never a break.
+That's `parsec-web = "0.3"` in your `Cargo.toml`. Until 1.0, a minor release can change the API and a patch release won't, so `"0.3"` takes fixes and never a break. Parsec 0.2 and older is `parsec-html`; moving up is that one line, since the crate you `use` is still `parsec`.
 
 > [!TIP]
 > Want something from `main` that isn't released yet? Take it from git, pinned to a commit.
@@ -17,12 +17,12 @@ Put a real hash from the [commit list](https://github.com/parsec-html/parsec/com
 
 ```toml
 [dependencies]
-parsec-html = { git = "https://github.com/parsec-html/parsec", rev = "COMMIT" }
+parsec-web = { git = "https://github.com/parsec-html/parsec", rev = "COMMIT" }
 ```
 
 Cargo also records the exact commit in `Cargo.lock`, so a project with a lock file stays put until you run `cargo update`.
 
-The package is called `parsec-html`, but the library inside it is `parsec`, so your code says `use parsec::...`. You need Rust 1.88 or newer. The parser core depends on `memchr` and `url`; the default features add `encoding_rs` (for `parsec::encoding`) and `stacker` (for `parsec::xpath`).
+The package is called `parsec-web`, but the library inside it is `parsec`, so your code says `use parsec::...`. You need Rust 1.88 or newer. The parser core depends on `memchr` and `url`; the default features add `encoding_rs` (for `parsec::encoding`) and `stacker` (for `parsec::xpath`).
 
 ## Parse a page
 

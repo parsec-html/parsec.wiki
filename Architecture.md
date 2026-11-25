@@ -9,14 +9,14 @@ Parsec is a set of parsers you can take one at a time. The rule we hold to: **ea
 ```mermaid
 flowchart BT
   base["parsec-base<br/>spans · line index · diagnostics · limits<br/><i>planned, #143</i>"]
-  core["parsec-html-core<br/>HTML tokenizer, tree builder, DOM, selectors, serializer"]
-  enc["parsec-html-encoding<br/>sniffing, 40 encodings"]
-  css["parsec-html-css<br/>CSS syntax, values, cascade"]
+  core["parsec-web-core<br/>HTML tokenizer, tree builder, DOM, selectors, serializer"]
+  enc["parsec-web-encoding<br/>sniffing, 40 encodings"]
+  css["parsec-web-css<br/>CSS syntax, values, cascade"]
   url["parsec-url<br/>WHATWG URL, IDNA"]
   xpath["parsec-xpath<br/>XPath 1.0"]
   js["parsec-js<br/>lexer, parser, AST, scope<br/><i>planned, M9 to M13</i>"]
   xml["parsec-xml<br/>XML 1.0, Namespaces<br/><i>planned, M14</i>"]
-  html["parsec-html<br/>the package most people install"]
+  html["parsec-web<br/>the package most people install"]
   enc --> core
   css --> core
   xpath --> core
@@ -35,7 +35,7 @@ What this buys you:
 - `parsec-url` stands alone today and stays that way.
 
 > [!NOTE]
-> Two edges break the rule today. `parsec-html-css` depends on `parsec-html-core`, because the cascade matches selectors against a `Document`, so someone who wants only CSS syntax still compiles the HTML tree. And `parsec-html-encoding` depends on it too, for `parse_bytes`, which is why `parsec-xml` decodes through encoding_rs directly instead. [#144](https://github.com/parsec-html/parsec/issues/144) adds a CI check for these edges, and the fix is to put the cascade behind a feature.
+> Two edges break the rule today. `parsec-web-css` depends on `parsec-web-core`, because the cascade matches selectors against a `Document`, so someone who wants only CSS syntax still compiles the HTML tree. And `parsec-web-encoding` depends on it too, for `parse_bytes`, which is why `parsec-xml` decodes through encoding_rs directly instead. [#144](https://github.com/parsec-html/parsec/issues/144) adds a CI check for these edges, and the fix is to put the cascade behind a feature.
 
 ### Why separate trees
 
@@ -45,7 +45,7 @@ What does get shared is the part that's identical everywhere and tedious to get 
 
 ### Where the code is written
 
-Every crate is written here, the HTML parser core (`parsec-html-core`) and `parsec-xpath` included. The parser core and XPath used to be written in Netweir and copied here by a sync script; that stopped with [#208](https://github.com/parsec-html/parsec/issues/208). Netweir keeps its own copy of both until it moves to Parsec's released crates ([#209](https://github.com/parsec-html/parsec/issues/209)).
+Every crate is written here, the HTML parser core (`parsec-web-core`) and `parsec-xpath` included. The parser core and XPath used to be written in Netweir and copied here by a sync script; that stopped with [#208](https://github.com/parsec-html/parsec/issues/208). Netweir keeps its own copy of both until it moves to Parsec's released crates ([#209](https://github.com/parsec-html/parsec/issues/209)).
 
 ## The files
 

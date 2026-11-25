@@ -195,12 +195,12 @@ wpt css parsing: 14758 passed, 135 failed, 129 skipped
 
 A valid case passes when the value parses for the property, writes back exactly as the test expects (or as one of the forms it allows), and what it wrote parses back to itself, which the test checks too. Colors that WPT compares with a tolerance are compared to within 0.01, as it does, reading `1em` as the number 1 and a unit rather than an exponent. An invalid case passes when the value doesn't parse; a shorthand case when each longhand it names comes out as expected, a longhand named by a legacy alias (`grid-row-gap`) read as the property it aliases.
 
-Every case that fails today is in `tests/wpt-values/known-failures.txt`, one JSON array a line. The run fails if anything else fails, or if a listed case starts to pass, so the list only shrinks. `UPDATE_KNOWN_FAILURES=1 cargo test -p parsec-html-css --test wpt_values` rewrites it, and `scripts/fetch-wpt-values.sh COMMIT` moves the suite to another commit.
+Every case that fails today is in `tests/wpt-values/known-failures.txt`, one JSON array a line. The run fails if anything else fails, or if a listed case starts to pass, so the list only shrinks. `UPDATE_KNOWN_FAILURES=1 cargo test -p parsec-web-css --test wpt_values` rewrites it, and `scripts/fetch-wpt-values.sh COMMIT` moves the suite to another commit.
 
 To run them with the counts showing:
 
 ```sh
-cargo test -p parsec-html-css -- --nocapture
+cargo test -p parsec-web-css -- --nocapture
 ```
 
 ## What fails, and why

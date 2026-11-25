@@ -152,7 +152,7 @@ To run only this table: `cargo run --release --manifest-path bench/Cargo.toml --
 
 ## Decoding
 
-Bytes to UTF-8 text against Lexbor's encoding module, run with `parsec-html-bench encoding` (not part of a full run). [Encoding](Encoding#speed) has the table and how to read it. In short: on real pages transcoded to Shift_JIS, windows-1251 and GBK, Parsec decodes 8 to 10 GB/s and Lexbor, decoding and then encoding to UTF-8, 240 to 377 MB/s. On dense text the gap is 1.5 to 3.8 times. Lexbor's decoders alone, writing code points you'd still convert, beat Parsec on dense GBK.
+Bytes to UTF-8 text against Lexbor's encoding module, run with `parsec-web-bench encoding` (not part of a full run). [Encoding](Encoding#speed) has the table and how to read it. In short: on real pages transcoded to Shift_JIS, windows-1251 and GBK, Parsec decodes 8 to 10 GB/s and Lexbor, decoding and then encoding to UTF-8, 240 to 377 MB/s. On dense text the gap is 1.5 to 3.8 times. Lexbor's decoders alone, writing code points you'd still convert, beat Parsec on dense GBK.
 
 The same run checks Lexbor's decoders against the web-platform-tests character pages. They match on EUC-JP, ISO-2022-JP, EUC-KR and Big5. On Shift_JIS they get 5,240 of 7,393 characters right.
 
@@ -198,7 +198,7 @@ To run only this table: `cargo run --release --manifest-path bench/Cargo.toml --
 
 ## CSS
 
-Tokenizing and parsing stylesheets, against Lexbor's CSS module and Servo's [cssparser](https://crates.io/crates/cssparser) 0.38, run with `parsec-html-bench css` and at the end of a full run. Ten sheets, 1.87 MB: the `<style>` elements of each real page with more than a kilobyte of them, taken together as one sheet per page (five pages), and the five stylesheets in [`bench/stylesheets.txt`](https://github.com/parsec-html/parsec/blob/main/bench/stylesheets.txt), Bootstrap 5.3.3 plain and minified, Bulma 1.0.2, Font Awesome 6.6.0 and normalize.css 8.0.1, fetched by `bench/fetch-pages.sh` and checked against their SHA-256.
+Tokenizing and parsing stylesheets, against Lexbor's CSS module and Servo's [cssparser](https://crates.io/crates/cssparser) 0.38, run with `parsec-web-bench css` and at the end of a full run. Ten sheets, 1.87 MB: the `<style>` elements of each real page with more than a kilobyte of them, taken together as one sheet per page (five pages), and the five stylesheets in [`bench/stylesheets.txt`](https://github.com/parsec-html/parsec/blob/main/bench/stylesheets.txt), Bootstrap 5.3.3 plain and minified, Bulma 1.0.2, Font Awesome 6.6.0 and normalize.css 8.0.1, fetched by `bench/fetch-pages.sh` and checked against their SHA-256.
 
 - **Tokenizing** is every token in the sheet, comments skipped: Parsec's `Tokenizer`, Lexbor's `lxb_css_syntax_token` and `lxb_css_syntax_token_consume` in a loop (in `bench/src/lexbor_css.c`, because reading a token's type needs Lexbor's struct layout), and cssparser's `next_including_whitespace` into every nested block.
 - **Parsing** is the whole sheet with every block's contents parsed into declarations and nested rules, all kept until the clock stops. For Parsec that's `parse_stylesheet_deep`, which parses each block's contents as it reaches them. For Lexbor it's `lxb_css_stylesheet_parse`, with the parser and its selectors module made once; it also parses each selector and the values of the 105 properties it knows, which is more work than a syntax parse. cssparser builds nothing of its own, so it's given the least a caller would: `StyleSheetParser` and `RuleBodyParser`, keeping each prelude and declaration value as its tokens.
@@ -276,7 +276,7 @@ To run only this table: `cargo run --release --manifest-path bench/Cargo.toml --
 
 ## JavaScript
 
-Parsing JavaScript to a syntax tree, against [oxc_parser](https://crates.io/crates/oxc_parser) 0.157.0 and [swc_ecma_parser](https://crates.io/crates/swc_ecma_parser) 47.0.0, run with `parsec-html-bench js`. The corpus is 11.6 MB: the three bundles pinned in [`bench/scripts.txt`](https://github.com/parsec-html/parsec/blob/main/bench/scripts.txt) (react-dom 19.2.0's production client, three.js 0.181.0 as a module, and typescript.js 5.9.3), fetched from jsDelivr by `bench/fetch-pages.sh` and checked against their SHA-256, and the inline `<script>` elements of each real page, parsed one by one.
+Parsing JavaScript to a syntax tree, against [oxc_parser](https://crates.io/crates/oxc_parser) 0.157.0 and [swc_ecma_parser](https://crates.io/crates/swc_ecma_parser) 47.0.0, run with `parsec-web-bench js`. The corpus is 11.6 MB: the three bundles pinned in [`bench/scripts.txt`](https://github.com/parsec-html/parsec/blob/main/bench/scripts.txt) (react-dom 19.2.0's production client, three.js 0.181.0 as a module, and typescript.js 5.9.3), fetched from jsDelivr by `bench/fetch-pages.sh` and checked against their SHA-256, and the inline `<script>` elements of each real page, parsed one by one.
 
 - **Parsec** is `parsec_js::parse`, which keeps the comments beside the tree.
 - **oxc** is `Parser::new(&allocator, src, SourceType::cjs())` (`mjs()` for the module) and `.parse()`, with a fresh `Allocator` each time, kept with the program in it. It keeps comments too.
@@ -324,7 +324,7 @@ all                                  11578.2       202     44.1       356     67
 
 ### Lexing
 
-Only the tokens, with `parsec-html-bench js-lex`: parsec-js's `Lexer` against the lexers inside oxc_parser 0.157.0 and swc_ecma_parser 47.0.0, on the same 11.6 MB, the three bundles and each page's inline scripts.
+Only the tokens, with `parsec-web-bench js-lex`: parsec-js's `Lexer` against the lexers inside oxc_parser 0.157.0 and swc_ecma_parser 47.0.0, on the same 11.6 MB, the three bundles and each page's inline scripts.
 
 A lexer can't tell on its own whether a `/` divides or starts a regular expression, or whether a `}` goes back into a template. Parsec's is told, with a `Goal`; oxc's and swc's ask their parser, and that part isn't public. So before anything is timed, each regular expression, and each template with a `${`, is written over as a string of the same length in bytes, `"xx…x"`, found from Parsec's own syntax tree. oxc's lexer bench cleans its corpus the same way. That's 0.4% of the corpus. What's left has one reading: every `/` divides and every `}` is a punctuator, which is the goal Parsec's parser would choose, so Parsec's lexer is given `Goal::Div` for every token. Templates without a `${` are left alone; all three lex them whole.
 
