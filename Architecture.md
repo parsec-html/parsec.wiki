@@ -8,14 +8,14 @@ Parsec is a set of parsers you can take one at a time. The rule we hold to: **ea
 
 ```mermaid
 flowchart BT
-  base["parsec-base<br/>spans · line index · diagnostics · limits<br/><i>planned, #143</i>"]
+  base["parsec-base<br/>spans · line index · diagnostics · limits"]
   core["parsec-web-core<br/>HTML tokenizer, tree builder, DOM, selectors, serializer"]
   enc["parsec-web-encoding<br/>sniffing, 40 encodings"]
   css["parsec-web-css<br/>CSS syntax, values, cascade"]
   url["parsec-url<br/>WHATWG URL, IDNA"]
   xpath["parsec-xpath<br/>XPath 1.0"]
-  js["parsec-js<br/>lexer, parser, AST, scope<br/><i>planned, M9 to M13</i>"]
-  xml["parsec-xml<br/>XML 1.0, Namespaces<br/><i>planned, M14</i>"]
+  js["parsec-js<br/>lexer, parser, AST, scope"]
+  xml["parsec-xml<br/>XML 1.0, Namespaces"]
   html["parsec-web<br/>the package most people install"]
   enc --> core
   css --> core
@@ -35,7 +35,7 @@ What this buys you:
 - `parsec-url` stands alone today and stays that way.
 
 > [!NOTE]
-> Two edges break the rule today. `parsec-web-css` depends on `parsec-web-core`, because the cascade matches selectors against a `Document`, so someone who wants only CSS syntax still compiles the HTML tree. And `parsec-web-encoding` depends on it too, for `parse_bytes`, which is why `parsec-xml` decodes through encoding_rs directly instead. [#144](https://github.com/parsec-html/parsec/issues/144) adds a CI check for these edges, and the fix is to put the cascade behind a feature.
+> Two edges break the rule today. `parsec-web-css` depends on `parsec-web-core`, because the cascade matches selectors against a `Document`, so someone who wants only CSS syntax still compiles the HTML tree. And `parsec-web-encoding` depends on it too, for `parse_bytes`, which is why `parsec-xml` decodes through encoding_rs directly instead. CI checks every crate's dependencies against a table in `scripts/check-crate-deps.sh` ([#144](https://github.com/parsec-html/parsec/issues/144)), and these two are the only exceptions it allows, by name. Moving both behind features is [#246](https://github.com/parsec-html/parsec/issues/246).
 
 ### Why separate trees
 
