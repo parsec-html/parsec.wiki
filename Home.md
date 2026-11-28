@@ -8,6 +8,8 @@ The HTML parser reads a page the way a browser does, following the WHATWG HTML S
 
 The HTML parser is built for the people who use [Lexbor](https://github.com/lexbor/lexbor) today, directly or through selectolax, PHP's `Dom\HTMLDocument`, nokolexbor or lazy_html. Lexbor is fast and follows the spec. What Parsec adds, or plans to, is the list Lexbor's users keep asking for: positions on nodes, a worst case that doesn't blow up, documents you can share across threads, XPath, selectors that match everything a static page can decide, and memory safety.
 
+Parsec is also the engine under [Netweir](https://github.com/netweir/netweir), a crawling and extraction framework, and the place the HTML parser was first written. Since [netweir#477](https://github.com/netweir/netweir/pull/477), Netweir takes `parsec-web-core` and `parsec-xpath` 0.3 from crates.io instead of a copy of its own. That's on Netweir's `main`; its next release is the first to ship on them. Netweir gives back the third layer of [Testing](Testing#the-real-web). Every Monday its CI parses 300 pages from a pinned list of 2,709 production URLs with Parsec and with html5ever, a different slice each week, and fails if Parsec panics, hangs or builds a different tree.
+
 This wiki is Parsec's only documentation. There's no website and no rustdoc site yet, so the reference pages here list every public item, taken from the source on `main`.
 
 ## Where things stand
@@ -103,9 +105,9 @@ Coming from Lexbor
 - [Moving from Lexbor](Moving-from-Lexbor): Lexbor's C calls next to Parsec's, in C and in Rust.
 
 The project
-- [Contributing](Contributing): the Netweir sync, building, testing, fuzzing, the CLA.
+- [Contributing](Contributing): where changes go, building, testing, fuzzing, the CLA.
 - [Roadmap](Roadmap)
-- [Changelog](Changelog): what's on main, and every release once there is one.
+- [Changelog](Changelog): what's on main, and every release.
 
 ## See also
 

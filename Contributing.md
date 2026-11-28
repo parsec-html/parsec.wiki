@@ -13,7 +13,7 @@ For anything bigger than a small fix, open an issue first so we can agree on the
 
 Every crate is written here: the HTML parser in `crates/parsec`, XPath in `crates/parsec-xpath`, and everything beside them. Make your change in this repository, as a pull request with its test, and that's the whole route.
 
-It used to be different. Until [#208](https://github.com/parsec-html/parsec/issues/208), the parser and XPath were developed in [Netweir](https://github.com/netweir/netweir) as `crates/netweir-html` and `crates/netweir-xpath` and copied here by a sync script, with a CI job that failed any edit made in Parsec alone. Older issues and pull requests that say "merged in Netweir and synced" come from then; the `netweir-first` label marks them. Netweir keeps its own copy for now and moves to Parsec's released crates in [#209](https://github.com/parsec-html/parsec/issues/209), so a parser fix reaches Netweir through a Parsec release.
+It used to be different. Until [#208](https://github.com/parsec-html/parsec/issues/208), the parser and XPath were developed in [Netweir](https://github.com/netweir/netweir) as `crates/netweir-html` and `crates/netweir-xpath` and copied here by a sync script, with a CI job that failed any edit made in Parsec alone. Older issues and pull requests that say "merged in Netweir and synced" come from then; the `netweir-first` label marks them. Now it runs the other way. Netweir dropped its copy in [netweir#477](https://github.com/netweir/netweir/pull/477) and takes Parsec's released crates, so a parser fix lands here first and reaches Netweir through a Parsec release.
 
 ## Building and testing
 
@@ -74,7 +74,7 @@ A crash goes in a private report, as [SECURITY.md](https://github.com/parsec-htm
 
 ## The CLA
 
-Parsec is Apache-2.0. Its parser is shared with Netweir, which is AGPL-3.0 and also sold under a commercial licence, so code that lands here may go there too. That only works if the maintainer can license each contribution under those terms as well, so before your first pull request is merged you'll be asked to agree to the [CLA](https://github.com/parsec-html/parsec/blob/main/CLA.md). You keep the copyright in your work.
+Parsec is Apache-2.0. Netweir, which is AGPL-3.0 and also sold under a commercial licence, is built on Parsec's crates, so code that lands here goes there too. That only works if the maintainer can license each contribution under those terms as well, so before your first pull request is merged you'll be asked to agree to the [CLA](https://github.com/parsec-html/parsec/blob/main/CLA.md). You keep the copyright in your work.
 
 A check on your pull request asks you to post one comment, once:
 
