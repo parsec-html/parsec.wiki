@@ -17,15 +17,16 @@ flowchart BT
   js["parsec-js<br/>lexer, parser, AST, scope"]
   xml["parsec-xml<br/>XML 1.0, Namespaces"]
   html["parsec-web<br/>the package most people install"]
-  enc --> core
-  css --> core
-  xpath --> core
+  enc -. parse .-> core
+  css -. cascade .-> core
+  xpath -. html .-> core
   html --> core & enc & css & url & xpath
-  js -.-> base
-  xml -.-> base
+  js --> base
+  xml --> base
+  xml -. xpath .-> xpath
 ```
 
-A dotted line is a dependency that doesn't exist yet.
+A dotted line is a dependency behind a feature, named on the line. `parse`, `cascade` and `html` are on by default; `xpath` isn't. With `default-features = false`, `parsec-web-css`, `parsec-web-encoding` and `parsec-xpath` build without the HTML tree.
 
 What this buys you:
 
@@ -35,7 +36,9 @@ What this buys you:
 - `parsec-url` stands alone today and stays that way.
 
 > [!NOTE]
-> Two edges break the rule today. `parsec-web-css` depends on `parsec-web-core`, because the cascade matches selectors against a `Document`, so someone who wants only CSS syntax still compiles the HTML tree. And `parsec-web-encoding` depends on it too, for `parse_bytes`, which is why `parsec-xml` decodes through encoding_rs directly instead. CI checks every crate's dependencies against a table in `scripts/check-crate-deps.sh` ([#144](https://github.com/parsec-html/parsec/issues/144)), and these two are the only exceptions it allows, by name. Moving both behind features is [#246](https://github.com/parsec-html/parsec/issues/246).
+> Two crates reach the HTML tree only through a default feature. `parsec-web-css`'s cascade matches selectors against a `Document`, and so does `selector()` in `@supports`; both are the `cascade` feature, and without it `selector()` is false. `parsec-web-encoding`'s `parse_bytes` and `ByteParser` parse what they decode; they're the `parse` feature, and without it sniffing, the prescan and decoding stand alone ([#246](https://github.com/parsec-html/parsec/issues/246)). CI checks every crate's dependencies against a table in `scripts/check-crate-deps.sh`, once with all features and once with default features off ([#144](https://github.com/parsec-html/parsec/issues/144)), and builds these crates both ways.
+>
+> `parsec-xml` still decodes through encoding_rs itself. XML finds its encoding from the byte order mark, its first four bytes and its declaration, and treats a byte that isn't the encoding as fatal; HTML's sniffing (transport, `<meta>`, a UTF-8 guess, a locale fallback, replacement characters) has nothing in it XML could use.
 
 ### Why separate trees
 
