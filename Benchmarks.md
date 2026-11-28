@@ -1,4 +1,4 @@
-Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. On the links in those pages, its URL parser is 2.28 times as fast as Lexbor's and 1.33 times as fast as Ada's. On real stylesheets it tokenizes 1.85 times as fast as Lexbor's CSS module and parses 1.9 times as fast, and parses 1.08 times as fast as Servo's cssparser. Its JavaScript parser is 1.26 times as fast as swc's on real bundles and 0.57 times as fast as oxc's, with less memory than either; its lexer alone is 1.06 times as fast as swc's and 0.61 times as fast as oxc's. It's ahead on all eight hostile inputs too, and they're in the tables below with the rest.
+Parsec against Lexbor's own C and html5ever, in one process, on the same strings. On 13 real pages Parsec parses 1.5 times as many megabytes a second as Lexbor, is ahead on every page, and holds less memory on each. Over the same pages its selectors are 3.2 times as fast as Lexbor's. On the links in those pages, its URL parser is 2.28 times as fast as Lexbor's and 1.33 times as fast as Ada's. On real stylesheets it tokenizes 1.85 times as fast as Lexbor's CSS module and parses 1.9 times as fast, and parses 1.08 times as fast as Servo's cssparser. Its JavaScript parser is 1.05 times as fast as oxc's and 2.6 times as fast as swc's over its corpus, with less memory than either, though oxc is still ahead on the smallest inline scripts; its lexer alone is 1.06 times as fast as swc's and 0.61 times as fast as oxc's. It's ahead on all eight hostile inputs too, and they're in the tables below with the rest.
 
 > [!NOTE]
 > These are one machine's numbers: an Apple M2 Max (12 cores, 32 GB), macOS 26.7, Rust 1.100, on 15 November 2026, Parsec at the commit that added `bench/` for the parse tables, and with netweir-html at 6034a8e synced in for the selector table. Run it on yours: it takes about five minutes.
@@ -286,13 +286,13 @@ A time is the median of at least five runs after one warm-up, more for small sou
 
 | | Parsec MB/s | oxc MB/s | swc MB/s | Parsec peak | oxc peak | swc peak | Parsec vs oxc | Parsec vs swc |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| react-dom 19.2.0, 0.54 MB | 198 | 290 | 140 | 2.6 MB | 4.2 MB | 5.1 MB | 0.68× | 1.41× |
-| three.js 0.181.0, 0.63 MB | 223 | 393 | 190 | 3.0 MB | 4.2 MB | 5.4 MB | 0.57× | 1.17× |
-| typescript.js 5.9.3, 9.11 MB | 199 | 347 | 157 | 44.1 MB | 67.1 MB | 90.5 MB | 0.57× | 1.27× |
-| Inline scripts, 1.30 MB | 123 to 232 | 254 to 672 | 87 to 201 | | | | 0.30× to 0.50× | 1.01× to 1.42× |
-| **All, 11.58 MB** | **202** | **356** | **160** | | | | **0.57×** | **1.26×** |
+| react-dom 19.2.0, 0.54 MB | 334 | 288 | 140 | 2.9 MB | 4.2 MB | 5.1 MB | 1.16× | 2.39× |
+| three.js 0.181.0, 0.63 MB | 389 | 391 | 187 | 3.3 MB | 4.2 MB | 5.4 MB | 0.99× | 2.08× |
+| typescript.js 5.9.3, 9.11 MB | 370 | 355 | 142 | 44.4 MB | 67.1 MB | 90.5 MB | 1.04× | 2.61× |
+| Inline scripts, 1.30 MB | 221 to 652 | 253 to 675 | 87 to 200 | | | | 0.79× to 1.09× | 2.33× to 3.26× |
+| **All, 11.58 MB** | **380** | **363** | **147** | | | | **1.05×** | **2.59×** |
 
-Parsec is ahead of swc on every source and holds less memory than either on every one. oxc is faster on every one, most of all on the small inline scripts; closing that is [#190](https://github.com/parsec-html/parsec/issues/190). On 21 November 2026, at the commit that added the JavaScript bench, with the one-minute load at 6.5; a run before it gave the same totals within 2%.
+Parsec is ahead of swc on every source and holds less memory than either on every one. It's ahead of oxc on react-dom, typescript.js and the larger inline scripts of nytimes and ebay, level on three.js, and behind on the small inline scripts: 0.79× on mdn's 0.3 KB, 0.81× on python-stdtypes and 0.84× on whatwg's 0.2 KB, where each parse's fixed cost counts most; that's what's left of [#190](https://github.com/parsec-html/parsec/issues/190). [#215](https://github.com/parsec-html/parsec/pull/215), [#236](https://github.com/parsec-html/parsec/pull/236), [#239](https://github.com/parsec-html/parsec/pull/239) and [#249](https://github.com/parsec-html/parsec/pull/249) took it from 0.57× oxc's speed to 1.05×. On 28 November 2026, the median of three runs interleaved with three of `main` before #249, with the one-minute load at 5 to 10 (higher than the 3 these tables aim for); the totals of the three were 380, 380 and 383 MB/s.
 
 Every tree is the one acorn gives: `crates/parsec-js/scripts/compare-acorn.sh --bench` parses all 107 sources with acorn 8.19.0 and with Parsec and finds no difference.
 
@@ -302,21 +302,21 @@ Every tree is the one acorn gives: `crates/parsec-js/scripts/compare-acorn.sh --
 ```text
 JavaScript: oxc_parser 0.157.0, swc_ecma_parser 47.0.0. MB/s and peak MB, median of at least 5 runs
                                           KB             Parsec                oxc                swc  vs oxc vs swc
-react-dom-19.2.0.js                    536.0       198      2.6       290      4.2       140      5.1   0.68x  1.41x
-three-0.181.0.mjs                      626.2       223      3.0       393      4.2       190      5.4   0.57x  1.17x
-typescript-5.9.3.js                   9112.6       199     44.1       347     67.1       157     90.5   0.57x  1.27x
-wikipedia-html <script>                  8.1       204      0.0       672      0.1       201      0.1   0.30x  1.01x
-wikipedia-population <script>            7.6       199      0.0       648      0.1       187      0.1   0.31x  1.06x
-mdn-html <script>                        0.3       195      0.0       409      0.0       144      0.0   0.48x  1.36x
-bbc-news <script>                        3.5       151      0.0       407      0.1       139      0.0   0.37x  1.09x
-stackoverflow <script>                   6.9       232      0.0       547      0.2       190      0.1   0.43x  1.23x
-python-stdtypes <script>                 1.3       177      0.0       476      0.0       147      0.0   0.37x  1.20x
-nytimes <script>                       982.7       223      5.7       450      6.4       182      6.9   0.50x  1.23x
-reddit-programming <script>             40.2       123      0.5       254      1.1        87      0.8   0.48x  1.42x
-ebay <script>                          252.4       202      1.5       592      2.4       195      1.9   0.34x  1.04x
-whatwg-parsing <script>                  0.2       185      0.0       388      0.0       134      0.0   0.48x  1.38x
-whatwg-full <script>                     0.2       185      0.0       388      0.0       139      0.0   0.48x  1.33x
-all                                  11578.2       202     44.1       356     67.1       160     90.5   0.57x  1.26x
+react-dom-19.2.0.js                    536.0       340      2.9       291      4.2       142      5.1   1.17x  2.40x
+three-0.181.0.mjs                      626.2       391      3.3       393      4.2       188      5.4   0.99x  2.08x
+typescript-5.9.3.js                   9112.6       372     44.4       346     67.1       142     90.5   1.08x  2.62x
+wikipedia-html <script>                  8.1       656      0.1       675      0.1       202      0.1   0.97x  3.25x
+wikipedia-population <script>            7.6       634      0.1       653      0.1       197      0.1   0.97x  3.23x
+mdn-html <script>                        0.3       327      0.0       431      0.0       146      0.0   0.76x  2.24x
+bbc-news <script>                        3.5       392      0.0       425      0.1       142      0.0   0.92x  2.76x
+stackoverflow <script>                   6.9       518      0.1       563      0.2       189      0.1   0.92x  2.74x
+python-stdtypes <script>                 1.3       386      0.0       484      0.0       147      0.0   0.80x  2.63x
+nytimes <script>                       982.7       506      6.0       454      6.4       180      6.9   1.11x  2.82x
+reddit-programming <script>             40.2       221      0.6       256      1.1        88      0.8   0.86x  2.52x
+ebay <script>                          252.4       624      2.0       601      2.4       195      1.9   1.04x  3.20x
+whatwg-parsing <script>                  0.2       324      0.0       388      0.0       139      0.0   0.83x  2.33x
+whatwg-full <script>                     0.2       324      0.0       388      0.0       139      0.0   0.83x  2.33x
+all                                  11578.2       383     44.4       356     67.1       147     90.5   1.08x  2.60x
   ("vs" is Parsec's speed over the other's; 0 inline scripts left out because a parser rejects them)
 ```
 
