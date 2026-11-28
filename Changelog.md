@@ -1,4 +1,11 @@
-Parsec 0.3.0 came out on 25 November 2026, the first release as `parsec-web` on crates.io, PyPI and npm, with the C library on the [GitHub release](https://github.com/parsec-html/parsec/releases/tag/v0.3.0). Before it, 0.1.0 and 0.2.0 went out as `parsec-html`. [CHANGELOG.md](https://github.com/parsec-html/parsec/blob/main/CHANGELOG.md) has every release in full; this page has 0.3.0 in short and 0.1.0 in detail.
+Parsec 0.3.1 came out on 28 November 2026, with the C library on the [GitHub release](https://github.com/parsec-html/parsec/releases/tag/v0.3.1). 0.3.0, on 25 November, was the first release as `parsec-web` on crates.io, PyPI and npm; before it, 0.1.0 and 0.2.0 went out as `parsec-html`. [CHANGELOG.md](https://github.com/parsec-html/parsec/blob/main/CHANGELOG.md) has every release in full; this page has 0.3.1 and 0.3.0 in short and 0.1.0 in detail.
+
+## 0.3.1, 28 November 2026
+
+No API changes, so it drops in where 0.3.0 was.
+
+- **Lighter crates.** With `default-features = false`, `parsec-web-css` is CSS syntax, values and media queries without the HTML tree, and `parsec-web-encoding` is sniffing and decoding without it. The cascade and `parse_bytes` are the default `cascade` and `parse` features. Without `cascade`, `selector()` in `@supports` is false.
+- **Faster JavaScript.** `parsec-js` parses about 5% faster, 1.06 times `oxc_parser`'s speed over the bench, and reads page state three times as fast as before: as fast as the parse, on nytimes' 852 KB of it.
 
 ## 0.3.0, 25 November 2026
 
