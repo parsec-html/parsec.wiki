@@ -1,65 +1,62 @@
-<p align="center">
-  <a href="Home"><img src="images/parsec-mark.svg" alt="Parsec home" width="72"></a>
-</p>
+**[Parsec's docs have moved to docs.parsec.tools](https://docs.parsec.tools/)**
 
-<details open>
-<summary>Start here</summary>
+**Start here**
 
-- [Home](Home)
-- [Getting started](Getting-started)
-- [FAQ](FAQ)
-- [Moving from Lexbor](Moving-from-Lexbor)
-- [Glossary](Glossary)
+- [Parsec from Rust](https://docs.parsec.tools/rust/)
+- [FAQ](https://docs.parsec.tools/faq/)
+- [Glossary](https://docs.parsec.tools/glossary/)
 
-</details>
+**By language**
 
-<details open>
-<summary>Using Parsec</summary>
+- [Python](https://docs.parsec.tools/python/)
+- [WebAssembly](https://docs.parsec.tools/wasm/)
+- [Node.js](https://docs.parsec.tools/node/)
+- [C API](https://docs.parsec.tools/c/)
 
-- [Parsing](Parsing)
-- [Encoding](Encoding)
-- [The document tree](The-document-tree)
-- [Editing](Editing)
-- [Serialization](Serialization)
-- [Selectors](Selectors)
-- [Shadow DOM](Shadow-DOM)
-- [XPath](XPath)
-- [Tokenizer](Tokenizer)
-- [URL](URL)
-- [CSS](CSS)
-- [JavaScript](JavaScript)
-- [XML](XML)
-- [CSS values](CSS-values)
-- [Cascade](Cascade)
-- [C API](C-API)
-- [Limits and hostile input](Limits-and-hostile-input)
-- [Python](Python)
-- [WebAssembly](WASM)
-- [Node.js](Node)
+**HTML**
 
-</details>
+- [Parsing HTML](https://docs.parsec.tools/html/parsing/)
+- [Encoding](https://docs.parsec.tools/encoding/)
+- [The document tree](https://docs.parsec.tools/html/document-tree/)
+- [Editing](https://docs.parsec.tools/html/editing/)
+- [Serialization](https://docs.parsec.tools/html/serialization/)
+- [Selectors](https://docs.parsec.tools/html/selectors/)
+- [Shadow DOM](https://docs.parsec.tools/html/shadow-dom/)
+- [XPath](https://docs.parsec.tools/xpath/)
+- [Tokenizer](https://docs.parsec.tools/html/tokenizer/)
+- [Limits and hostile input](https://docs.parsec.tools/limits/)
 
-<details open>
-<summary>Reference</summary>
+**CSS**
 
-- [Architecture](Architecture)
-- [Security](Security)
-- [Thread safety and memory safety](Thread-safety-and-memory-safety)
-- [Security review](Security-review)
-- [Conformance](Conformance)
-- [Benchmarks](Benchmarks)
-- [Real-world benchmarks](Real-world-benchmarks)
-- [Testing](Testing)
-- [Comparison with Lexbor](Comparison-with-Lexbor)
+- [CSS](https://docs.parsec.tools/css/)
+- [CSS values](https://docs.parsec.tools/css/values/)
+- [Cascade](https://docs.parsec.tools/css/cascade/)
 
-</details>
+**JavaScript, XML and URLs**
 
-<details open>
-<summary>Project</summary>
+- [JavaScript](https://docs.parsec.tools/javascript/)
+- [XML](https://docs.parsec.tools/xml/)
+- [URL](https://docs.parsec.tools/url/)
 
-- [Roadmap](Roadmap)
-- [Changelog](Changelog)
-- [Releasing](Releasing)
-- [Contributing](Contributing)
+**Coming from Lexbor**
 
-</details>
+- [Comparison with Lexbor](https://docs.parsec.tools/comparison-with-lexbor/)
+- [Moving from Lexbor](https://docs.parsec.tools/moving-from-lexbor/)
+
+**How it is built**
+
+- [Architecture](https://docs.parsec.tools/architecture/)
+- [Security](https://docs.parsec.tools/security/)
+- [Thread safety and memory safety](https://docs.parsec.tools/thread-safety/)
+- [Security review](https://docs.parsec.tools/security-review/)
+- [Conformance](https://docs.parsec.tools/conformance/)
+- [Testing](https://docs.parsec.tools/testing/)
+- [Benchmarks](https://docs.parsec.tools/benchmarks/)
+- [Real-world benchmarks](https://docs.parsec.tools/real-world-benchmarks/)
+
+**The project**
+
+- [Roadmap](https://docs.parsec.tools/roadmap/)
+- [Changelog](https://docs.parsec.tools/changelog/)
+- [Releasing](https://docs.parsec.tools/releasing/)
+- [Contributing](https://docs.parsec.tools/contributing/)
